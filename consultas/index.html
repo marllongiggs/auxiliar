@@ -37,11 +37,118 @@
             color: #4ade80;
             border: 1px solid rgba(34, 197, 94, 0.35);
         }
+        .oco-card-row {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+        }
+        .oco-thumb {
+            width: 82px;
+            height: 82px;
+            border-radius: 8px;
+            object-fit: cover;
+            background: #0d0f14;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            flex-shrink: 0;
+        }
+        .oco-thumb-placeholder {
+            width: 82px;
+            height: 82px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px dashed rgba(255, 255, 255, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted);
+            font-size: 0.72rem;
+            flex-shrink: 0;
+        }
+        .oco-body {
+            flex: 1;
+            min-width: 0;
+        }
+        .oco-intro {
+            font-size: 0.88rem;
+            margin-top: 6px;
+            color: #e5e7eb;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            white-space: pre-line;
+        }
+        .list-item.clickable {
+            cursor: pointer;
+            transition: border-color 0.15s ease;
+        }
+        .list-item.clickable:hover {
+            border-color: var(--accent, #f59e0b);
+        }
         .item-actions {
             display: flex;
             gap: 8px;
             flex-wrap: wrap;
             margin-top: 10px;
+        }
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            z-index: 9999;
+        }
+        .modal-backdrop.open {
+            display: flex;
+        }
+        .modal-card {
+            width: 100%;
+            max-width: 620px;
+            max-height: 90vh;
+            overflow-y: auto;
+            background: var(--card, #171a21);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 12px;
+            padding: 16px;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .modal-fotos-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .modal-fotos-grid img {
+            width: 100%;
+            height: 140px;
+            object-fit: cover;
+            border-radius: 8px;
+            background: #0d0f14;
+        }
+        .readonly-box {
+            padding: 12px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            white-space: pre-wrap;
+            font-size: 0.92rem;
+            line-height: 1.45;
+            margin-top: 8px;
+        }
+        .detalhe-meta {
+            display: grid;
+            gap: 6px;
+            font-size: 0.9rem;
+            margin-bottom: 12px;
         }
     </style>
 </head>
@@ -81,15 +188,40 @@
     </div>
 </div>
 
+<!-- MODAL SOMENTE LEITURA -->
+<div id="modal_leitura" class="modal-backdrop" onclick="fecharModalBackdrop(event)">
+    <div class="modal-card">
+        <div class="modal-header">
+            <div>
+                <h2 id="modal_titulo" style="margin:0; font-size:1.1rem; display:inline;">Ocorrência</h2>
+                <span id="modal_status_pill" class="status-pill"></span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-small" onclick="fecharModalLeitura()">✕ Fechar</button>
+        </div>
+
+        <div id="modal_fotos_box" class="modal-fotos-grid"></div>
+        <div id="modal_meta" class="detalhe-meta"></div>
+
+        <label style="display:block;">Relato da Ocorrência (Somente Leitura)</label>
+        <div id="modal_relato_box" class="readonly-box"></div>
+
+        <div id="modal_extras_box" style="margin-top:12px;"></div>
+
+        <div class="item-actions" style="margin-top:14px;">
+            <a id="modal_btn_editar" href="#" class="btn btn-accent btn-small">✏️ Editar / Finalizar B.A.</a>
+            <button type="button" id="modal_btn_zap" class="btn btn-whatsapp btn-small">📤 WhatsApp</button>
+        </div>
+    </div>
+</div>
+
 <script src="../config.js"></script>
 <script src="../auth.js"></script>
 <script>
-    if (typeof exigirLogin === 'function') {
-        exigirLogin('../login/');
-    }
+    const sessao = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
 
     let todasOcorrencias = [];
     let ocorrenciasFiltradas = [];
+    const signedUrlCache = new Map();
 
     function escapeHTML(str) {
         return String(str ?? '')
@@ -102,6 +234,72 @@
 
     function normalizarStatus(o) {
         return o?.status === 'finalizado' ? 'finalizado' : 'em_andamento';
+    }
+
+    async function obterSessaoValida() {
+        if (typeof renovarSessaoSePreciso === 'function') {
+            return (await renovarSessaoSePreciso()) || sessao;
+        }
+        if (typeof getAuthSession === 'function') {
+            return getAuthSession() || sessao;
+        }
+        return sessao;
+    }
+
+    function extrairFotos(o) {
+        const raw = o?.fotos_paths;
+        if (!Array.isArray(raw) || !raw.length) return [];
+        return raw.map((item) => {
+            if (typeof item === 'string') {
+                return { bucket: 'ocorrencias_fotos', path: item };
+            }
+            return {
+                bucket: item?.bucket || 'ocorrencias_fotos',
+                path: item?.path || ''
+            };
+        }).filter((f) => f.path);
+    }
+
+    async function obterSignedUrl(bucket, path) {
+        const chave = `${bucket}:${path}`;
+        const cached = signedUrlCache.get(chave);
+        if (cached && cached.expiraEm > Date.now()) return cached.url;
+
+        const s = await obterSessaoValida();
+        if (!s?.access_token) return null;
+
+        const baseUrl = getSupabaseRootUrl();
+        const cleanPath = String(path).replace(/^\/+/, '');
+        const res = await fetch(`${baseUrl}/storage/v1/object/sign/${bucket}/${cleanPath}`, {
+            method: 'POST',
+            headers: {
+                'apikey': CONFIG.SUPABASE_KEY,
+                'Authorization': `Bearer ${s.access_token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ expiresIn: 300 })
+        });
+        if (!res.ok) return null;
+        const data = await res.json().catch(() => null);
+        const signedPath = data?.signedURL || data?.signedUrl;
+        if (!signedPath) return null;
+
+        const url = signedPath.startsWith('http') ? signedPath : `${baseUrl}/storage/v1${signedPath}`;
+        signedUrlCache.set(chave, { url, expiraEm: Date.now() + 240 * 1000 });
+        return url;
+    }
+
+    async function carregarMiniaturasVisiveis(lista) {
+        for (const o of lista) {
+            const fotos = extrairFotos(o);
+            if (!fotos.length) continue;
+            const primeira = fotos[0];
+            const url = await obterSignedUrl(primeira.bucket, primeira.path);
+            const img = document.getElementById(`thumb_oco_${o.id}`);
+            if (img && url) {
+                img.src = url;
+            }
+        }
     }
 
     async function carregarDados() {
@@ -158,28 +356,104 @@
             const statusLabel = st === 'finalizado' ? 'Finalizado' : 'Em andamento';
             const dtRaw = o.criado_em || o.created_at || o.finalizado_em;
             const dt = dtRaw ? new Date(dtRaw).toLocaleString('pt-BR') : 'Data não informada';
-            const corpo = o.relato_ia || o.dinamica_fatos || 'Sem relato ou dinâmica registrada.';
-            const qtdFotos = Array.isArray(o.fotos_paths) ? o.fotos_paths.length : 0;
-            const idEnc = encodeURIComponent(String(o.id ?? ''));
+            const horaChegada = o.hora_chegada ? ` | VTR: ${escapeHTML(o.hora_chegada)}` : '';
+            const introducao = o.relato_ia || o.dinamica_fatos || 'Sem relato registrado.';
+            const fotos = extrairFotos(o);
+            const idStr = String(o.id ?? '');
+            const idEnc = encodeURIComponent(idStr);
+
+            const thumbHtml = fotos.length
+                ? `<img id="thumb_oco_${escapeHTML(idStr)}" class="oco-thumb" alt="Miniatura da ocorrência">`
+                : `<div class="oco-thumb-placeholder">Sem foto</div>`;
 
             return `
-                <div class="list-item">
-                    <div>
-                        <strong>${escapeHTML(o.natureza || 'Sem natureza')}</strong>
-                        <span class="status-pill status-${st}">${statusLabel}</span>
+                <div class="list-item clickable" onclick="abrirModalLeitura('${escapeHTML(idStr)}')">
+                    <div class="oco-card-row">
+                        ${thumbHtml}
+                        <div class="oco-body">
+                            <div>
+                                <strong>${escapeHTML(o.natureza || 'Sem natureza')}</strong>
+                                <span class="status-pill status-${st}">${statusLabel}</span>
+                            </div>
+                            <small style="display:block; color:var(--muted); margin:4px 0;">
+                                🕒 ${escapeHTML(dt)}${horaChegada}
+                            </small>
+                            <small style="display:block; color:var(--muted);">
+                                📍 ${escapeHTML(o.logradouro || 'Sem logradouro')}
+                            </small>
+                            <div class="oco-intro">${escapeHTML(introducao)}</div>
+                        </div>
                     </div>
-                    <small style="display:block; color:var(--muted); margin:4px 0;">
-                        📍 ${escapeHTML(o.logradouro || 'Sem logradouro')} | 🕒 ${escapeHTML(dt)}
-                        ${qtdFotos ? ` | 📸 ${qtdFotos} foto(s)` : ''}
-                    </small>
-                    <div style="font-size:0.88rem; margin-top:6px; white-space:pre-wrap;">${escapeHTML(corpo)}</div>
-                    <div class="item-actions">
+                    <div class="item-actions" onclick="event.stopPropagation()">
+                        <button type="button" class="btn btn-secondary btn-small" onclick="abrirModalLeitura('${escapeHTML(idStr)}')">👁️ Ler</button>
                         <a href="../relato/?id=${idEnc}" class="btn btn-accent btn-small">✏️ Editar / Finalizar B.A.</a>
-                        <button type="button" class="btn btn-whatsapp btn-small" onclick="enviarOcorrenciaZap('${escapeHTML(String(o.id ?? ''))}')">📤 WhatsApp</button>
+                        <button type="button" class="btn btn-whatsapp btn-small" onclick="enviarOcorrenciaZap('${escapeHTML(idStr)}')">📤 WhatsApp</button>
                     </div>
                 </div>
             `;
         }).join('');
+
+        carregarMiniaturasVisiveis(ocorrenciasFiltradas);
+    }
+
+    async function abrirModalLeitura(id) {
+        const o = todasOcorrencias.find(item => String(item.id) === String(id));
+        if (!o) return;
+
+        const st = normalizarStatus(o);
+        const dtRaw = o.criado_em || o.created_at || o.finalizado_em;
+        const dt = dtRaw ? new Date(dtRaw).toLocaleString('pt-BR') : 'Data não informada';
+
+        document.getElementById('modal_titulo').textContent = o.natureza || 'Ocorrência';
+        const pill = document.getElementById('modal_status_pill');
+        pill.textContent = st === 'finalizado' ? 'Finalizado' : 'Em andamento';
+        pill.className = `status-pill status-${st}`;
+
+        document.getElementById('modal_meta').innerHTML = `
+            <div><strong>Tipo / Natureza:</strong> ${escapeHTML(o.natureza || 'Não informada')}</div>
+            <div><strong>Data e Horário:</strong> ${escapeHTML(dt)}${o.hora_chegada ? ` (Chegada VTR: ${escapeHTML(o.hora_chegada)})` : ''}</div>
+            <div><strong>Local:</strong> ${escapeHTML(o.logradouro || 'Não informado')}</div>
+        `;
+
+        document.getElementById('modal_relato_box').textContent =
+            o.relato_ia || o.dinamica_fatos || 'Sem relato registrado.';
+
+        const extras = [];
+        if (o.autor_dados) extras.push(`<div><strong>Autor(es):</strong> ${escapeHTML(o.autor_dados)}</div>`);
+        if (o.vitima_dados) extras.push(`<div><strong>Vítima(s):</strong> ${escapeHTML(o.vitima_dados)}</div>`);
+        if (o.testemunha_dados) extras.push(`<div><strong>Testemunha(s):</strong> ${escapeHTML(o.testemunha_dados)}</div>`);
+        if (o.providencias) extras.push(`<div style="margin-top:6px;"><strong>Providências:</strong><div class="readonly-box">${escapeHTML(o.providencias)}</div></div>`);
+        document.getElementById('modal_extras_box').innerHTML = extras.join('');
+
+        document.getElementById('modal_btn_editar').href = `../relato/?id=${encodeURIComponent(String(o.id ?? ''))}`;
+        document.getElementById('modal_btn_zap').onclick = () => enviarOcorrenciaZap(String(o.id ?? ''));
+
+        const fotosBox = document.getElementById('modal_fotos_box');
+        const fotos = extrairFotos(o);
+        fotosBox.innerHTML = fotos.length
+            ? '<small style="color:var(--muted);">Carregando foto(s)...</small>'
+            : '';
+
+        document.getElementById('modal_leitura').classList.add('open');
+
+        if (fotos.length) {
+            const imgs = [];
+            for (const f of fotos) {
+                const url = await obterSignedUrl(f.bucket, f.path);
+                if (url) imgs.push(`<img src="${escapeHTML(url)}" alt="Foto da ocorrência">`);
+            }
+            fotosBox.innerHTML = imgs.join('') || '<small style="color:var(--muted);">Não foi possível exibir as fotos.</small>';
+        }
+    }
+
+    function fecharModalLeitura() {
+        document.getElementById('modal_leitura').classList.remove('open');
+    }
+
+    function fecharModalBackdrop(event) {
+        if (event.target.id === 'modal_leitura') {
+            fecharModalLeitura();
+        }
     }
 
     function enviarOcorrenciaZap(id) {

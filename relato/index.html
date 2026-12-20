@@ -6,6 +6,51 @@
     <meta name="theme-color" content="#0f1115">
     <title>Assistente de Relato (IA)</title>
     <link rel="stylesheet" href="../style.css">
+    <style>
+        .section-header-inline {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .btn-icon-add {
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.15rem;
+            font-weight: 700;
+            border-radius: 8px;
+            flex-shrink: 0;
+        }
+        .extra-list {
+            margin-top: 8px;
+            display: grid;
+            gap: 8px;
+        }
+        .extra-card {
+            border: 1px dashed var(--border, rgba(255,255,255,0.18));
+            border-radius: 8px;
+            padding: 10px;
+            background: rgba(255,255,255,0.02);
+        }
+        .extra-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .vehicle-box {
+            border: 1px dashed var(--border, rgba(255,255,255,0.18));
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+    </style>
 </head>
 <body>
 <div class="container">
@@ -35,37 +80,70 @@
             <small id="status_gps" style="display:block; margin-top:6px; color:var(--muted);"></small>
         </div>
 
-        <div class="row">
-            <div class="form-group">
-                <label for="r_autor_doc">CPF / RG do Autor</label>
-                <input type="text" id="r_autor_doc" placeholder="Ex: 000.000.000-00 / RG 123456">
+        <!-- AUTORES -->
+        <div class="form-group">
+            <div class="section-header-inline">
+                <label style="margin:0;">Autor Principal</label>
+                <button type="button" class="btn btn-accent btn-icon-add" onclick="addEnvolvido('autor')" title="Adicionar mais autor" aria-label="Adicionar mais autor">+</button>
             </div>
-            <div class="form-group">
-                <label for="r_autor">Dados do Autor (nome, qualificação)</label>
-                <input type="text" id="r_autor" placeholder="Opcional / Se houver">
+            <div class="row" style="margin-top:6px;">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="r_autor_doc">CPF / RG do Autor</label>
+                    <input type="text" id="r_autor_doc" placeholder="Ex: 000.000.000-00 / RG 123456">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="r_autor">Dados do Autor (nome, qualificação)</label>
+                    <input type="text" id="r_autor" placeholder="Opcional / Se houver">
+                </div>
             </div>
+            <div id="extras_autor" class="extra-list"></div>
         </div>
 
-        <div class="row">
-            <div class="form-group">
-                <label for="r_vitima_doc">CPF / RG da Vítima</label>
-                <input type="text" id="r_vitima_doc" placeholder="Ex: 111.111.111-66 / RG 654321">
+        <!-- VÍTIMAS -->
+        <div class="form-group">
+            <div class="section-header-inline">
+                <label style="margin:0;">Vítima Principal</label>
+                <button type="button" class="btn btn-accent btn-icon-add" onclick="addEnvolvido('vitima')" title="Adicionar mais vítima" aria-label="Adicionar mais vítima">+</button>
             </div>
-            <div class="form-group">
-                <label for="r_vitima">Dados da Vítima (nome, qualificação)</label>
-                <input type="text" id="r_vitima" placeholder="Opcional / Se houver">
+            <div class="row" style="margin-top:6px;">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="r_vitima_doc">CPF / RG da Vítima</label>
+                    <input type="text" id="r_vitima_doc" placeholder="Ex: 111.111.111-66 / RG 654321">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="r_vitima">Dados da Vítima (nome, qualificação)</label>
+                    <input type="text" id="r_vitima" placeholder="Opcional / Se houver">
+                </div>
             </div>
+            <div id="extras_vitima" class="extra-list"></div>
         </div>
 
-        <div class="row">
-            <div class="form-group">
-                <label for="r_testemunha_doc">CPF / RG da Testemunha</label>
-                <input type="text" id="r_testemunha_doc" placeholder="Ex: 222.222.222-77 / RG 789012">
+        <!-- TESTEMUNHAS -->
+        <div class="form-group">
+            <div class="section-header-inline">
+                <label style="margin:0;">Testemunha Principal</label>
+                <button type="button" class="btn btn-accent btn-icon-add" onclick="addEnvolvido('testemunha')" title="Adicionar mais testemunha" aria-label="Adicionar mais testemunha">+</button>
             </div>
-            <div class="form-group">
-                <label for="r_testemunha">Dados da Testemunha (nome, qualificação)</label>
-                <input type="text" id="r_testemunha" placeholder="Opcional / Se houver">
+            <div class="row" style="margin-top:6px;">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="r_testemunha_doc">CPF / RG da Testemunha</label>
+                    <input type="text" id="r_testemunha_doc" placeholder="Ex: 222.222.222-77 / RG 789012">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="r_testemunha">Dados da Testemunha (nome, qualificação)</label>
+                    <input type="text" id="r_testemunha" placeholder="Opcional / Se houver">
+                </div>
             </div>
+            <div id="extras_testemunha" class="extra-list"></div>
+        </div>
+
+        <!-- VEÍCULOS ENVOLVIDOS (OPCIONAL) -->
+        <div class="vehicle-box">
+            <div class="section-header-inline">
+                <label style="margin:0;">Veículos Envolvidos (Opcional)</label>
+                <button type="button" class="btn btn-accent btn-small" onclick="addVeiculo()">🚗 + Inserir Veículo</button>
+            </div>
+            <div id="veiculos_container" class="extra-list"></div>
         </div>
 
         <div class="form-group">
@@ -80,7 +158,7 @@
 
         <!-- VIATURA DE APOIO (OPCIONAL) -->
         <div class="form-group" style="border: 1px dashed var(--border); padding: 12px; border-radius: 8px; margin-bottom: 16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div class="section-header-inline">
                 <label style="margin:0;">Viatura de Apoio (Opcional)</label>
                 <button type="button" class="btn btn-accent btn-small" onclick="addViaturaApoio()">+ Adicionar Viatura de Apoio</button>
             </div>
@@ -118,6 +196,12 @@
     const IA_DESTINOS = {
         gemini: 'https://gemini.google.com/app',
         chatgpt: 'https://chatgpt.com/'
+    };
+
+    const ROTULOS_ENVOLVIDO = {
+        autor: 'Autor',
+        vitima: 'Vítima',
+        testemunha: 'Testemunha'
     };
 
     function preencherEnderecoGPS() {
@@ -192,6 +276,122 @@
         );
     }
 
+    function addEnvolvido(tipo) {
+        const container = document.getElementById(`extras_${tipo}`);
+        if (!container) return;
+        const rotulo = ROTULOS_ENVOLVIDO[tipo] || 'Envolvido';
+        const numero = container.children.length + 2;
+
+        const div = document.createElement('div');
+        div.className = `extra-card envolvido-${tipo}`;
+        div.innerHTML = `
+            <div class="extra-card-top">
+                <strong style="color:var(--accent); font-size:0.85rem;">${rotulo} ${numero}</strong>
+                <button type="button" class="btn btn-danger btn-small" onclick="this.closest('.extra-card').remove()">Remover</button>
+            </div>
+            <div class="row">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>CPF / RG do ${rotulo}</label>
+                    <input type="text" class="env-doc" placeholder="Ex: 000.000.000-00 / RG">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Dados do ${rotulo} (nome, qualificação)</label>
+                    <input type="text" class="env-dados" placeholder="Nome, qualificação">
+                </div>
+            </div>
+        `;
+        container.appendChild(div);
+    }
+
+    function getEnvolvidos(tipo) {
+        const principalDoc = document.getElementById(`r_${tipo}_doc`)?.value.trim() || '';
+        const principalDados = document.getElementById(`r_${tipo}`)?.value.trim() || '';
+        const lista = [];
+
+        if (principalDoc || principalDados) {
+            lista.push({ doc: principalDoc, dados: principalDados });
+        }
+
+        document.querySelectorAll(`.envolvido-${tipo}`).forEach((el) => {
+            const doc = el.querySelector('.env-doc')?.value.trim() || '';
+            const dados = el.querySelector('.env-dados')?.value.trim() || '';
+            if (doc || dados) {
+                lista.push({ doc, dados });
+            }
+        });
+
+        return lista;
+    }
+
+    function formatarListaEnvolvidos(tipo, lista) {
+        if (!lista.length) return 'Não informado/Não houve';
+        const rotulo = ROTULOS_ENVOLVIDO[tipo] || 'Envolvido';
+        return lista
+            .map((item, idx) => {
+                const partes = [];
+                if (item.dados) partes.push(item.dados);
+                if (item.doc) partes.push(`CPF/RG: ${item.doc}`);
+                const desc = partes.join(' | ');
+                return lista.length > 1 ? `${rotulo} ${idx + 1}: ${desc}` : desc;
+            })
+            .join(' ; ');
+    }
+
+    function addVeiculo() {
+        const container = document.getElementById('veiculos_container');
+        const idx = container.children.length + 1;
+        const div = document.createElement('div');
+        div.className = 'extra-card veiculo-item';
+        div.innerHTML = `
+            <div class="extra-card-top">
+                <strong style="color:var(--accent); font-size:0.85rem;">Veículo ${idx}</strong>
+                <button type="button" class="btn btn-danger btn-small" onclick="this.closest('.veiculo-item').remove()">Remover</button>
+            </div>
+            <div class="row">
+                <div class="form-group">
+                    <label>Tipo</label>
+                    <select class="veic-tipo">
+                        <option value="Motocicleta">Motocicleta</option>
+                        <option value="Carro">Carro</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Placa</label>
+                    <input type="text" class="veic-placa" placeholder="Ex: ABC1D23">
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Marca</label>
+                    <input type="text" class="veic-marca" placeholder="Ex: Honda, VW, Chevrolet">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Modelo</label>
+                    <input type="text" class="veic-modelo" placeholder="Ex: CG 160, Gol">
+                </div>
+            </div>
+        `;
+        container.appendChild(div);
+    }
+
+    function getVeiculos() {
+        return Array.from(document.querySelectorAll('.veiculo-item'))
+            .map((item) => ({
+                tipo: item.querySelector('.veic-tipo')?.value.trim() || '',
+                marca: item.querySelector('.veic-marca')?.value.trim() || '',
+                placa: item.querySelector('.veic-placa')?.value.trim().toUpperCase() || '',
+                modelo: item.querySelector('.veic-modelo')?.value.trim() || ''
+            }))
+            .filter((v) => v.marca || v.placa || v.modelo);
+    }
+
+    function formatarVeiculos(veiculos) {
+        if (!veiculos.length) return 'Não houve veículo envolvido';
+        return veiculos
+            .map((v, i) => `Veículo ${i + 1}: Tipo: ${v.tipo || 'não informado'} | Marca: ${v.marca || 'não informada'} | Placa: ${v.placa || 'não informada'} | Modelo: ${v.modelo || 'não informado'}`)
+            .join('; ');
+    }
+
     function addViaturaApoio() {
         const container = document.getElementById('apoios_container');
         const idx = container.children.length + 1;
@@ -222,12 +422,12 @@
 
     function getViaturasApoio() {
         return Array.from(document.querySelectorAll('.apoio-item'))
-            .map(item => ({
+            .map((item) => ({
                 prefixo: item.querySelector('.apoio-prefixo')?.value.trim() || '',
                 comandante: item.querySelector('.apoio-cmt')?.value.trim() || '',
                 tipo: item.querySelector('.apoio-tipo')?.value.trim() || ''
             }))
-            .filter(v => v.prefixo || v.comandante || v.tipo);
+            .filter((v) => v.prefixo || v.comandante || v.tipo);
     }
 
     function formatarApoios(apoios) {
@@ -242,23 +442,14 @@
             natureza: document.getElementById('r_natureza').value.trim(),
             hora_chegada: document.getElementById('r_hora').value.trim(),
             logradouro: document.getElementById('r_local').value.trim(),
-            autor_doc: document.getElementById('r_autor_doc').value.trim(),
-            autor_dados: document.getElementById('r_autor').value.trim(),
-            vitima_doc: document.getElementById('r_vitima_doc').value.trim(),
-            vitima_dados: document.getElementById('r_vitima').value.trim(),
-            testemunha_doc: document.getElementById('r_testemunha_doc').value.trim(),
-            testemunha_dados: document.getElementById('r_testemunha').value.trim(),
+            autores: getEnvolvidos('autor'),
+            vitimas: getEnvolvidos('vitima'),
+            testemunhas: getEnvolvidos('testemunha'),
+            veiculos: getVeiculos(),
             dinamica_fatos: document.getElementById('r_dinamica').value.trim(),
             providencias: document.getElementById('r_providencias').value.trim(),
             viaturas_apoio: getViaturasApoio()
         };
-    }
-
-    function formatarEnvolvido(nome, doc) {
-        const partes = [];
-        if (nome) partes.push(nome);
-        if (doc) partes.push(`CPF/RG: ${doc}`);
-        return partes.length ? partes.join(' | ') : 'Não informado/Não houve';
     }
 
     function validarObrigatorios(d) {
@@ -270,22 +461,29 @@
     }
 
     function montarPrompt(d) {
+        const autoresTexto = formatarListaEnvolvidos('autor', d.autores);
+        const vitimasTexto = formatarListaEnvolvidos('vitima', d.vitimas);
+        const testemunhasTexto = formatarListaEnvolvidos('testemunha', d.testemunhas);
+        const veiculosTexto = formatarVeiculos(d.veiculos);
         const apoiosTexto = formatarApoios(d.viaturas_apoio);
+
         return `Atue como um redator jurídico-operacional da Guarda Civil Metropolitana.
 Com base EXCLUSIVAMENTE nos dados abaixo, elabore APENAS o RELATO DA OCORRÊNCIA (não faça cabeçalho, não faça relatório gerencial, não invente fatos).
 Use linguagem técnica, formal, impessoal, em terceira pessoa, clara, objetiva e à prova de erros.
 
 REGRAS OBRIGATÓRIAS:
 - HORA DA CHEGADA: Cite e frise explicitamente o horário exato de chegada da viatura ao local (${d.hora_chegada || 'não informado'}) logo na contextualização inicial do relato.
-- IDENTIFICAÇÃO: Preserve na íntegra todos os dados de identificação fornecidos (nome, CPF, RG, qualificação) de AUTOR, VÍTIMA e TESTEMUNHA. Nunca omita, abrevie com "****" nem invente documentos.
+- IDENTIFICAÇÃO: Preserve na íntegra TODOS os dados de identificação fornecidos (nome, CPF, RG, qualificação) de TODOS os autores, vítimas e testemunhas. Nunca omita, abrevie com "****" nem invente documentos.
+- VEÍCULOS: Caso haja veículo(s) envolvido(s), mencione expressamente Tipo (Motocicleta/Carro), Marca, Placa e Modelo de cada um.
 - VIATURA DE APOIO: Caso haja viatura de apoio registrada abaixo, mencione expressamente o prefixo, o nome do comandante e o tipo de apoio prestado (ex.: condução da vítima ou autor).
 
 - Natureza: ${d.natureza || 'Não informada'}
 - Hora EXATA da chegada da viatura: ${d.hora_chegada || 'Não informada'}
 - Logradouro: ${d.logradouro || 'Não informado'}
-- Autor: ${formatarEnvolvido(d.autor_dados, d.autor_doc)}
-- Vítima: ${formatarEnvolvido(d.vitima_dados, d.vitima_doc)}
-- Testemunha: ${formatarEnvolvido(d.testemunha_dados, d.testemunha_doc)}
+- Autor(es): ${autoresTexto}
+- Vítima(s): ${vitimasTexto}
+- Testemunha(s): ${testemunhasTexto}
+- Veículo(s): ${veiculosTexto}
 - Dinâmica dos fatos: ${d.dinamica_fatos}
 - Providências adotadas: ${d.providencias || 'Não informadas'}
 - Viatura(s) de apoio: ${apoiosTexto}`;
@@ -381,19 +579,20 @@ REGRAS OBRIGATÓRIAS:
         const d = montarDadosFormulario();
         if (!validarObrigatorios(d)) return;
 
-        const apoiosTexto = d.viaturas_apoio.length
-            ? `\n\nViatura(s) de apoio: ${formatarApoios(d.viaturas_apoio)}`
-            : '';
+        const extrasTexto = [
+            d.veiculos.length ? `Veículo(s): ${formatarVeiculos(d.veiculos)}` : '',
+            d.viaturas_apoio.length ? `Viatura(s) de apoio: ${formatarApoios(d.viaturas_apoio)}` : ''
+        ].filter(Boolean).join('\n\n');
 
         const payload = {
             natureza: d.natureza,
             hora_chegada: d.hora_chegada,
             logradouro: d.logradouro,
-            autor_dados: formatarEnvolvido(d.autor_dados, d.autor_doc),
-            vitima_dados: formatarEnvolvido(d.vitima_dados, d.vitima_doc),
-            testemunha_dados: formatarEnvolvido(d.testemunha_dados, d.testemunha_doc),
+            autor_dados: formatarListaEnvolvidos('autor', d.autores),
+            vitima_dados: formatarListaEnvolvidos('vitima', d.vitimas),
+            testemunha_dados: formatarListaEnvolvidos('testemunha', d.testemunhas),
             dinamica_fatos: d.dinamica_fatos,
-            providencias: `${d.providencias}${apoiosTexto}`.trim(),
+            providencias: `${d.providencias}\n\n${extrasTexto}`.trim(),
             relato_ia: document.getElementById('r_resultado_ia').value.trim()
         };
 

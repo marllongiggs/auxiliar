@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f1115">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Auxiliar Operacional</title>
     <link rel="stylesheet" href="style.css">
 </head>
@@ -37,10 +39,11 @@
     </div>
 
     <div class="card" style="margin-top: 20px;">
-        <label>🔑 Chave da API Google (Gemini) — Salva só neste aparelho</label>
-        <div style="display: flex; gap: 8px;">
-            <input type="password" id="gemini_key_input" placeholder="Cole sua chave x-goog-api-key">
-            <button class="btn btn-accent btn-small" onclick="salvarChave()">Salvar</button>
+        <label for="gemini_key_input">🔑 Chave da API Google (Gemini) — Salva só neste aparelho</label>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <input type="password" id="gemini_key_input" autocomplete="off" placeholder="Cole sua chave x-goog-api-key" style="flex: 1; min-width: 200px;">
+            <button type="button" class="btn btn-accent btn-small" onclick="salvarChave()">Salvar</button>
+            <button type="button" class="btn btn-secondary btn-small" onclick="limparChave()">Limpar</button>
         </div>
         <small id="status_chave" style="color: var(--muted); display:block; margin-top:6px;"></small>
     </div>
@@ -49,19 +52,38 @@
 <script src="config.js"></script>
 <script>
     function atualizarStatus() {
+        const el = document.getElementById('status_chave');
+        if (typeof getGeminiKey !== 'function') {
+            el.innerText = '❌ Erro ao carregar config.js neste diretório.';
+            return;
+        }
         const k = getGeminiKey();
-        document.getElementById('status_chave').innerText = k
+        el.innerText = k
             ? '✅ Chave configurada localmente neste navegador.'
             : '⚠️ Nenhuma chave configurada ainda.';
     }
+
     function salvarChave() {
-        const val = document.getElementById('gemini_key_input').value;
-        if (!val.trim()) return alert('Cole uma chave válida.');
+        if (typeof setGeminiKey !== 'function') {
+            return alert('config.js não foi carregado.');
+        }
+        const input = document.getElementById('gemini_key_input');
+        const val = input.value.trim();
+        if (!val) return alert('Cole uma chave válida.');
         setGeminiKey(val);
-        document.getElementById('gemini_key_input').value = '';
+        input.value = '';
         atualizarStatus();
         alert('Chave salva com segurança neste aparelho!');
     }
+
+    function limparChave() {
+        if (typeof setGeminiKey !== 'function') return;
+        setGeminiKey('');
+        document.getElementById('gemini_key_input').value = '';
+        atualizarStatus();
+        alert('Chave removida deste aparelho.');
+    }
+
     atualizarStatus();
 </script>
 </body>

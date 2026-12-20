@@ -31,8 +31,8 @@
         </a>
         <a href="relato/" class="menu-card">
             <span class="icon">🤖</span>
-            <strong>Relato (I.A.)</strong>
-            <small>Formulário + Assistente Gemini</small>
+            <strong>Relato (I.A. Externa)</strong>
+            <small>Prompt + Gemini / ChatGPT</small>
         </a>
         <a href="consultas/" class="menu-card">
             <span class="icon">📂</span>
@@ -54,16 +54,6 @@
             <strong>Admin</strong>
             <small>Operadores, dados e backup</small>
         </a>
-    </div>
-
-    <div class="card" style="margin-top: 20px;">
-        <label for="gemini_key_input">🔑 Chave da API Google (Gemini) — Salva só neste aparelho</label>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <input type="password" id="gemini_key_input" autocomplete="off" placeholder="Cole sua chave x-goog-api-key" style="flex: 1; min-width: 200px;">
-            <button type="button" class="btn btn-accent btn-small" onclick="salvarChave()">Salvar</button>
-            <button type="button" class="btn btn-secondary btn-small" onclick="limparChave()">Limpar</button>
-        </div>
-        <small id="status_chave" style="color: var(--muted); display:block; margin-top:6px;"></small>
     </div>
 </div>
 
@@ -113,41 +103,7 @@
         window.location.replace('login/');
     }
 
-    function atualizarStatus() {
-        const el = document.getElementById('status_chave');
-        if (typeof getGeminiKey !== 'function') {
-            el.innerText = '❌ Erro ao carregar config.js neste diretório.';
-            return;
-        }
-        const k = getGeminiKey();
-        el.innerText = k
-            ? '✅ Chave configurada localmente neste navegador.'
-            : '⚠️ Nenhuma chave configurada ainda.';
-    }
-
-    function salvarChave() {
-        if (typeof setGeminiKey !== 'function') {
-            return alert('config.js não foi carregado.');
-        }
-        const input = document.getElementById('gemini_key_input');
-        const val = input.value.trim();
-        if (!val) return alert('Cole uma chave válida.');
-        setGeminiKey(val);
-        input.value = '';
-        atualizarStatus();
-        alert('Chave salva com segurança neste aparelho!');
-    }
-
-    function limparChave() {
-        if (typeof setGeminiKey !== 'function') return;
-        setGeminiKey('');
-        document.getElementById('gemini_key_input').value = '';
-        atualizarStatus();
-        alert('Chave removida deste aparelho.');
-    }
-
     renderizarUsuario();
-    atualizarStatus();
 </script>
 </body>
 </html>

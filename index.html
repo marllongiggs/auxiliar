@@ -44,6 +44,11 @@
             <strong>Abordagem</strong>
             <small>Foto, pré-busca e histórico</small>
         </a>
+        <a href="admin/" id="menu_admin" class="menu-card" style="display:none;">
+            <span class="icon">🛡️</span>
+            <strong>Admin</strong>
+            <small>Operadores, dados e backup</small>
+        </a>
     </div>
 
     <div class="card" style="margin-top: 20px;">
@@ -60,17 +65,37 @@
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script>
+    const ADMIN_EMAIL = 'marllon.giggs@gmail.com';
     const sessaoAtiva = typeof exigirLogin === 'function' ? exigirLogin('login/') : null;
 
-    function renderizarUsuario() {
+    async function obterSessaoAtual() {
+        if (typeof renovarSessaoSePreciso === 'function') {
+            return (await renovarSessaoSePreciso()) || sessaoAtiva;
+        }
+        if (typeof getAuthSession === 'function') {
+            return getAuthSession() || sessaoAtiva;
+        }
+        return sessaoAtiva;
+    }
+
+    async function renderizarUsuario() {
+        const sessao = await obterSessaoAtual();
         const badge = document.getElementById('badge_usuario');
-        const user = sessaoAtiva?.user;
+        const menuAdmin = document.getElementById('menu_admin');
+        const user = sessao?.user;
+        const email = String(user?.email || '').trim().toLowerCase();
         const nomeGuerra = user?.user_metadata?.nome_guerra;
-        const email = user?.email;
-        if (nomeGuerra) {
-            badge.textContent = nomeGuerra;
-        } else if (email) {
-            badge.textContent = email.split('@')[0];
+
+        if (email === ADMIN_EMAIL) {
+            badge.textContent = nomeGuerra || 'M.Costa';
+            if (menuAdmin) menuAdmin.style.display = '';
+        } else {
+            if (menuAdmin) menuAdmin.style.display = 'none';
+            if (nomeGuerra) {
+                badge.textContent = nomeGuerra;
+            } else if (email) {
+                badge.textContent = email.split('@')[0];
+            }
         }
     }
 

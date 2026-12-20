@@ -44,6 +44,11 @@
             <strong>Abordagem</strong>
             <small>Foto, pré-busca e histórico</small>
         </a>
+        <a href="ponto-base/" class="menu-card">
+            <span class="icon">📍</span>
+            <strong>Ponto Base (P.B.)</strong>
+            <small>Modelos + WhatsApp</small>
+        </a>
         <a href="admin/" id="menu_admin" class="menu-card" style="display:none;">
             <span class="icon">🛡️</span>
             <strong>Admin</strong>
@@ -105,7 +110,7 @@
         } else if (typeof setAuthSession === 'function') {
             setAuthSession(null);
         }
-        window.location.href = 'login/';
+        window.location.replace('login/');
     }
 
     function atualizarStatus() {

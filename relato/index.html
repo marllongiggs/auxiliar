@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0f1115">
-    <title>Assistente de Relato (IA)</title>
+    <title>Assistente de Relato (IA Externa)</title>
     <link rel="stylesheet" href="../style.css">
     <style>
         .section-header-inline {
@@ -100,7 +100,7 @@
 <body>
 <div class="container">
     <header>
-        <h1>🤖 Relato (I.A.)</h1>
+        <h1>🤖 Relato (I.A. Externa)</h1>
         <a href="../" class="btn-voltar">⬅ Voltar</a>
     </header>
 
@@ -227,14 +227,11 @@
             <div id="fotos_preview_grid" class="fotos-grid"></div>
         </div>
 
-        <!-- CAMPO PARA COLAR / EDITAR RELATO DA OCORRÊNCIA (I.A. EXTERNA OU INTERNA) -->
+        <!-- CAMPO PARA COLAR / EDITAR RELATO DA OCORRÊNCIA (I.A. EXTERNA) -->
         <div class="form-group" style="border: 1px solid rgba(255,255,255,0.14); padding: 12px; border-radius: 8px; background: rgba(255,255,255,0.02);">
             <div class="section-header-inline" style="margin-bottom:6px;">
-                <label for="r_relato_colado" style="margin:0;">📝 Relato Final da Ocorrência (Colar — I.A. Externa ou Interna)</label>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-secondary btn-small" onclick="importarResultadoIA()">⬇ Usar gerada interna</button>
-                    <button type="button" class="btn btn-secondary btn-small" onclick="limparRelatoColado()">Limpar</button>
-                </div>
+                <label for="r_relato_colado" style="margin:0;">📝 Relato Final da Ocorrência (Colar / Editar — I.A. Externa)</label>
+                <button type="button" class="btn btn-secondary btn-small" onclick="limparRelatoColado()">Limpar</button>
             </div>
             <textarea id="r_relato_colado" style="min-height: 170px;" placeholder="Cole aqui o relato gerado pelo Gemini Web, ChatGPT ou redigido/ajustado manualmente..."></textarea>
             <small style="display:block; margin-top:6px; color:var(--muted);">
@@ -252,19 +249,10 @@
 
         <div class="actions-stack">
             <button type="button" id="btn_salvar_rascunho" class="btn btn-secondary" onclick="salvarOcorrencia('em_andamento')">💾 Salvar Prévio (Em Andamento)</button>
-            <button type="button" id="btn_gerar_ia" class="btn btn-accent" onclick="gerarRelatoIA()">✨ Gerar Relato com I.A. (Gemini)</button>
-            <button type="button" class="btn btn-secondary" onclick="enviarParaIAExterna()">🚀 Copiar Prompt e Abrir I.A. Selecionada</button>
+            <button type="button" class="btn btn-accent" onclick="enviarParaIAExterna()">🚀 Copiar Prompt e Abrir I.A. Selecionada</button>
             <button type="button" class="btn btn-secondary" onclick="copiarPromptExterno()">📋 Apenas Copiar Dados + Prompt</button>
-            <button type="button" id="btn_finalizar_ba" class="btn btn-primary" onclick="finalizarBA()">✅ Finalizar B.A.</button>
-        </div>
-    </div>
-
-    <div class="card" id="box_resultado" style="display:none;">
-        <label for="r_resultado_ia">Relato Gerado pela I.A. (Interna)</label>
-        <textarea id="r_resultado_ia" style="min-height: 180px;"></textarea>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
-            <button type="button" class="btn btn-accent" onclick="importarResultadoIA()">📋 Copiar para o Campo Final</button>
             <button type="button" class="btn btn-whatsapp" onclick="enviarRelatoZap()">📤 Enviar Relato no WhatsApp</button>
+            <button type="button" id="btn_finalizar_ba" class="btn btn-primary" onclick="finalizarBA()">✅ Finalizar B.A.</button>
         </div>
     </div>
 </div>
@@ -279,19 +267,12 @@
         chatgpt: 'https://chatgpt.com/'
     };
 
-    const ASSISTENTE_RELATO_CONFIG = {
-        systemInstruction:
-            'Atue como um redator jurídico-operacional da Guarda Civil Metropolitana de Campo Grande - MS. ' +
-            'Com base EXCLUSIVAMENTE nos dados fornecidos, elabore APENAS o RELATO DA OCORRÊNCIA ' +
-            '(sem cabeçalho, sem relatório gerencial, sem inventar fatos). ' +
-            'Use linguagem técnica, formal, impessoal, em terceira pessoa, clara, objetiva e à prova de erros. ' +
-            'Preserve na íntegra todos os nomes, documentos, veículos, apoios e o horário exato de chegada da viatura.',
-        modelosFallback: [
-            'gemini-3.8-flash',
-            'gemini-2.5-flash',
-            'gemini-2.5-flash-lite'
-        ]
-    };
+    const INSTRUCAO_IA_EXTERNA =
+        'Atue como um redator jurídico-operacional da Guarda Civil Metropolitana de Campo Grande - MS. ' +
+        'Com base EXCLUSIVAMENTE nos dados fornecidos, elabore APENAS o RELATO DA OCORRÊNCIA ' +
+        '(sem cabeçalho, sem relatório gerencial, sem inventar fatos). ' +
+        'Use linguagem técnica, formal, impessoal, em terceira pessoa, clara, objetiva e à prova de erros. ' +
+        'Preserve na íntegra todos os nomes, documentos, veículos, apoios e o horário exato de chegada da viatura.';
 
     const ROTULOS_ENVOLVIDO = {
         autor: 'Autor',
@@ -310,16 +291,7 @@
     const signedUrlCache = new Map();
 
     function obterTextoRelatoAtual() {
-        const colado = document.getElementById('r_relato_colado')?.value.trim() || '';
-        if (colado) return colado;
-        return document.getElementById('r_resultado_ia')?.value.trim() || '';
-    }
-
-    function importarResultadoIA() {
-        const interno = document.getElementById('r_resultado_ia')?.value.trim() || '';
-        if (!interno) return alert('Ainda não há relato gerado pela I.A. interna.');
-        document.getElementById('r_relato_colado').value = interno;
-        document.getElementById('r_relato_colado').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return document.getElementById('r_relato_colado')?.value.trim() || '';
     }
 
     function limparRelatoColado() {
@@ -812,7 +784,7 @@
         const veiculosTexto = formatarVeiculos(d.veiculos);
         const apoiosTexto = formatarApoios(d.viaturas_apoio);
 
-        return `Com base EXCLUSIVAMENTE nos dados abaixo, elabore APENAS o RELATO DA OCORRÊNCIA.
+        return `${INSTRUCAO_IA_EXTERNA}
 
 REGRAS OBRIGATÓRIAS:
 - HORA DA CHEGADA: Cite e frise explicitamente o horário exato de chegada da viatura ao local (${d.hora_chegada || 'não informado'}) logo na contextualização inicial do relato.
@@ -832,164 +804,6 @@ REGRAS OBRIGATÓRIAS:
 - Viatura(s) de apoio: ${apoiosTexto}`;
     }
 
-    function montarRascunhoObjetivo(d) {
-        const partes = [
-            `A guarnição da Guarda Civil Metropolitana chegou ao local (${d.logradouro}) às ${d.hora_chegada}, para atendimento de ocorrência de natureza ${d.natureza}.`,
-            d.dinamica_fatos,
-            `Autor(es): ${formatarListaEnvolvidos('autor', d.autores)}.`,
-            `Vítima(s): ${formatarListaEnvolvidos('vitima', d.vitimas)}.`,
-            `Testemunha(s): ${formatarListaEnvolvidos('testemunha', d.testemunhas)}.`,
-            `Veículo(s): ${formatarVeiculos(d.veiculos)}.`,
-            d.providencias ? `Providências: ${d.providencias}` : '',
-            `Viatura(s) de apoio: ${formatarApoios(d.viaturas_apoio)}.`
-        ].filter(Boolean);
-        return partes.join(' ');
-    }
-
-    async function gerarRelatoComFallback(apiKey, promptTexto) {
-        const modelos = Array.from(new Set([
-            'gemini-3.8-flash',
-            CONFIG?.GEMINI_MODEL,
-            ...ASSISTENTE_RELATO_CONFIG.modelosFallback
-        ].filter((m) => m && !/2\.0-flash|hydrogen/i.test(String(m)))));
-
-        let erroEndpoint = '';
-        let erroGenerate = '';
-        let erroInteractions = '';
-
-        // 1) Endpoint configurado (se existir)
-        if (CONFIG?.GEMINI_ENDPOINT) {
-            for (const modelo of modelos) {
-                for (let tentativa = 1; tentativa <= 2; tentativa++) {
-                    const res = await fetch(CONFIG.GEMINI_ENDPOINT, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'x-goog-api-key': apiKey
-                        },
-                        body: JSON.stringify({
-                            model: modelo,
-                            system_instruction: ASSISTENTE_RELATO_CONFIG.systemInstruction,
-                            input: promptTexto
-                        })
-                    });
-
-                    if (res.ok) {
-                        const data = await res.json();
-                        const texto =
-                            data?.outputs?.[0]?.text ||
-                            data?.output_text ||
-                            data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-                            '';
-                        if (texto) return texto;
-                    }
-
-                    const corpo = await res.text();
-                    if (!erroEndpoint) erroEndpoint = `Endpoint (${res.status}) [${modelo}]: ${corpo}`;
-                    if (![404, 429, 500, 503].includes(res.status)) break;
-                    await new Promise((r) => setTimeout(r, 800 * tentativa));
-                }
-            }
-        }
-
-        // 2) API oficial v1beta generateContent
-        for (const modelo of modelos) {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const res = await fetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    systemInstruction: {
-                        parts: [{ text: ASSISTENTE_RELATO_CONFIG.systemInstruction }]
-                    },
-                    contents: [{ parts: [{ text: promptTexto }] }],
-                    generationConfig: { temperature: 0.2 }
-                })
-            });
-
-            if (res.ok) {
-                const data = await res.json();
-                const texto = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-                if (texto) return texto;
-            } else {
-                const corpo = await res.text();
-                if (res.status === 401 || res.status === 403) {
-                    throw new Error(`Chave Gemini inválida ou sem permissão (${res.status}): ${corpo}`);
-                }
-                if (!erroGenerate) erroGenerate = `Google AI (${res.status}) [${modelo}]: ${corpo}`;
-            }
-        }
-
-        // 3) Interactions API (fallback para rotas mais recentes)
-        for (const modelo of modelos) {
-            const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'x-goog-api-key': apiKey
-                },
-                body: JSON.stringify({
-                    model: modelo,
-                    system_instruction: ASSISTENTE_RELATO_CONFIG.systemInstruction,
-                    input: promptTexto
-                })
-            });
-
-            if (res.ok) {
-                const data = await res.json();
-                const texto =
-                    data?.outputs?.[0]?.text ||
-                    data?.output_text ||
-                    '';
-                if (texto) return texto;
-            } else {
-                const corpo = await res.text();
-                if (!erroInteractions) erroInteractions = `Interactions (${res.status}) [${modelo}]: ${corpo}`;
-            }
-        }
-
-        throw new Error(
-            [erroEndpoint, erroGenerate, erroInteractions].filter(Boolean).join('\n') ||
-            'Serviço Gemini indisponível no momento.'
-        );
-    }
-
-    async function gerarRelatoIA() {
-        const d = montarDadosFormulario();
-        if (!validarObrigatorios(d, false)) return;
-
-        const apiKey = typeof getGeminiKey === 'function' ? getGeminiKey() : '';
-        if (!apiKey) {
-            return alert('Configure sua chave da API Google na tela inicial primeiro!');
-        }
-
-        const btn = document.getElementById('btn_gerar_ia');
-        const box = document.getElementById('box_resultado');
-        const out = document.getElementById('r_resultado_ia');
-        btn.disabled = true;
-        box.style.display = 'block';
-        out.value = 'Gerando relato com assistente pré-configurado...';
-
-        try {
-            const texto = await gerarRelatoComFallback(apiKey, montarPrompt(d));
-            out.value = texto;
-            const campoColado = document.getElementById('r_relato_colado');
-            if (!campoColado.value.trim()) {
-                campoColado.value = texto;
-            }
-        } catch (e) {
-            const base = montarRascunhoObjetivo(d);
-            out.value = base;
-            const campoColado = document.getElementById('r_relato_colado');
-            if (!campoColado.value.trim()) {
-                campoColado.value = base;
-            }
-            alert(`${e.message}\n\nFoi preenchido um rascunho objetivo para você não travar o B.A.`);
-        } finally {
-            btn.disabled = false;
-        }
-    }
-
     async function copiarTextoSeguro(texto) {
         try {
             await navigator.clipboard.writeText(texto);
@@ -1005,8 +819,7 @@ REGRAS OBRIGATÓRIAS:
         if (!validarObrigatorios(d, false)) return;
 
         const destino = document.getElementById('ia_destino')?.value || 'gemini';
-        const textoPrompt = `${ASSISTENTE_RELATO_CONFIG.systemInstruction}\n\n${montarPrompt(d)}`;
-        await copiarTextoSeguro(textoPrompt);
+        await copiarTextoSeguro(montarPrompt(d));
 
         const url = IA_DESTINOS[destino] || IA_DESTINOS.gemini;
         const janela = window.open(url, '_blank', 'noopener,noreferrer');
@@ -1019,8 +832,7 @@ REGRAS OBRIGATÓRIAS:
         const d = montarDadosFormulario();
         if (!validarObrigatorios(d, false)) return;
 
-        const textoPrompt = `${ASSISTENTE_RELATO_CONFIG.systemInstruction}\n\n${montarPrompt(d)}`;
-        const ok = await copiarTextoSeguro(textoPrompt);
+        const ok = await copiarTextoSeguro(montarPrompt(d));
         if (ok) {
             alert('Dados + Prompt copiados! Agora é só colar na I.A. externa.');
         }
@@ -1150,8 +962,6 @@ REGRAS OBRIGATÓRIAS:
 
             if (item.relato_ia) {
                 document.getElementById('r_relato_colado').value = item.relato_ia;
-                document.getElementById('r_resultado_ia').value = item.relato_ia;
-                document.getElementById('box_resultado').style.display = 'block';
             }
 
             const extras = item.dados_extras || {};
@@ -1201,7 +1011,7 @@ REGRAS OBRIGATÓRIAS:
 
     function enviarRelatoZap() {
         const relato = obterTextoRelatoAtual();
-        if (!relato) return alert('Cole, gere ou escreva o relato antes de enviar.');
+        if (!relato) return alert('Cole ou escreva o relato antes de enviar.');
         abrirWhatsApp(`*📄 RELATO DE OCORRÊNCIA*\n\n${relato}`);
     }
 

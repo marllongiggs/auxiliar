@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f1115">
+    <title>Entrar — Auxiliar Operacional</title>
+    <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>🔐 Entrar</h1>
+        <a href="../cadastro/" class="btn-voltar">Criar conta</a>
+    </header>
+
+    <div class="card">
+        <form id="form_login">
+            <div class="form-group">
+                <label for="login_email">E-mail</label>
+                <input type="email" id="login_email" required autocomplete="email" placeholder="seu@email.com">
+            </div>
+
+            <div class="form-group">
+                <label for="login_senha">Senha</label>
+                <input type="password" id="login_senha" required autocomplete="current-password" placeholder="Sua senha">
+            </div>
+
+            <button type="submit" id="btn_login" class="btn btn-primary">Entrar no Sistema</button>
+        </form>
+
+        <small style="display:block; margin-top:12px; color:var(--muted);">
+            Ainda não tem acesso? <a href="../cadastro/" style="color:var(--accent);">Cadastre-se aqui</a>.
+        </small>
+    </div>
+</div>
+
+<script src="../config.js"></script>
+<script src="../auth.js"></script>
+<script>
+    document.getElementById('form_login').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btn_login');
+        const email = document.getElementById('login_email').value.trim();
+        const senha = document.getElementById('login_senha').value;
+
+        btn.disabled = true;
+        try {
+            await loginUsuario(email, senha);
+            window.location.href = '../';
+        } catch (err) {
+            alert(`Falha no login: ${err.message}`);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+</script>
+</body>
+</html>

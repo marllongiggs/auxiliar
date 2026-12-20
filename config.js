@@ -7,23 +7,32 @@ const CONFIG = {
 
 // Requisição genérica para o Supabase REST API
 async function supabaseFetch(endpoint, options = {}) {
+    const cleanEndpoint = String(endpoint || '').replace(/^\/+/, '');
     const headers = {
         'apikey': CONFIG.SUPABASE_KEY,
-        'Authorization': `Bearer ${CONFIG.SUPABASE_KEY}`,
         'Content-Type': 'application/json',
         'Prefer': 'return=representation',
         ...(options.headers || {})
     };
-    const res = await fetch(`${CONFIG.SUPABASE_URL}/${endpoint}`, {
+
+    // Só envia Bearer se a chave tiver formato JWT (evita conflito com sb_publishable_*)
+    if (!headers.Authorization && CONFIG.SUPABASE_KEY.startsWith('eyJ')) {
+        headers.Authorization = `Bearer ${CONFIG.SUPABASE_KEY}`;
+    }
+
+    const res = await fetch(`${CONFIG.SUPABASE_URL}/${cleanEndpoint}`, {
         ...options,
         headers
     });
+
     if (!res.ok) {
         const err = await res.text();
         throw new Error(`Erro Supabase (${res.status}): ${err}`);
     }
     if (res.status === 204) return null;
-    return res.json();
+
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
 }
 
 // Chave da API Google salva apenas no navegador do seu aparelho
@@ -32,18 +41,29 @@ function getGeminiKey() {
 }
 
 function setGeminiKey(key) {
-    localStorage.setItem('auxiliar_gemini_key', key.trim());
+    const limpa = String(key || '').trim();
+    if (!limpa) {
+        localStorage.removeItem('auxiliar_gemini_key');
+        return;
+    }
+    localStorage.setItem('auxiliar_gemini_key', limpa);
 }
 
-// Atalho WhatsApp
+// Atalho WhatsApp com fallback para bloqueio de pop-up no celular
 function abrirWhatsApp(texto) {
     const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(texto)}`;
-    window.open(url, '_blank');
+    const janela = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!janela) {
+        window.location.href = url;
+    }
 }
 
 // Formatar data/hora local
 function agoraBR() {
     const d = new Date();
-    return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return (
+        d.toLocaleDateString('pt-BR') +
+        ' às ' +
+        d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    );
 }
-

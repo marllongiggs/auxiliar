@@ -1,0 +1,188 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+interface AbordagemRow {
+  id: string;
+  nome: string;
+  cpf: string | null;
+  vulgo: string | null;
+  data_abordagem: string;
+  local_abordagem: string | null;
+  foto_path: string | null;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Método não permitido." }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  try {
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return new Response(JSON.stringify({ error: "Token de autenticação ausente." }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+
+    if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+      return new Response(JSON.stringify({ error: "Variáveis do Supabase não configuradas." }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Valida o usuário autenticado
+    const authClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: userData, error: userError } = await authClient.auth.getUser();
+    if (userError || !userData?.user) {
+      return new Response(JSON.stringify({ error: "Sessão inválida ou expirada." }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const userId = userData.user.id;
+    const formData = await req.formData();
+    const foto = formData.get("foto");
+
+    if (!(foto instanceof File) || foto.size === 0) {
+      return new Response(JSON.stringify({ error: "Envie uma foto válida no campo 'foto'." }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Cliente administrativo apenas no servidor para ler registros e gerar URLs assinadas
+    const adminClient = createClient(supabaseUrl, serviceRoleKey);
+
+    const { data: abordagens, error: dbError } = await adminClient
+      .from("abordagens")
+      .select("id, nome, cpf, vulgo, data_abordagem, local_abordagem, foto_path")
+      .eq("user_id", userId)
+      .not("foto_path", "is", null)
+      .order("data_abordagem", { ascending: false })
+      .limit(40);
+
+    if (dbError) {
+      throw new Error(`Falha ao consultar abordagens: ${dbError.message}`);
+    }
+
+    const candidatos: AbordagemRow[] = Array.isArray(abordagens) ? abordagens : [];
+    if (!candidatos.length) {
+      return new Response(
+        JSON.stringify({
+          matches: [],
+          provider_configured: false,
+          message: "Nenhuma abordagem com foto cadastrada para comparação.",
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const faceApiUrl = Deno.env.get("FACE_API_URL");
+    const faceApiKey = Deno.env.get("FACE_API_KEY");
+
+    // Se você ainda não plugou um motor biométrico externo, retorna aviso limpo sem quebrar o app
+    if (!faceApiUrl || !faceApiKey) {
+      return new Response(
+        JSON.stringify({
+          matches: [],
+          provider_configured: false,
+          message: "Configure FACE_API_URL e FACE_API_KEY nos secrets da Edge Function para ativar o match facial.",
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Gera URLs assinadas temporárias (60s) para os candidatos
+    const signedCandidates = await Promise.all(
+      candidatos.map(async (row) => {
+        const { data: signed } = await adminClient.storage
+          .from("abordagens_fotos")
+          .createSignedUrl(row.foto_path!, 60);
+        return {
+          ...row,
+          signed_url: signed?.signedUrl ?? null,
+        };
+      })
+    );
+
+    const bytes = new Uint8Array(await foto.arrayBuffer());
+    const base64Foto = btoa(String.fromCharCode(...bytes));
+
+    const matchResp = await fetch(faceApiUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${faceApiKey}`,
+      },
+      body: JSON.stringify({
+        query_image_base64: base64Foto,
+        query_mime_type: foto.type || "image/jpeg",
+        candidates: signedCandidates
+          .filter((c) => c.signed_url)
+          .map((c) => ({
+            id: c.id,
+            image_url: c.signed_url,
+          })),
+        threshold: 0.65,
+      }),
+    });
+
+    if (!matchResp.ok) {
+      const errText = await matchResp.text();
+      throw new Error(`Erro no provedor facial (${matchResp.status}): ${errText}`);
+    }
+
+    const providerResult = await matchResp.json();
+    const scoresById = new Map<string, number>();
+    for (const item of providerResult?.matches ?? []) {
+      if (item?.id && typeof item?.score === "number") {
+        scoresById.set(item.id, item.score);
+      }
+    }
+
+    const matches = signedCandidates
+      .filter((c) => scoresById.has(c.id))
+      .map((c) => ({
+        id: c.id,
+        nome: c.nome,
+        cpf: c.cpf,
+        vulgo: c.vulgo,
+        data_abordagem: c.data_abordagem,
+        local_abordagem: c.local_abordagem,
+        score: scoresById.get(c.id),
+      }))
+      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+
+    return new Response(
+      JSON.stringify({ matches, provider_configured: true }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Erro interno na Edge Function.";
+    return new Response(JSON.stringify({ error: msg }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});

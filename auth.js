@@ -1,3 +1,33 @@
+const AUTH_SESSION_KEY = 'auxiliar_session';
+
+function getAuthSession() {
+    try {
+        const raw = localStorage.getItem(AUTH_SESSION_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        // Suporta tanto resposta direta do GoTrue quanto { session: ... }
+        const session = parsed?.access_token ? parsed : (parsed?.session || null);
+        if (!session?.access_token) return null;
+        return session;
+    } catch {
+        localStorage.removeItem(AUTH_SESSION_KEY);
+        return null;
+    }
+}
+
+function setAuthSession(session) {
+    if (!session) {
+        localStorage.removeItem(AUTH_SESSION_KEY);
+        return;
+    }
+    const normalized = session?.access_token ? session : (session?.session || null);
+    if (!normalized?.access_token) {
+        localStorage.removeItem(AUTH_SESSION_KEY);
+        return;
+    }
+    localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(normalized));
+}
+
 async function authRequest(path, payload) {
     if (typeof CONFIG === 'undefined' || !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_KEY) {
         throw new Error('Configuração do Supabase não carregada.');
@@ -34,12 +64,12 @@ async function loginUsuario(email, password) {
         password
     });
 
-    if (typeof setAuthSession === 'function') {
-        setAuthSession(data);
-    } else {
-        localStorage.setItem('auxiliar_session', JSON.stringify(data));
+    const session = data?.access_token ? data : (data?.session || null);
+    if (!session?.access_token) {
+        throw new Error('Resposta de login sem access_token.');
     }
-    return data;
+    setAuthSession(session);
+    return session;
 }
 
 async function cadastrarUsuario(email, password, metadata = {}) {
@@ -49,40 +79,61 @@ async function cadastrarUsuario(email, password, metadata = {}) {
         data: metadata
     });
 
-    if (data?.access_token) {
-        if (typeof setAuthSession === 'function') {
-            setAuthSession(data);
-        } else {
-            localStorage.setItem('auxiliar_session', JSON.stringify(data));
-        }
+    const session = data?.access_token ? data : (data?.session || null);
+    if (session?.access_token) {
+        setAuthSession(session);
     }
     return data;
 }
 
 function sairUsuario() {
-    if (typeof setAuthSession === 'function') {
-        setAuthSession(null);
-    } else {
-        localStorage.removeItem('auxiliar_session');
-    }
+    setAuthSession(null);
 }
 
 function obterSessaoAtual() {
-    if (typeof getAuthSession === 'function') {
-        return getAuthSession();
+    return getAuthSession();
+}
+
+function sessaoEstaPertoDeExpirar(session, margemSegundos = 60) {
+    const exp = Number(session?.expires_at || 0);
+    if (!exp) return false;
+    const agoraSeg = Math.floor(Date.now() / 1000);
+    return exp - agoraSeg <= margemSegundos;
+}
+
+async function renovarSessaoSePreciso() {
+    const atual = getAuthSession();
+    if (!atual?.access_token) return null;
+
+    if (!sessaoEstaPertoDeExpirar(atual, 60) || !atual.refresh_token) {
+        return atual;
     }
+
     try {
-        return JSON.parse(localStorage.getItem('auxiliar_session') || 'null');
+        const renovada = await authRequest('token?grant_type=refresh_token', {
+            refresh_token: atual.refresh_token
+        });
+        const merged = {
+            ...atual,
+            ...renovada,
+            user: renovada?.user || atual.user
+        };
+        setAuthSession(merged);
+        return merged;
     } catch {
-        localStorage.removeItem('auxiliar_session');
-        return null;
+        // Não derruba a sessão em falha transitória de rede/CORS
+        return atual;
     }
 }
 
 function exigirLogin(redirectPath = 'login/') {
-    const sessao = obterSessaoAtual();
+    const sessao = getAuthSession();
     if (!sessao?.access_token) {
-        window.location.href = redirectPath;
+        const atual = window.location.pathname || '';
+        const alvo = redirectPath.replace(/\/?$/, '/');
+        if (!atual.endsWith(alvo) && !atual.includes('/login')) {
+            window.location.replace(redirectPath);
+        }
         return null;
     }
     return sessao;

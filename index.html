@@ -12,7 +12,10 @@
 <div class="container">
     <header>
         <h1>🛡️ Auxiliar Operacional</h1>
-        <span class="badge">M.Costa</span>
+        <div style="display:flex; align-items:center; gap:8px;">
+            <span class="badge" id="badge_usuario">M.Costa</span>
+            <button type="button" class="btn-voltar" onclick="logoutApp()">Sair</button>
+        </div>
     </header>
 
     <div class="grid-menu">
@@ -50,7 +53,31 @@
 </div>
 
 <script src="config.js"></script>
+<script src="auth.js"></script>
 <script>
+    const sessaoAtiva = typeof exigirLogin === 'function' ? exigirLogin('login/') : null;
+
+    function renderizarUsuario() {
+        const badge = document.getElementById('badge_usuario');
+        const user = sessaoAtiva?.user;
+        const nomeGuerra = user?.user_metadata?.nome_guerra;
+        const email = user?.email;
+        if (nomeGuerra) {
+            badge.textContent = nomeGuerra;
+        } else if (email) {
+            badge.textContent = email.split('@')[0];
+        }
+    }
+
+    function logoutApp() {
+        if (typeof sairUsuario === 'function') {
+            sairUsuario();
+        } else if (typeof setAuthSession === 'function') {
+            setAuthSession(null);
+        }
+        window.location.href = 'login/';
+    }
+
     function atualizarStatus() {
         const el = document.getElementById('status_chave');
         if (typeof getGeminiKey !== 'function') {
@@ -84,6 +111,7 @@
         alert('Chave removida deste aparelho.');
     }
 
+    renderizarUsuario();
     atualizarStatus();
 </script>
 </body>

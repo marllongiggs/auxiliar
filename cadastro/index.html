@@ -1,1 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f1115">
+    <title>Cadastro — Auxiliar Operacional</title>
+    <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>📝 Cadastro</h1>
+        <a href="../login/" class="btn-voltar">Já tenho conta</a>
+    </header>
 
+    <div class="card">
+        <form id="form_cadastro">
+            <div class="form-group">
+                <label for="cad_nome">Nome de Guerra / Identificação</label>
+                <input type="text" id="cad_nome" required placeholder="Ex: M.Costa">
+            </div>
+
+            <div class="form-group">
+                <label for="cad_email">E-mail</label>
+                <input type="email" id="cad_email" required autocomplete="email" placeholder="seu@email.com">
+            </div>
+
+            <div class="row">
+                <div class="form-group">
+                    <label for="cad_senha">Senha (mín. 6 caracteres)</label>
+                    <input type="password" id="cad_senha" required minlength="6" autocomplete="new-password">
+                </div>
+                <div class="form-group">
+                    <label for="cad_confirma">Confirmar Senha</label>
+                    <input type="password" id="cad_confirma" required minlength="6" autocomplete="new-password">
+                </div>
+            </div>
+
+            <button type="submit" id="btn_cadastro" class="btn btn-accent">Cadastrar Usuário</button>
+        </form>
+    </div>
+</div>
+
+<script src="../config.js"></script>
+<script src="../auth.js"></script>
+<script>
+    document.getElementById('form_cadastro').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const nome = document.getElementById('cad_nome').value.trim();
+        const email = document.getElementById('cad_email').value.trim();
+        const senha = document.getElementById('cad_senha').value;
+        const confirma = document.getElementById('cad_confirma').value;
+
+        if (senha !== confirma) {
+            return alert('As senhas não conferem.');
+        }
+
+        const btn = document.getElementById('btn_cadastro');
+        btn.disabled = true;
+        try {
+            const res = await cadastrarUsuario(email, senha, { nome_guerra: nome });
+            if (res?.access_token) {
+                alert('Cadastro concluído! Redirecionando para o painel.');
+                window.location.href = '../';
+            } else {
+                alert('Cadastro enviado! Verifique seu e-mail para confirmar a conta e depois faça login.');
+                window.location.href = '../login/';
+            }
+        } catch (err) {
+            alert(`Erro ao cadastrar: ${err.message}`);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+</script>
+</body>
+</html>

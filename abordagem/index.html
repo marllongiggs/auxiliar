@@ -30,10 +30,6 @@
             flex-wrap: wrap;
             margin-top: 10px;
         }
-        .input-readonly {
-            opacity: 0.85;
-            cursor: not-allowed;
-        }
         .list-item.clickable {
             cursor: pointer;
             transition: border-color 0.15s ease, transform 0.12s ease;
@@ -162,11 +158,6 @@
             </div>
 
             <div class="form-group">
-                <label for="ab_operador">Operador (conta conectada)</label>
-                <input type="text" id="ab_operador" class="input-readonly" readonly aria-readonly="true" placeholder="Carregando conta...">
-            </div>
-
-            <div class="form-group">
                 <label for="ab_obs">Observações</label>
                 <textarea id="ab_obs" placeholder="Atitude suspeita, pertences, apoio..."></textarea>
             </div>
@@ -213,7 +204,6 @@
     let historicoCache = [];
     let ultimoGPS = null;
     let fotoPreparadaCache = null;
-    let operadorContaAtual = '';
     const signedUrlCache = new Map();
 
     function formatarKB(bytes) {
@@ -248,16 +238,6 @@
         const email = user.email || '';
         if (nome && email) return `${nome} (${email})`;
         return nome || email || 'Conta autenticada';
-    }
-
-    async function sincronizarOperadorConta() {
-        const sessaoAtual = await obterSessaoValida();
-        operadorContaAtual = extrairOperadorDaSessao(sessaoAtual || sessao);
-        const el = document.getElementById('ab_operador');
-        if (el) {
-            el.value = operadorContaAtual;
-        }
-        return operadorContaAtual;
     }
 
     function definirDataAtual() {
@@ -375,7 +355,8 @@
             if (r.local_abordagem || r.data_abordagem) {
                 eventos.push({
                     data_hora: r.data_abordagem || r.created_at || new Date().toISOString(),
-                    local: r.local_abordagem || 'não informado'
+                    local: r.local_abordagem || 'não informado',
+                    operador: r.ultimo_operador || ''
                 });
             }
             const extras = Array.isArray(r.historico_locais) ? r.historico_locais : [];
@@ -383,7 +364,8 @@
                 if (ev && (ev.local || ev.data_hora)) {
                     eventos.push({
                         data_hora: ev.data_hora || r.data_abordagem || new Date().toISOString(),
-                        local: ev.local || 'não informado'
+                        local: ev.local || 'não informado',
+                        operador: ev.operador || r.ultimo_operador || ''
                     });
                 }
             }
@@ -571,9 +553,9 @@
                 <strong>${escapeHTML(item.nome)}</strong>
                 ${item.vulgo ? `<span class="badge" style="margin-left:6px;">${escapeHTML(item.vulgo)}</span>` : ''}
                 <small style="display:block; color:var(--muted); margin:4px 0;">
-                    ${item.nome_mae ? `Mãe: ${escapeHTML(item.nome_mae)} | ` : ''}CPF: ${escapeHTML(item.cpf || 'não informado')} | Operador: ${escapeHTML(item.ultimo_operador || 'não informado')}
+                    ${item.nome_mae ? `Mãe: ${escapeHTML(item.nome_mae)} | ` : ''}CPF: ${escapeHTML(item.cpf || 'não informado')}
                 </small>
-                <small style="display:block; color:var(--accent);">Toque para ver foto, locais e encaminhar</small>
+                <small style="display:block; color:var(--accent);">Toque para ver foto, locais e assinatura</small>
             </div>
         `).join('');
     }
@@ -615,7 +597,6 @@
             <div><strong>CPF:</strong> ${escapeHTML(item.cpf || 'não informado')}</div>
             <div><strong>Data/Hora:</strong> ${escapeHTML(new Date(item.data_abordagem).toLocaleString('pt-BR'))}</div>
             <div><strong>Local:</strong> ${escapeHTML(item.local_abordagem || 'não informado')}</div>
-            <div><strong>Último Operador:</strong> ${escapeHTML(item.ultimo_operador || 'não informado')}</div>
             <div><strong>Observações:</strong> ${escapeHTML(item.observacoes || 'sem observações adicionais')}</div>
         `;
 
@@ -628,6 +609,7 @@
                 <div class="historico-pessoa-item">
                     <strong>🕒 ${escapeHTML(new Date(ev.data_hora).toLocaleString('pt-BR'))}</strong>
                     <small style="display:block; color:var(--muted); margin-top:4px;">📍 ${escapeHTML(ev.local)}</small>
+                    ${ev.operador ? `<small style="display:block; color:var(--accent); margin-top:4px;">✍️ Assinatura: ${escapeHTML(ev.operador)}</small>` : ''}
                 </div>
             `).join('')
             : '<small style="color:var(--muted);">Sem histórico de locais registrado.</small>';
@@ -704,7 +686,8 @@
         e.preventDefault();
         const btn = document.getElementById('btn_salvar_ab');
         const file = document.getElementById('foto_input').files?.[0] || null;
-        const operador = await sincronizarOperadorConta();
+        const sessaoAtual = await obterSessaoValida();
+        const operador = extrairOperadorDaSessao(sessaoAtual || sessao);
         const dataLocal = document.getElementById('ab_data').value;
         const dataISO = dataLocal ? new Date(dataLocal).toISOString() : new Date().toISOString();
         const localTexto = document.getElementById('ab_local').value.trim();
@@ -734,7 +717,7 @@
                 ? registroAnterior.historico_locais
                 : [];
             const historicoLocaisAtualizado = [
-                { data_hora: dataISO, local: localTexto },
+                { data_hora: dataISO, local: localTexto, operador },
                 ...locaisAnteriores
             ];
 
@@ -772,7 +755,6 @@
             document.getElementById('status_gps').textContent = '';
             ultimoGPS = null;
             definirDataAtual();
-            await sincronizarOperadorConta();
             await carregarAbordagens();
         } catch (err) {
             alert(err.message);
@@ -782,7 +764,6 @@
     });
 
     definirDataAtual();
-    sincronizarOperadorConta();
     carregarAbordagens();
 </script>
 </body>

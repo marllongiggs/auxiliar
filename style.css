@@ -1,7 +1,7 @@
 :root {
     --bg: #0f1115;
-    --card: #1a1d24;
-    --card-hover: #232730;
+    --card: rgba(26, 29, 36, 0.88);
+    --card-hover: rgba(35, 39, 48, 0.94);
     --text: #e6e8ec;
     --muted: #9aa0ad;
     --primary: #2e7d32;
@@ -18,8 +18,16 @@
 
 body {
     margin: 0;
+    min-height: 100vh;
     padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-    background: var(--bg);
+    background-color: var(--bg);
+    background-image:
+        linear-gradient(rgba(15, 17, 21, 0.78), rgba(15, 17, 21, 0.88)),
+        url('/fundo.png');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
     color: var(--text);
     display: flex;
     justify-content: center;
@@ -132,7 +140,7 @@ input, select, textarea {
     width: 100%;
     min-width: 0;
     padding: 11px;
-    background: #12141a;
+    background: rgba(18, 20, 26, 0.92);
     border: 1px solid #353a46;
     border-radius: 8px;
     color: #fff;
@@ -194,7 +202,7 @@ textarea {
 }
 
 .output-box {
-    background: #0b0d11;
+    background: rgba(11, 13, 17, 0.92);
     border: 1px solid #353a46;
     border-radius: 8px;
     padding: 12px;
@@ -224,7 +232,7 @@ textarea {
 }
 
 .list-item {
-    background: #12141a;
+    background: rgba(18, 20, 26, 0.92);
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 12px;
@@ -258,6 +266,10 @@ textarea {
 }
 
 @media (max-width: 480px) {
+    body {
+        background-attachment: scroll;
+    }
+
     .grid-menu,
     .row {
         grid-template-columns: 1fr;

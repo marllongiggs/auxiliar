@@ -287,9 +287,9 @@
             'Use linguagem técnica, formal, impessoal, em terceira pessoa, clara, objetiva e à prova de erros. ' +
             'Preserve na íntegra todos os nomes, documentos, veículos, apoios e o horário exato de chegada da viatura.',
         modelosFallback: [
+            'gemini-3.8-flash',
             'gemini-2.5-flash',
-            'gemini-2.5-flash-lite',
-            'gemini-2.0-flash'
+            'gemini-2.5-flash-lite'
         ]
     };
 
@@ -848,12 +848,16 @@ REGRAS OBRIGATÓRIAS:
 
     async function gerarRelatoComFallback(apiKey, promptTexto) {
         const modelos = Array.from(new Set([
+            'gemini-3.8-flash',
             CONFIG?.GEMINI_MODEL,
             ...ASSISTENTE_RELATO_CONFIG.modelosFallback
-        ].filter((m) => m && !String(m).includes('hydrogen'))));
+        ].filter((m) => m && !/2\.0-flash|hydrogen/i.test(String(m)))));
 
-        let ultimoErro = '';
+        let erroEndpoint = '';
+        let erroGenerate = '';
+        let erroInteractions = '';
 
+        // 1) Endpoint configurado (se existir)
         if (CONFIG?.GEMINI_ENDPOINT) {
             for (const modelo of modelos) {
                 for (let tentativa = 1; tentativa <= 2; tentativa++) {
@@ -881,13 +885,14 @@ REGRAS OBRIGATÓRIAS:
                     }
 
                     const corpo = await res.text();
-                    ultimoErro = `Endpoint (${res.status}) [${modelo}]: ${corpo}`;
+                    if (!erroEndpoint) erroEndpoint = `Endpoint (${res.status}) [${modelo}]: ${corpo}`;
                     if (![404, 429, 500, 503].includes(res.status)) break;
-                    await new Promise((r) => setTimeout(r, 900 * tentativa));
+                    await new Promise((r) => setTimeout(r, 800 * tentativa));
                 }
             }
         }
 
+        // 2) API oficial v1beta generateContent
         for (const modelo of modelos) {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(apiKey)}`;
             const res = await fetch(url, {
@@ -898,9 +903,7 @@ REGRAS OBRIGATÓRIAS:
                         parts: [{ text: ASSISTENTE_RELATO_CONFIG.systemInstruction }]
                     },
                     contents: [{ parts: [{ text: promptTexto }] }],
-                    generationConfig: {
-                        temperature: 0.2
-                    }
+                    generationConfig: { temperature: 0.2 }
                 })
             });
 
@@ -909,11 +912,46 @@ REGRAS OBRIGATÓRIAS:
                 const texto = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
                 if (texto) return texto;
             } else {
-                ultimoErro = `Google AI (${res.status}) [${modelo}]: ${await res.text()}`;
+                const corpo = await res.text();
+                if (res.status === 401 || res.status === 403) {
+                    throw new Error(`Chave Gemini inválida ou sem permissão (${res.status}): ${corpo}`);
+                }
+                if (!erroGenerate) erroGenerate = `Google AI (${res.status}) [${modelo}]: ${corpo}`;
             }
         }
 
-        throw new Error(ultimoErro || 'Serviço Gemini indisponível no momento.');
+        // 3) Interactions API (fallback para rotas mais recentes)
+        for (const modelo of modelos) {
+            const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': apiKey
+                },
+                body: JSON.stringify({
+                    model: modelo,
+                    system_instruction: ASSISTENTE_RELATO_CONFIG.systemInstruction,
+                    input: promptTexto
+                })
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                const texto =
+                    data?.outputs?.[0]?.text ||
+                    data?.output_text ||
+                    '';
+                if (texto) return texto;
+            } else {
+                const corpo = await res.text();
+                if (!erroInteractions) erroInteractions = `Interactions (${res.status}) [${modelo}]: ${corpo}`;
+            }
+        }
+
+        throw new Error(
+            [erroEndpoint, erroGenerate, erroInteractions].filter(Boolean).join('\n') ||
+            'Serviço Gemini indisponível no momento.'
+        );
     }
 
     async function gerarRelatoIA() {

@@ -22,7 +22,7 @@
             </div>
             <div class="form-group">
                 <label for="r_hora">Hora de Chegada da VTR *</label>
-                <input type="time" id="r_hora">
+                <input type="time" id="r_hora" required>
             </div>
         </div>
 
@@ -74,6 +74,15 @@
             <textarea id="r_providencias" placeholder="Ex: Encaminhado à DEPAC, orientação às partes..."></textarea>
         </div>
 
+        <!-- VIATURA DE APOIO (OPCIONAL) -->
+        <div class="form-group" style="border: 1px dashed var(--border); padding: 12px; border-radius: 8px; margin-bottom: 16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <label style="margin:0;">Viatura de Apoio (Opcional)</label>
+                <button type="button" class="btn btn-accent btn-small" onclick="addViaturaApoio()">+ Adicionar Viatura de Apoio</button>
+            </div>
+            <div id="apoios_container" style="margin-top: 10px;"></div>
+        </div>
+
         <div class="form-group">
             <label for="ia_destino">Plataforma de I.A. Externa</label>
             <select id="ia_destino">
@@ -102,10 +111,55 @@
         chatgpt: 'https://chatgpt.com/'
     };
 
+    function addViaturaApoio() {
+        const container = document.getElementById('apoios_container');
+        const idx = container.children.length + 1;
+        const div = document.createElement('div');
+        div.className = 'apoio-item list-item';
+        div.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <strong style="color:var(--accent); font-size:0.85rem;">Viatura de Apoio ${idx}</strong>
+                <button type="button" class="btn btn-danger btn-small" onclick="this.closest('.apoio-item').remove()">Remover</button>
+            </div>
+            <div class="row">
+                <div class="form-group">
+                    <label>Prefixo da VTR de Apoio</label>
+                    <input type="text" class="apoio-prefixo" placeholder="Ex: VTR-2015">
+                </div>
+                <div class="form-group">
+                    <label>Nome do Comandante</label>
+                    <input type="text" class="apoio-cmt" placeholder="Nome de guerra">
+                </div>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+                <label>Tipo de Apoio</label>
+                <input type="text" class="apoio-tipo" placeholder="Ex: Condução da vítima, condução do autor, isolamento...">
+            </div>
+        `;
+        container.appendChild(div);
+    }
+
+    function getViaturasApoio() {
+        return Array.from(document.querySelectorAll('.apoio-item'))
+            .map(item => ({
+                prefixo: item.querySelector('.apoio-prefixo')?.value.trim() || '',
+                comandante: item.querySelector('.apoio-cmt')?.value.trim() || '',
+                tipo: item.querySelector('.apoio-tipo')?.value.trim() || ''
+            }))
+            .filter(v => v.prefixo || v.comandante || v.tipo);
+    }
+
+    function formatarApoios(apoios) {
+        if (!apoios.length) return 'Não houve viatura de apoio';
+        return apoios
+            .map((v, i) => `Apoio ${i + 1}: Prefixo ${v.prefixo || 'não informado'} | Comandante: ${v.comandante || 'não informado'} | Tipo de apoio: ${v.tipo || 'não informado'}`)
+            .join('; ');
+    }
+
     function montarDadosFormulario() {
         return {
             natureza: document.getElementById('r_natureza').value.trim(),
-            hora_chegada: document.getElementById('r_hora').value,
+            hora_chegada: document.getElementById('r_hora').value.trim(),
             logradouro: document.getElementById('r_local').value.trim(),
             autor_doc: document.getElementById('r_autor_doc').value.trim(),
             autor_dados: document.getElementById('r_autor').value.trim(),
@@ -114,7 +168,8 @@
             testemunha_doc: document.getElementById('r_testemunha_doc').value.trim(),
             testemunha_dados: document.getElementById('r_testemunha').value.trim(),
             dinamica_fatos: document.getElementById('r_dinamica').value.trim(),
-            providencias: document.getElementById('r_providencias').value.trim()
+            providencias: document.getElementById('r_providencias').value.trim(),
+            viaturas_apoio: getViaturasApoio()
         };
     }
 
@@ -125,32 +180,39 @@
         return partes.length ? partes.join(' | ') : 'Não informado/Não houve';
     }
 
+    function validarObrigatorios(d) {
+        if (!d.natureza || !d.hora_chegada || !d.logradouro || !d.dinamica_fatos) {
+            alert('Preencha Natureza, Hora de Chegada da VTR, Logradouro e Dinâmica dos Fatos.');
+            return false;
+        }
+        return true;
+    }
+
     function montarPrompt(d) {
+        const apoiosTexto = formatarApoios(d.viaturas_apoio);
         return `Atue como um redator jurídico-operacional da Guarda Civil Metropolitana.
 Com base EXCLUSIVAMENTE nos dados abaixo, elabore APENAS o RELATO DA OCORRÊNCIA (não faça cabeçalho, não faça relatório gerencial, não invente fatos).
 Use linguagem técnica, formal, impessoal, em terceira pessoa, clara, objetiva e à prova de erros.
 
-REGRAS OBRIGATÓRIAS DE IDENTIFICAÇÃO:
-- Preserve na íntegra todos os dados de identificação fornecidos (nome, CPF, RG, qualificação) de AUTOR, VÍTIMA e TESTEMUNHA.
-- Se houver CPF ou documento informado para algum envolvido, inclua-o explicitamente no texto do relato.
-- Nunca omita, abrevie com "****" nem invente documentos ou qualificações que não constem nos dados.
-- Quando não houver envolvido ou documento informado, registre de forma objetiva ("não informado" / "não consta").
+REGRAS OBRIGATÓRIAS:
+- HORA DA CHEGADA: Cite e frise explicitamente o horário exato de chegada da viatura ao local (${d.hora_chegada || 'não informado'}) logo na contextualização inicial do relato.
+- IDENTIFICAÇÃO: Preserve na íntegra todos os dados de identificação fornecidos (nome, CPF, RG, qualificação) de AUTOR, VÍTIMA e TESTEMUNHA. Nunca omita, abrevie com "****" nem invente documentos.
+- VIATURA DE APOIO: Caso haja viatura de apoio registrada abaixo, mencione expressamente o prefixo, o nome do comandante e o tipo de apoio prestado (ex.: condução da vítima ou autor).
 
 - Natureza: ${d.natureza || 'Não informada'}
-- Hora da chegada da viatura: ${d.hora_chegada || 'Não informada'}
+- Hora EXATA da chegada da viatura: ${d.hora_chegada || 'Não informada'}
 - Logradouro: ${d.logradouro || 'Não informado'}
 - Autor: ${formatarEnvolvido(d.autor_dados, d.autor_doc)}
 - Vítima: ${formatarEnvolvido(d.vitima_dados, d.vitima_doc)}
 - Testemunha: ${formatarEnvolvido(d.testemunha_dados, d.testemunha_doc)}
 - Dinâmica dos fatos: ${d.dinamica_fatos}
-- Providências adotadas: ${d.providencias || 'Não informadas'}`;
+- Providências adotadas: ${d.providencias || 'Não informadas'}
+- Viatura(s) de apoio: ${apoiosTexto}`;
     }
 
     async function gerarRelatoIA() {
         const d = montarDadosFormulario();
-        if (!d.natureza || !d.logradouro || !d.dinamica_fatos) {
-            return alert('Preencha pelo menos Natureza, Logradouro e Dinâmica dos Fatos.');
-        }
+        if (!validarObrigatorios(d)) return;
 
         const apiKey = typeof getGeminiKey === 'function' ? getGeminiKey() : '';
         if (!apiKey) {
@@ -210,25 +272,23 @@ REGRAS OBRIGATÓRIAS DE IDENTIFICAÇÃO:
 
     async function enviarParaIAExterna() {
         const d = montarDadosFormulario();
-        if (!d.natureza || !d.logradouro || !d.dinamica_fatos) {
-            return alert('Preencha pelo menos Natureza, Logradouro e Dinâmica dos Fatos.');
-        }
+        if (!validarObrigatorios(d)) return;
 
         const destino = document.getElementById('ia_destino')?.value || 'gemini';
         const textoPrompt = montarPrompt(d);
         await copiarTextoSeguro(textoPrompt);
 
         const url = IA_DESTINOS[destino] || IA_DESTINOS.gemini;
-        if (typeof abrirWhatsApp === 'function') {
-            const janela = window.open(url, '_blank', 'noopener,noreferrer');
-            if (!janela) window.location.href = url;
-        } else {
+        const janela = window.open(url, '_blank', 'noopener,noreferrer');
+        if (!janela) {
             window.location.href = url;
         }
     }
 
     async function copiarPromptExterno() {
         const d = montarDadosFormulario();
+        if (!validarObrigatorios(d)) return;
+
         const textoPrompt = montarPrompt(d);
         const ok = await copiarTextoSeguro(textoPrompt);
         if (ok) {
@@ -238,9 +298,11 @@ REGRAS OBRIGATÓRIAS DE IDENTIFICAÇÃO:
 
     async function salvarOcorrencia() {
         const d = montarDadosFormulario();
-        if (!d.natureza || !d.logradouro || !d.dinamica_fatos) {
-            return alert('Preencha os campos obrigatórios antes de salvar.');
-        }
+        if (!validarObrigatorios(d)) return;
+
+        const apoiosTexto = d.viaturas_apoio.length
+            ? `\n\nViatura(s) de apoio: ${formatarApoios(d.viaturas_apoio)}`
+            : '';
 
         const payload = {
             natureza: d.natureza,
@@ -250,7 +312,7 @@ REGRAS OBRIGATÓRIAS DE IDENTIFICAÇÃO:
             vitima_dados: formatarEnvolvido(d.vitima_dados, d.vitima_doc),
             testemunha_dados: formatarEnvolvido(d.testemunha_dados, d.testemunha_doc),
             dinamica_fatos: d.dinamica_fatos,
-            providencias: d.providencias,
+            providencias: `${d.providencias}${apoiosTexto}`.trim(),
             relato_ia: document.getElementById('r_resultado_ia').value.trim()
         };
 

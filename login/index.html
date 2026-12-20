@@ -6,6 +6,23 @@
     <meta name="theme-color" content="#0f1115">
     <title>Entrar — Auxiliar Operacional</title>
     <link rel="stylesheet" href="../style.css">
+    <style>
+        .login-logo-box {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 4px 0 16px;
+        }
+        .login-logo-img {
+            width: 148px;
+            height: 148px;
+            object-fit: cover;
+            border-radius: 999px;
+            border: 2px solid var(--accent);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            background: rgba(15, 17, 21, 0.85);
+        }
+    </style>
 </head>
 <body>
 <div class="container">
@@ -15,6 +32,15 @@
     </header>
 
     <div class="card">
+        <div class="login-logo-box">
+            <img
+                src="../fundo.png"
+                alt="Emblema operacional"
+                class="login-logo-img"
+                onerror="if (!this.dataset.fb) { this.dataset.fb = '1'; this.src = '/fundo.png'; }"
+            >
+        </div>
+
         <form id="form_login">
             <div class="form-group">
                 <label for="login_email">E-mail</label>
@@ -47,7 +73,7 @@
         btn.disabled = true;
         try {
             await loginUsuario(email, senha);
-            window.location.href = '../';
+            window.location.replace('../');
         } catch (err) {
             alert(`Falha no login: ${err.message}`);
         } finally {

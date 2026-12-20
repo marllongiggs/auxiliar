@@ -26,6 +26,26 @@
         .toolbar-row input {
             flex: 1 1 220px;
         }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .stat-box {
+            padding: 12px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .stat-box strong {
+            display: block;
+            font-size: 1.35rem;
+            color: var(--accent, #f59e0b);
+        }
+        .stat-box small {
+            color: var(--muted);
+        }
         .item-actions {
             display: flex;
             gap: 8px;
@@ -66,6 +86,24 @@
             background: #991b1b;
             color: #fff;
         }
+        .vtr-pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            margin-left: 6px;
+        }
+        .vtr-levantada {
+            background: rgba(59, 130, 246, 0.18);
+            color: #60a5fa;
+            border: 1px solid rgba(59, 130, 246, 0.35);
+        }
+        .vtr-baixada {
+            background: rgba(34, 197, 94, 0.16);
+            color: #4ade80;
+            border: 1px solid rgba(34, 197, 94, 0.35);
+        }
     </style>
 </head>
 <body>
@@ -83,11 +121,34 @@
     </div>
 
     <div id="painel_admin" style="display:none;">
+        <!-- 0. RESUMO GERAL -->
+        <div class="card">
+            <label>Panorama Geral (Todas as Contas)</label>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <strong id="kpi_ocorrencias">0</strong>
+                    <small>Ocorrências registradas</small>
+                </div>
+                <div class="stat-box">
+                    <strong id="kpi_contas">0</strong>
+                    <small>Contas / Operadores</small>
+                </div>
+                <div class="stat-box">
+                    <strong id="kpi_viaturas">0</strong>
+                    <small>Movimentações de VTR</small>
+                </div>
+                <div class="stat-box">
+                    <strong id="kpi_abordagens">0</strong>
+                    <small>Abordagens catalogadas</small>
+                </div>
+            </div>
+        </div>
+
         <!-- 1. BACKUP COMPLETO -->
         <div class="card">
             <label>1. Backup Geral do Sistema</label>
             <small style="display:block; color:var(--muted); margin-bottom:10px;">
-                Exporta todas as abordagens, históricos de locais e lista de operadores autorizados.
+                Exporta abordagens, ocorrências, histórico de viaturas e relação de contas.
             </small>
             <div class="toolbar-row">
                 <button type="button" class="btn btn-primary btn-small" onclick="baixarBackupJSON()">💾 Backup JSON Completo</button>
@@ -97,9 +158,9 @@
             <small id="status_backup" style="display:block; margin-top:8px; color:var(--muted);"></small>
         </div>
 
-        <!-- 2. OPERADORES AUTORIZADOS -->
+        <!-- 2. RELAÇÃO DE CONTAS + OCORRÊNCIAS POR CONTA -->
         <div class="card">
-            <label>2. Operadores Autorizados (<span id="total_ops">0</span>)</label>
+            <label>2. Relação de Contas e Ocorrências por Conta (<span id="total_contas_rel">0</span>)</label>
             <form id="form_operador" style="margin-top:8px;">
                 <div class="row">
                     <div class="form-group">
@@ -117,9 +178,24 @@
             <div id="lista_operadores" style="margin-top:10px;"></div>
         </div>
 
-        <!-- 3. GERENCIAR ABORDAGENS SALVAS -->
+        <!-- 3. HISTÓRICO DE VIATURAS LEVANTADAS E BAIXADAS -->
         <div class="card">
-            <label>3. Dados Salvos — Editar / Remover (<span id="total_regs">0</span>)</label>
+            <label>3. Histórico de Viaturas Levantadas e Baixadas (<span id="total_viaturas">0</span>)</label>
+            <div class="toolbar-row" style="margin-top:8px;">
+                <input type="text" id="filtro_viaturas" placeholder="Filtrar por prefixo, operador ou tipo..." oninput="renderViaturas()">
+                <select id="filtro_vtr_tipo" onchange="renderViaturas()" style="max-width:170px;">
+                    <option value="todas">Todas</option>
+                    <option value="levantada">Levantadas</option>
+                    <option value="baixada">Baixadas</option>
+                </select>
+            </div>
+            <small id="status_viaturas" style="display:block; margin-top:8px; color:var(--muted);"></small>
+            <div id="lista_viaturas" style="margin-top:10px;"></div>
+        </div>
+
+        <!-- 4. GERENCIAR ABORDAGENS SALVAS -->
+        <div class="card">
+            <label>4. Dados Salvos — Editar / Remover (<span id="total_regs">0</span>)</label>
             <div class="toolbar-row" style="margin-top:8px;">
                 <input type="text" id="filtro_regs" placeholder="Filtrar por nome, mãe, CPF, vulgo ou local..." oninput="renderRegistros()">
                 <button type="button" class="btn btn-secondary btn-small" onclick="document.getElementById('filtro_regs').value=''; renderRegistros();">Limpar</button>
@@ -187,6 +263,8 @@
 
     let operadoresCache = [];
     let registrosCache = [];
+    let ocorrenciasCache = [];
+    let viaturasCache = [];
 
     function escapeHTML(str) {
         return String(str ?? '')
@@ -251,12 +329,17 @@
             admin: ASSINATURA_ADMIN,
             conta: ADMIN_EMAIL,
             total_abordagens: registrosCache.length,
+            total_ocorrencias: ocorrenciasCache.length,
+            total_viaturas: viaturasCache.length,
             total_operadores: operadoresCache.length,
             operadores_autorizados: operadoresCache,
-            abordagens: registrosCache
+            abordagens: registrosCache,
+            ocorrencias: ocorrenciasCache,
+            viaturas_historico: viaturasCache
         };
         baixarArquivo(`backup-auxiliar-${carimbo}.json`, JSON.stringify(payload, null, 2), 'application/json');
-        document.getElementById('status_backup').textContent = `Backup JSON gerado (${registrosCache.length} abordagens, ${operadoresCache.length} operadores).`;
+        document.getElementById('status_backup').textContent =
+            `Backup JSON gerado (${registrosCache.length} abordagens, ${ocorrenciasCache.length} ocorrências, ${viaturasCache.length} movimentações VTR).`;
     }
 
     function baixarBackupCSV() {
@@ -268,6 +351,33 @@
         ];
         baixarArquivo(`backup-abordagens-${carimbo}.csv`, linhas.join('\n'), 'text/csv;charset=utf-8;');
         document.getElementById('status_backup').textContent = `Backup CSV gerado (${registrosCache.length} abordagens).`;
+    }
+
+    function extrairChaveContaOcorrencia(o) {
+        const raw =
+            o?.operador_email ||
+            o?.usuario_email ||
+            o?.email ||
+            o?.autor_email ||
+            o?.operador ||
+            o?.ultimo_operador ||
+            o?.criado_por ||
+            o?.user_id ||
+            'sem_identificacao';
+        return String(raw).trim().toLowerCase();
+    }
+
+    function atualizarKPIs() {
+        const contasSet = new Set(operadoresCache.map((op) => String(op.email || '').trim().toLowerCase()).filter(Boolean));
+        ocorrenciasCache.forEach((o) => {
+            const k = extrairChaveContaOcorrencia(o);
+            if (k && k !== 'sem_identificacao') contasSet.add(k);
+        });
+
+        document.getElementById('kpi_ocorrencias').textContent = ocorrenciasCache.length;
+        document.getElementById('kpi_contas').textContent = contasSet.size || operadoresCache.length;
+        document.getElementById('kpi_viaturas').textContent = viaturasCache.length;
+        document.getElementById('kpi_abordagens').textContent = registrosCache.length;
     }
 
     async function carregarOperadores() {
@@ -284,29 +394,78 @@
     }
 
     function renderOperadores() {
-        document.getElementById('total_ops').textContent = operadoresCache.length;
+        const contagemPorConta = new Map();
+        let semIdentificacao = 0;
+
+        for (const o of ocorrenciasCache) {
+            const chave = extrairChaveContaOcorrencia(o);
+            if (chave === 'sem_identificacao') {
+                semIdentificacao += 1;
+            } else {
+                contagemPorConta.set(chave, (contagemPorConta.get(chave) || 0) + 1);
+            }
+        }
+
+        const contasMapa = new Map();
+        for (const op of operadoresCache) {
+            const email = String(op.email || '').trim().toLowerCase();
+            if (!email) continue;
+            contasMapa.set(email, {
+                id: op.id,
+                email,
+                nome_assinatura: op.nome_assinatura || 'Operador',
+                ativo: op.ativo !== false,
+                cadastrado: true,
+                ocorrencias: contagemPorConta.get(email) || 0
+            });
+        }
+
+        for (const [chave, qtd] of contagemPorConta.entries()) {
+            if (!contasMapa.has(chave)) {
+                contasMapa.set(chave, {
+                    id: null,
+                    email: chave,
+                    nome_assinatura: 'Conta nos registros',
+                    ativo: true,
+                    cadastrado: false,
+                    ocorrencias: qtd
+                });
+            }
+        }
+
+        const lista = Array.from(contasMapa.values()).sort((a, b) => b.ocorrencias - a.ocorrencias);
+        document.getElementById('total_contas_rel').textContent = lista.length;
+
         const box = document.getElementById('lista_operadores');
-        if (!operadoresCache.length) {
-            box.innerHTML = '<small style="color:var(--muted);">Nenhum operador cadastrado.</small>';
+        if (!lista.length) {
+            box.innerHTML = '<small style="color:var(--muted);">Nenhuma conta encontrada.</small>';
             return;
         }
-        box.innerHTML = operadoresCache.map((op) => {
-            const protegido = String(op.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase();
+
+        const avisoSemId = semIdentificacao > 0
+            ? `<small style="display:block; color:var(--muted); margin-bottom:8px;">Observação: ${semIdentificacao} ocorrência(s) sem coluna de e-mail/operador vinculada (contabilizadas no total geral acima).</small>`
+            : '';
+
+        box.innerHTML = avisoSemId + lista.map((op) => {
+            const protegido = op.email === ADMIN_EMAIL.toLowerCase();
             return `
                 <div class="list-item">
-                    <strong>${escapeHTML(op.nome_assinatura || 'Operador')}</strong>
-                    <span class="badge" style="margin-left:6px;">${op.ativo === false ? 'Inativo' : 'Ativo'}</span>
+                    <strong>${escapeHTML(op.nome_assinatura)}</strong>
+                    <span class="badge" style="margin-left:6px;">${op.ativo ? 'Ativo' : 'Inativo'}</span>
+                    <span class="badge" style="margin-left:6px;">${op.ocorrencias} ocorrência(s)</span>
                     <small style="display:block; color:var(--muted); margin-top:4px;">${escapeHTML(op.email)}</small>
-                    <div class="item-actions">
-                        <button type="button" class="btn btn-secondary btn-small" onclick="alternarStatusOperador('${escapeHTML(op.id)}', ${op.ativo === false})">
-                            ${op.ativo === false ? 'Ativar' : 'Desativar'}
-                        </button>
-                        ${protegido ? '' : `
-                            <button type="button" class="btn btn-danger btn-small" onclick="removerOperador('${escapeHTML(op.id)}', '${escapeHTML(op.email)}')">
-                                Remover
+                    ${op.cadastrado ? `
+                        <div class="item-actions">
+                            <button type="button" class="btn btn-secondary btn-small" onclick="alternarStatusOperador('${escapeHTML(op.id)}', ${!op.ativo})">
+                                ${op.ativo ? 'Desativar' : 'Ativar'}
                             </button>
-                        `}
-                    </div>
+                            ${protegido ? '' : `
+                                <button type="button" class="btn btn-danger btn-small" onclick="removerOperador('${escapeHTML(op.id)}', '${escapeHTML(op.email)}')">
+                                    Remover
+                                </button>
+                            `}
+                        </div>
+                    ` : ''}
                 </div>
             `;
         }).join('');
@@ -319,6 +478,7 @@
                 body: JSON.stringify({ ativo: Boolean(novoStatus) })
             });
             await carregarOperadores();
+            atualizarKPIs();
         } catch (err) {
             alert(err.message);
         }
@@ -335,6 +495,7 @@
                 method: 'DELETE'
             });
             await carregarOperadores();
+            atualizarKPIs();
         } catch (err) {
             alert(err.message);
         }
@@ -359,12 +520,104 @@
             });
             e.target.reset();
             await carregarOperadores();
+            atualizarKPIs();
         } catch (err) {
             alert(err.message);
         } finally {
             btn.disabled = false;
         }
     });
+
+    async function carregarOcorrencias() {
+        try {
+            try {
+                const dados = await supabaseFetch('ocorrencias?order=criado_em.desc');
+                ocorrenciasCache = Array.isArray(dados) ? dados : [];
+            } catch {
+                const dados = await supabaseFetch('ocorrencias?order=id.desc');
+                ocorrenciasCache = Array.isArray(dados) ? dados : [];
+            }
+        } catch {
+            ocorrenciasCache = [];
+        }
+    }
+
+    function classificarMovimentoViatura(v) {
+        const raw = normalizarTexto(v?.tipo || v?.acao || v?.status || v?.evento || '');
+        if (raw.includes('baix') || raw.includes('devolv') || raw.includes('encerr')) return 'baixada';
+        if (raw.includes('levant') || raw.includes('assum') || raw.includes('retir')) return 'levantada';
+        if (v?.hora_baixa || v?.data_baixa || v?.baixada_em) return 'baixada';
+        return 'levantada';
+    }
+
+    async function carregarViaturas() {
+        const status = document.getElementById('status_viaturas');
+        const candidatos = [
+            'viaturas_historico?order=criado_em.desc',
+            'viaturas?order=criado_em.desc',
+            'viaturas?order=id.desc'
+        ];
+        for (const endpoint of candidatos) {
+            try {
+                const dados = await supabaseFetch(endpoint);
+                if (Array.isArray(dados)) {
+                    viaturasCache = dados;
+                    status.textContent = '';
+                    renderViaturas();
+                    return;
+                }
+            } catch (_) {
+                // tenta próximo endpoint candidato
+            }
+        }
+        viaturasCache = [];
+        status.textContent = 'Nenhuma tabela de viaturas encontrada (viaturas / viaturas_historico).';
+        renderViaturas();
+    }
+
+    function renderViaturas() {
+        const termo = normalizarTexto(document.getElementById('filtro_viaturas')?.value || '');
+        const tipoFiltro = document.getElementById('filtro_vtr_tipo')?.value || 'todas';
+
+        const filtradas = viaturasCache.filter((v) => {
+            const mov = classificarMovimentoViatura(v);
+            if (tipoFiltro !== 'todas' && mov !== tipoFiltro) return false;
+            if (!termo) return true;
+            const alvo = normalizarTexto([
+                v.prefixo, v.viatura, v.vtr, v.operador, v.operador_email, v.km, v.observacoes
+            ].join(' '));
+            return alvo.includes(termo);
+        });
+
+        document.getElementById('total_viaturas').textContent = filtradas.length;
+        const box = document.getElementById('lista_viaturas');
+
+        if (!filtradas.length) {
+            box.innerHTML = '<small style="color:var(--muted);">Nenhuma movimentação de viatura encontrada.</small>';
+            return;
+        }
+
+        box.innerHTML = filtradas.map((v) => {
+            const mov = classificarMovimentoViatura(v);
+            const rotulo = mov === 'baixada' ? 'Baixada' : 'Levantada';
+            const prefixo = v.prefixo || v.viatura || v.vtr || 'VTR';
+            const op = v.operador || v.operador_email || v.ultimo_operador || 'não informado';
+            const dtRaw = v.criado_em || v.created_at || v.data_hora || v.data_levantamento;
+            const dt = dtRaw ? new Date(dtRaw).toLocaleString('pt-BR') : 'Data não informada';
+            const km = v.km ?? v.km_atual ?? v.km_inicial ?? '';
+
+            return `
+                <div class="list-item">
+                    <strong>${escapeHTML(prefixo)}</strong>
+                    <span class="vtr-pill vtr-${mov}">${rotulo}</span>
+                    <small style="display:block; color:var(--muted); margin-top:4px;">
+                        🕒 ${escapeHTML(dt)}${km !== '' ? ` | KM: ${escapeHTML(km)}` : ''}
+                    </small>
+                    <small style="display:block; color:var(--accent);">Operador: ${escapeHTML(op)}</small>
+                </div>
+            `;
+        }).join('');
+    }
 
     async function carregarRegistros() {
         try {
@@ -472,6 +725,7 @@
             });
             fecharModal();
             await carregarRegistros();
+            atualizarKPIs();
         } catch (err) {
             alert(err.message);
         } finally {
@@ -486,13 +740,21 @@
                 method: 'DELETE'
             });
             await carregarRegistros();
+            atualizarKPIs();
         } catch (err) {
             alert(err.message);
         }
     }
 
     async function carregarTudo() {
-        await Promise.all([carregarOperadores(), carregarRegistros()]);
+        await Promise.all([
+            carregarOperadores(),
+            carregarRegistros(),
+            carregarOcorrencias(),
+            carregarViaturas()
+        ]);
+        renderOperadores();
+        atualizarKPIs();
     }
 
     (async function init() {

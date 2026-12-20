@@ -1,8 +1,6 @@
 const CONFIG = {
     SUPABASE_URL: 'https://piuezxqbuguihndehkbl.supabase.co/rest/v1',
-    SUPABASE_KEY: 'sb_publishable_8wahjKOIx2wXlvozVcgAfg_sx6tZAXR',
-    GEMINI_ENDPOINT: 'https://generativelanguage.googleapis.com/v1beta/interactions',
-    GEMINI_MODEL: 'gemini-4-hydrogen'
+    SUPABASE_KEY: 'sb_publishable_8wahjKOIx2wXlvozVcgAfg_sx6tZAXR'
 };
 
 // Retorna a URL raiz do projeto Supabase (sem /rest/v1)
@@ -99,20 +97,6 @@ async function supabaseFetch(endpoint, options = {}) {
 
     const text = await res.text();
     return text ? JSON.parse(text) : null;
-}
-
-// Chave da API Google salva apenas no navegador do aparelho
-function getGeminiKey() {
-    return localStorage.getItem('auxiliar_gemini_key') || '';
-}
-
-function setGeminiKey(key) {
-    const limpa = String(key || '').trim();
-    if (!limpa) {
-        localStorage.removeItem('auxiliar_gemini_key');
-        return;
-    }
-    localStorage.setItem('auxiliar_gemini_key', limpa);
 }
 
 // Atalho WhatsApp com fallback para bloqueio de pop-up no celular

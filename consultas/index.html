@@ -4,1096 +4,222 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0f1115">
-    <title>Assistente de Relato (IA)</title>
+    <title>Consultas e Relatório Geral</title>
     <link rel="stylesheet" href="../style.css">
     <style>
-        .section-header-inline {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
+        .filtros-grid {
+            display: grid;
+            grid-template-columns: 1fr auto;
             gap: 8px;
-            flex-wrap: wrap;
+            align-items: end;
         }
-        .btn-icon-add {
-            width: 34px;
-            height: 34px;
-            padding: 0;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.15rem;
+        @media (max-width: 600px) {
+            .filtros-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .status-pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.75rem;
             font-weight: 700;
-            border-radius: 8px;
-            flex-shrink: 0;
+            margin-left: 6px;
+            vertical-align: middle;
         }
-        .extra-list {
-            margin-top: 8px;
-            display: grid;
-            gap: 8px;
+        .status-em_andamento {
+            background: rgba(245, 158, 11, 0.18);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.4);
         }
-        .extra-card {
-            border: 1px dashed var(--border, rgba(255,255,255,0.18));
-            border-radius: 8px;
-            padding: 10px;
-            background: rgba(255,255,255,0.02);
+        .status-finalizado {
+            background: rgba(34, 197, 94, 0.16);
+            color: #4ade80;
+            border: 1px solid rgba(34, 197, 94, 0.35);
         }
-        .extra-card-top {
+        .item-actions {
             display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 8px;
-        }
-        .vehicle-box {
-            border: 1px dashed var(--border, rgba(255,255,255,0.18));
-            padding: 12px;
-            border-radius: 8px;
-            margin-bottom: 16px;
-        }
-        .status-ba-banner {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
             gap: 8px;
             flex-wrap: wrap;
-            padding: 10px 12px;
-            border-radius: 8px;
-            background: rgba(255,255,255,0.04);
-            border: 1px solid rgba(255,255,255,0.1);
-            margin-bottom: 14px;
-            font-size: 0.9rem;
-        }
-        .fotos-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-            gap: 8px;
             margin-top: 10px;
-        }
-        .foto-thumb-card {
-            position: relative;
-            border-radius: 8px;
-            overflow: hidden;
-            border: 1px solid rgba(255,255,255,0.12);
-            background: #0d0f14;
-        }
-        .foto-thumb-card img {
-            width: 100%;
-            height: 92px;
-            object-fit: cover;
-            display: block;
-        }
-        .foto-thumb-card button {
-            position: absolute;
-            top: 4px;
-            right: 4px;
-            padding: 2px 6px;
-            font-size: 0.72rem;
-            border-radius: 6px;
-        }
-        .actions-stack {
-            display: grid;
-            gap: 8px;
-            margin-top: 12px;
         }
     </style>
 </head>
 <body>
 <div class="container">
     <header>
-        <h1>🤖 Relato (I.A.)</h1>
+        <h1>📂 Consultas</h1>
         <a href="../" class="btn-voltar">⬅ Voltar</a>
     </header>
 
     <div class="card">
-        <div class="status-ba-banner">
-            <span id="ba_status_badge">🟡 Novo B.A. (Rascunho não salvo)</span>
-            <small id="ba_sync_info" style="color:var(--muted);"></small>
+        <div class="filtros-grid">
+            <div class="form-group" style="margin-bottom:0;">
+                <label for="filtro">Filtrar por natureza, logradouro ou envolvido</label>
+                <input type="text" id="filtro" placeholder="Digite para filtrar..." oninput="renderizar()">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+                <label for="filtro_status">Status do B.A.</label>
+                <select id="filtro_status" onchange="renderizar()">
+                    <option value="todas">Todas</option>
+                    <option value="em_andamento">Em andamento</option>
+                    <option value="finalizado">Finalizado</option>
+                </select>
+            </div>
         </div>
 
-        <div class="row">
-            <div class="form-group">
-                <label for="r_natureza">Natureza da Ocorrência *</label>
-                <input type="text" id="r_natureza" placeholder="Ex: Perturbação, Furto, Apoio">
-            </div>
-            <div class="form-group">
-                <label for="r_hora">Hora de Chegada da VTR *</label>
-                <input type="time" id="r_hora" required>
-            </div>
-        </div>
-
-        <div class="form-group">
-            <label for="r_local">Logradouro / Local Exato *</label>
-            <div style="display:flex; gap:8px; align-items:stretch;">
-                <input type="text" id="r_local" placeholder="Rua, nº, bairro, ponto de referência" style="flex:1;">
-                <button type="button" id="btn_gps" class="btn btn-accent btn-small" style="white-space:nowrap;" onclick="preencherEnderecoGPS()">📍 Usar GPS</button>
-            </div>
-            <small id="status_gps" style="display:block; margin-top:6px; color:var(--muted);"></small>
-        </div>
-
-        <!-- AUTORES -->
-        <div class="form-group">
-            <div class="section-header-inline">
-                <label style="margin:0;">Autor Principal</label>
-                <button type="button" class="btn btn-accent btn-icon-add" onclick="addEnvolvido('autor')" title="Adicionar mais autor" aria-label="Adicionar mais autor">+</button>
-            </div>
-            <div class="row" style="margin-top:6px;">
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="r_autor_doc">CPF / RG do Autor</label>
-                    <input type="text" id="r_autor_doc" placeholder="Ex: 000.000.000-00 / RG 123456">
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="r_autor">Dados do Autor (nome, qualificação)</label>
-                    <input type="text" id="r_autor" placeholder="Opcional / Se houver">
-                </div>
-            </div>
-            <div id="extras_autor" class="extra-list"></div>
-        </div>
-
-        <!-- VÍTIMAS -->
-        <div class="form-group">
-            <div class="section-header-inline">
-                <label style="margin:0;">Vítima Principal</label>
-                <button type="button" class="btn btn-accent btn-icon-add" onclick="addEnvolvido('vitima')" title="Adicionar mais vítima" aria-label="Adicionar mais vítima">+</button>
-            </div>
-            <div class="row" style="margin-top:6px;">
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="r_vitima_doc">CPF / RG da Vítima</label>
-                    <input type="text" id="r_vitima_doc" placeholder="Ex: 111.111.111-66 / RG 654321">
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="r_vitima">Dados da Vítima (nome, qualificação)</label>
-                    <input type="text" id="r_vitima" placeholder="Opcional / Se houver">
-                </div>
-            </div>
-            <div id="extras_vitima" class="extra-list"></div>
-        </div>
-
-        <!-- TESTEMUNHAS -->
-        <div class="form-group">
-            <div class="section-header-inline">
-                <label style="margin:0;">Testemunha Principal</label>
-                <button type="button" class="btn btn-accent btn-icon-add" onclick="addEnvolvido('testemunha')" title="Adicionar mais testemunha" aria-label="Adicionar mais testemunha">+</button>
-            </div>
-            <div class="row" style="margin-top:6px;">
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="r_testemunha_doc">CPF / RG da Testemunha</label>
-                    <input type="text" id="r_testemunha_doc" placeholder="Ex: 222.222.222-77 / RG 789012">
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="r_testemunha">Dados da Testemunha (nome, qualificação)</label>
-                    <input type="text" id="r_testemunha" placeholder="Opcional / Se houver">
-                </div>
-            </div>
-            <div id="extras_testemunha" class="extra-list"></div>
-        </div>
-
-        <!-- VEÍCULOS ENVOLVIDOS (OPCIONAL) -->
-        <div class="vehicle-box">
-            <div class="section-header-inline">
-                <label style="margin:0;">Veículos Envolvidos (Opcional)</label>
-                <button type="button" class="btn btn-accent btn-small" onclick="addVeiculo()">🚗 + Inserir Veículo</button>
-            </div>
-            <div id="veiculos_container" class="extra-list"></div>
-        </div>
-
-        <div class="form-group">
-            <label for="r_dinamica">Dinâmica dos Fatos (O que aconteceu, como encontrou) *</label>
-            <textarea id="r_dinamica" placeholder="Descreva objetivamente os fatos..."></textarea>
-        </div>
-
-        <div class="form-group">
-            <label for="r_providencias">Providências Adotadas</label>
-            <textarea id="r_providencias" placeholder="Ex: Encaminhado à DEPAC, orientação às partes..."></textarea>
-        </div>
-
-        <!-- VIATURA DE APOIO (OPCIONAL) -->
-        <div class="form-group" style="border: 1px dashed var(--border); padding: 12px; border-radius: 8px; margin-bottom: 16px;">
-            <div class="section-header-inline">
-                <label style="margin:0;">Viatura de Apoio (Opcional)</label>
-                <button type="button" class="btn btn-accent btn-small" onclick="addViaturaApoio()">+ Adicionar Viatura de Apoio</button>
-            </div>
-            <div id="apoios_container" style="margin-top: 10px;"></div>
-        </div>
-
-        <!-- FOTOS DA OCORRÊNCIA (OPCIONAL - QUALIDADE MÍNIMA) -->
-        <div class="vehicle-box">
-            <div class="section-header-inline">
-                <label for="r_fotos_input" style="margin:0;">📸 Fotos da Ocorrência (Opcional — baixa qualidade/leve)</label>
-                <input type="file" id="r_fotos_input" accept="image/*" capture="environment" multiple onchange="processarFotosOcorrencia(event)" style="max-width:220px;">
-            </div>
-            <small id="status_fotos_ba" style="display:block; margin-top:6px; color:var(--muted);">
-                As fotos são comprimidas automaticamente (máx. 800px) para economizar dados e espaço.
-            </small>
-            <div id="fotos_preview_grid" class="fotos-grid"></div>
-        </div>
-
-        <!-- CAMPO PARA COLAR / EDITAR RELATO DA OCORRÊNCIA (I.A. EXTERNA OU INTERNA) -->
-        <div class="form-group" style="border: 1px solid rgba(255,255,255,0.14); padding: 12px; border-radius: 8px; background: rgba(255,255,255,0.02);">
-            <div class="section-header-inline" style="margin-bottom:6px;">
-                <label for="r_relato_colado" style="margin:0;">📝 Relato Final da Ocorrência (Colar — I.A. Externa ou Interna)</label>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-secondary btn-small" onclick="importarResultadoIA()">⬇ Usar gerada interna</button>
-                    <button type="button" class="btn btn-secondary btn-small" onclick="limparRelatoColado()">Limpar</button>
-                </div>
-            </div>
-            <textarea id="r_relato_colado" style="min-height: 170px;" placeholder="Cole aqui o relato gerado pelo Gemini Web, ChatGPT ou redigido/ajustado manualmente..."></textarea>
-            <small style="display:block; margin-top:6px; color:var(--muted);">
-                Este texto será salvo em <code>relato_ia</code> ao clicar em Salvar Prévio ou Finalizar B.A.
-            </small>
-        </div>
-
-        <div class="form-group">
-            <label for="ia_destino">Plataforma de I.A. Externa</label>
-            <select id="ia_destino">
-                <option value="gemini">Gemini Web (gemini.google.com)</option>
-                <option value="chatgpt">ChatGPT Web (chatgpt.com)</option>
-            </select>
-        </div>
-
-        <div class="actions-stack">
-            <button type="button" id="btn_salvar_rascunho" class="btn btn-secondary" onclick="salvarOcorrencia('em_andamento')">💾 Salvar Prévio (Em Andamento)</button>
-            <button type="button" id="btn_gerar_ia" class="btn btn-accent" onclick="gerarRelatoIA()">✨ Gerar Relato com I.A. (Gemini)</button>
-            <button type="button" class="btn btn-secondary" onclick="enviarParaIAExterna()">🚀 Copiar Prompt e Abrir I.A. Selecionada</button>
-            <button type="button" class="btn btn-secondary" onclick="copiarPromptExterno()">📋 Apenas Copiar Dados + Prompt</button>
-            <button type="button" id="btn_finalizar_ba" class="btn btn-primary" onclick="finalizarBA()">✅ Finalizar B.A.</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+            <button type="button" id="btn_atualizar" class="btn btn-primary" onclick="carregarDados()">🔄 Atualizar do Supabase</button>
+            <button type="button" class="btn btn-whatsapp" onclick="enviarRelatorioGeral()">📤 Enviar Relatório Geral no WhatsApp</button>
+            <a href="../relato/" class="btn btn-accent">➕ Novo B.A.</a>
         </div>
     </div>
 
-    <div class="card" id="box_resultado" style="display:none;">
-        <label for="r_resultado_ia">Relato Gerado pela I.A. (Interna)</label>
-        <textarea id="r_resultado_ia" style="min-height: 180px;"></textarea>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
-            <button type="button" class="btn btn-accent" onclick="importarResultadoIA()">📋 Copiar para o Campo Final</button>
-            <button type="button" class="btn btn-whatsapp" onclick="enviarRelatoZap()">📤 Enviar Relato no WhatsApp</button>
-        </div>
+    <div class="card">
+        <label>Resumo Geral (<span id="total_oco">0</span> ocorrências)</label>
+        <div id="lista_ocorrencias"></div>
     </div>
 </div>
 
 <script src="../config.js"></script>
 <script src="../auth.js"></script>
 <script>
-    const sessao = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
-
-    const IA_DESTINOS = {
-        gemini: 'https://gemini.google.com/app',
-        chatgpt: 'https://chatgpt.com/'
-    };
-
-    const ROTULOS_ENVOLVIDO = {
-        autor: 'Autor',
-        vitima: 'Vítima',
-        testemunha: 'Testemunha'
-    };
-
-    const FOTO_MAX_DIM = 800;
-    const FOTO_QUALIDADE = 0.50;
-    const BUCKET_CANDIDATOS = ['ocorrencias_fotos', 'abordagens_fotos'];
-
-    let ocorrenciaIdAtual = new URLSearchParams(window.location.search).get('id') || null;
-    let statusAtualBA = 'em_andamento';
-    let fotosSalvasPaths = [];
-    let fotosNovasPendentes = [];
-    const signedUrlCache = new Map();
-
-    function obterTextoRelatoAtual() {
-        const colado = document.getElementById('r_relato_colado')?.value.trim() || '';
-        if (colado) return colado;
-        return document.getElementById('r_resultado_ia')?.value.trim() || '';
+    if (typeof exigirLogin === 'function') {
+        exigirLogin('../login/');
     }
 
-    function importarResultadoIA() {
-        const interno = document.getElementById('r_resultado_ia')?.value.trim() || '';
-        if (!interno) return alert('Ainda não há relato gerado pela I.A. interna.');
-        document.getElementById('r_relato_colado').value = interno;
-        document.getElementById('r_relato_colado').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    let todasOcorrencias = [];
+    let ocorrenciasFiltradas = [];
 
-    function limparRelatoColado() {
-        document.getElementById('r_relato_colado').value = '';
-    }
-
-    function atualizarBannerStatus(msgExtra = '') {
-        const badge = document.getElementById('ba_status_badge');
-        const info = document.getElementById('ba_sync_info');
-
-        if (!ocorrenciaIdAtual) {
-            badge.textContent = '🟡 Novo B.A. (Rascunho não salvo)';
-        } else if (statusAtualBA === 'finalizado') {
-            badge.textContent = `✅ B.A. Finalizado (ID: ${ocorrenciaIdAtual})`;
-        } else {
-            badge.textContent = `🟠 Em Andamento — Salvo (ID: ${ocorrenciaIdAtual})`;
-        }
-
-        if (msgExtra) {
-            info.textContent = msgExtra;
-        }
-    }
-
-    async function obterSessaoValida() {
-        if (typeof renovarSessaoSePreciso === 'function') {
-            return await renovarSessaoSePreciso();
-        }
-        if (typeof getAuthSession === 'function') {
-            return getAuthSession();
-        }
-        return sessao;
-    }
-
-    function preencherEnderecoGPS() {
-        const btn = document.getElementById('btn_gps');
-        const status = document.getElementById('status_gps');
-        const inputLocal = document.getElementById('r_local');
-
-        if (!navigator.geolocation) {
-            status.textContent = '❌ Seu navegador não suporta geolocalização.';
-            return;
-        }
-
-        btn.disabled = true;
-        btn.textContent = '⏳ Buscando...';
-        status.textContent = 'Obtendo sinal de GPS de alta precisão...';
-
-        navigator.geolocation.getCurrentPosition(
-            async (pos) => {
-                const { latitude, longitude, accuracy } = pos.coords;
-                const precisao = Math.round(accuracy || 0);
-                const coordsTexto = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
-
-                try {
-                    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1&accept-language=pt-BR`;
-                    const res = await fetch(url);
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-                    const data = await res.json();
-                    const a = data.address || {};
-
-                    const rua = a.road || a.pedestrian || a.residential || a.footway || '';
-                    const numero = a.house_number ? `, nº ${a.house_number}` : '';
-                    const bairro = a.suburb || a.neighbourhood || a.quarter || a.city_district || '';
-                    const cidade = a.city || a.town || a.village || a.municipality || '';
-                    const uf = a.state || '';
-
-                    const partes = [];
-                    if (rua) partes.push(`${rua}${numero}`);
-                    if (bairro) partes.push(bairro);
-                    if (cidade) partes.push(uf ? `${cidade}/${uf}` : cidade);
-
-                    const endereco = partes.length ? partes.join(' - ') : (data.display_name || coordsTexto);
-                    inputLocal.value = endereco;
-
-                    status.textContent = `✅ GPS capturado (precisão aproximada: ±${precisao} m) | ${coordsTexto}`;
-                } catch {
-                    inputLocal.value = `GPS: ${coordsTexto}`;
-                    status.textContent = `⚠️ Coordenadas preenchidas (±${precisao} m), mas não foi possível converter para nome de rua.`;
-                } finally {
-                    btn.disabled = false;
-                    btn.textContent = '📍 Usar GPS';
-                }
-            },
-            (err) => {
-                let msg = 'Não foi possível obter sua localização.';
-                if (err.code === err.PERMISSION_DENIED) {
-                    msg = 'Permissão de localização negada. Ative o GPS e permita no navegador.';
-                } else if (err.code === err.POSITION_UNAVAILABLE) {
-                    msg = 'Sinal de GPS indisponível no momento.';
-                } else if (err.code === err.TIMEOUT) {
-                    msg = 'Tempo esgotado ao buscar o GPS. Tente novamente em local aberto.';
-                }
-                status.textContent = `❌ ${msg}`;
-                btn.disabled = false;
-                btn.textContent = '📍 Usar GPS';
-            },
-            {
-                enableHighAccuracy: true,
-                timeout: 20000,
-                maximumAge: 0
-            }
-        );
-    }
-
-    function escapeAttr(str) {
+    function escapeHTML(str) {
         return String(str ?? '')
             .replace(/&/g, '&amp;')
-            .replace(/"/g, '&quot;')
             .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;');
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
-    function addEnvolvido(tipo, valores = {}) {
-        const container = document.getElementById(`extras_${tipo}`);
-        if (!container) return;
-        const rotulo = ROTULOS_ENVOLVIDO[tipo] || 'Envolvido';
-        const numero = container.children.length + 2;
-
-        const div = document.createElement('div');
-        div.className = `extra-card envolvido-${tipo}`;
-        div.innerHTML = `
-            <div class="extra-card-top">
-                <strong style="color:var(--accent); font-size:0.85rem;">${rotulo} ${numero}</strong>
-                <button type="button" class="btn btn-danger btn-small" onclick="this.closest('.extra-card').remove()">Remover</button>
-            </div>
-            <div class="row">
-                <div class="form-group" style="margin-bottom:0;">
-                    <label>CPF / RG do ${rotulo}</label>
-                    <input type="text" class="env-doc" placeholder="Ex: 000.000.000-00 / RG" value="${escapeAttr(valores.doc || '')}">
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label>Dados do ${rotulo} (nome, qualificação)</label>
-                    <input type="text" class="env-dados" placeholder="Nome, qualificação" value="${escapeAttr(valores.dados || '')}">
-                </div>
-            </div>
-        `;
-        container.appendChild(div);
+    function normalizarStatus(o) {
+        return o?.status === 'finalizado' ? 'finalizado' : 'em_andamento';
     }
 
-    function getEnvolvidos(tipo) {
-        const principalDoc = document.getElementById(`r_${tipo}_doc`)?.value.trim() || '';
-        const principalDados = document.getElementById(`r_${tipo}`)?.value.trim() || '';
-        const lista = [];
-
-        if (principalDoc || principalDados) {
-            lista.push({ doc: principalDoc, dados: principalDados });
-        }
-
-        document.querySelectorAll(`.envolvido-${tipo}`).forEach((el) => {
-            const doc = el.querySelector('.env-doc')?.value.trim() || '';
-            const dados = el.querySelector('.env-dados')?.value.trim() || '';
-            if (doc || dados) {
-                lista.push({ doc, dados });
-            }
-        });
-
-        return lista;
-    }
-
-    function formatarListaEnvolvidos(tipo, lista) {
-        if (!lista.length) return 'Não informado/Não houve';
-        const rotulo = ROTULOS_ENVOLVIDO[tipo] || 'Envolvido';
-        return lista
-            .map((item, idx) => {
-                const partes = [];
-                if (item.dados) partes.push(item.dados);
-                if (item.doc) partes.push(`CPF/RG: ${item.doc}`);
-                const desc = partes.join(' | ');
-                return lista.length > 1 ? `${rotulo} ${idx + 1}: ${desc}` : desc;
-            })
-            .join(' ; ');
-    }
-
-    function addVeiculo(valores = {}) {
-        const container = document.getElementById('veiculos_container');
-        const idx = container.children.length + 1;
-        const tipoSel = valores.tipo === 'Carro' ? 'Carro' : 'Motocicleta';
-        const div = document.createElement('div');
-        div.className = 'extra-card veiculo-item';
-        div.innerHTML = `
-            <div class="extra-card-top">
-                <strong style="color:var(--accent); font-size:0.85rem;">Veículo ${idx}</strong>
-                <button type="button" class="btn btn-danger btn-small" onclick="this.closest('.veiculo-item').remove()">Remover</button>
-            </div>
-            <div class="row">
-                <div class="form-group">
-                    <label>Tipo</label>
-                    <select class="veic-tipo">
-                        <option value="Motocicleta" ${tipoSel === 'Motocicleta' ? 'selected' : ''}>Motocicleta</option>
-                        <option value="Carro" ${tipoSel === 'Carro' ? 'selected' : ''}>Carro</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Placa</label>
-                    <input type="text" class="veic-placa" placeholder="Ex: ABC1D23" value="${escapeAttr(valores.placa || '')}">
-                </div>
-            </div>
-            <div class="row">
-                <div class="form-group" style="margin-bottom:0;">
-                    <label>Marca</label>
-                    <input type="text" class="veic-marca" placeholder="Ex: Honda, VW, Chevrolet" value="${escapeAttr(valores.marca || '')}">
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label>Modelo</label>
-                    <input type="text" class="veic-modelo" placeholder="Ex: CG 160, Gol" value="${escapeAttr(valores.modelo || '')}">
-                </div>
-            </div>
-        `;
-        container.appendChild(div);
-    }
-
-    function getVeiculos() {
-        return Array.from(document.querySelectorAll('.veiculo-item'))
-            .map((item) => ({
-                tipo: item.querySelector('.veic-tipo')?.value.trim() || '',
-                marca: item.querySelector('.veic-marca')?.value.trim() || '',
-                placa: item.querySelector('.veic-placa')?.value.trim().toUpperCase() || '',
-                modelo: item.querySelector('.veic-modelo')?.value.trim() || ''
-            }))
-            .filter((v) => v.marca || v.placa || v.modelo);
-    }
-
-    function formatarVeiculos(veiculos) {
-        if (!veiculos.length) return 'Não houve veículo envolvido';
-        return veiculos
-            .map((v, i) => `Veículo ${i + 1}: Tipo: ${v.tipo || 'não informado'} | Marca: ${v.marca || 'não informada'} | Placa: ${v.placa || 'não informada'} | Modelo: ${v.modelo || 'não informado'}`)
-            .join('; ');
-    }
-
-    function addViaturaApoio(valores = {}) {
-        const container = document.getElementById('apoios_container');
-        const idx = container.children.length + 1;
-        const div = document.createElement('div');
-        div.className = 'apoio-item list-item';
-        div.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <strong style="color:var(--accent); font-size:0.85rem;">Viatura de Apoio ${idx}</strong>
-                <button type="button" class="btn btn-danger btn-small" onclick="this.closest('.apoio-item').remove()">Remover</button>
-            </div>
-            <div class="row">
-                <div class="form-group">
-                    <label>Prefixo da VTR de Apoio</label>
-                    <input type="text" class="apoio-prefixo" placeholder="Ex: VTR-2015" value="${escapeAttr(valores.prefixo || '')}">
-                </div>
-                <div class="form-group">
-                    <label>Nome do Comandante</label>
-                    <input type="text" class="apoio-cmt" placeholder="Nome de guerra" value="${escapeAttr(valores.comandante || '')}">
-                </div>
-            </div>
-            <div class="form-group" style="margin-bottom:0;">
-                <label>Tipo de Apoio</label>
-                <input type="text" class="apoio-tipo" placeholder="Ex: Condução da vítima, condução do autor, isolamento..." value="${escapeAttr(valores.tipo || '')}">
-            </div>
-        `;
-        container.appendChild(div);
-    }
-
-    function getViaturasApoio() {
-        return Array.from(document.querySelectorAll('.apoio-item'))
-            .map((item) => ({
-                prefixo: item.querySelector('.apoio-prefixo')?.value.trim() || '',
-                comandante: item.querySelector('.apoio-cmt')?.value.trim() || '',
-                tipo: item.querySelector('.apoio-tipo')?.value.trim() || ''
-            }))
-            .filter((v) => v.prefixo || v.comandante || v.tipo);
-    }
-
-    function formatarApoios(apoios) {
-        if (!apoios.length) return 'Não houve viatura de apoio';
-        return apoios
-            .map((v, i) => `Apoio ${i + 1}: Prefixo ${v.prefixo || 'não informado'} | Comandante: ${v.comandante || 'não informado'} | Tipo de apoio: ${v.tipo || 'não informado'}`)
-            .join('; ');
-    }
-
-    async function comprimirImagemMinima(file) {
-        if (!file || !file.type.startsWith('image/')) return file;
-        const objectUrl = URL.createObjectURL(file);
-        try {
-            const img = await new Promise((resolve, reject) => {
-                const el = new Image();
-                el.onload = () => resolve(el);
-                el.onerror = reject;
-                el.src = objectUrl;
-            });
-
-            let { width, height } = img;
-            if (width > FOTO_MAX_DIM || height > FOTO_MAX_DIM) {
-                if (width >= height) {
-                    height = Math.round((height * FOTO_MAX_DIM) / width);
-                    width = FOTO_MAX_DIM;
-                } else {
-                    width = Math.round((width * FOTO_MAX_DIM) / height);
-                    height = FOTO_MAX_DIM;
-                }
-            }
-
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d', { alpha: false });
-            if (!ctx) return file;
-
-            ctx.drawImage(img, 0, 0, width, height);
-            const blob = await new Promise((resolve) => {
-                canvas.toBlob(resolve, 'image/jpeg', FOTO_QUALIDADE);
-            });
-            if (!blob) return file;
-
-            const nomeBase = (file.name || 'ocorrencia').replace(/\.[^.]+$/, '');
-            return new File([blob], `${nomeBase}.jpg`, {
-                type: 'image/jpeg',
-                lastModified: Date.now()
-            });
-        } catch {
-            return file;
-        } finally {
-            URL.revokeObjectURL(objectUrl);
-        }
-    }
-
-    async function processarFotosOcorrencia(event) {
-        const files = Array.from(event.target.files || []);
-        if (!files.length) return;
-
-        const statusEl = document.getElementById('status_fotos_ba');
-        statusEl.textContent = `Comprimindo ${files.length} foto(s) em qualidade mínima...`;
-
-        for (const f of files) {
-            const leve = await comprimirImagemMinima(f);
-            fotosNovasPendentes.push({
-                file: leve,
-                previewUrl: URL.createObjectURL(leve)
-            });
-        }
-
-        event.target.value = '';
-        statusEl.textContent = `${fotosNovasPendentes.length} foto(s) pronta(s) para envio no próximo salvamento.`;
-        await renderizarGridFotos();
-    }
-
-    async function obterSignedUrl(bucket, path) {
-        const cacheKey = `${bucket}:${path}`;
-        const cached = signedUrlCache.get(cacheKey);
-        if (cached && cached.expiraEm > Date.now()) return cached.url;
-
-        const sessaoAtual = await obterSessaoValida();
-        if (!sessaoAtual?.access_token) return null;
-
-        const baseUrl = getSupabaseRootUrl();
-        const cleanPath = String(path).replace(/^\/+/, '');
-        const res = await fetch(`${baseUrl}/storage/v1/object/sign/${bucket}/${cleanPath}`, {
-            method: 'POST',
-            headers: {
-                'apikey': CONFIG.SUPABASE_KEY,
-                'Authorization': `Bearer ${sessaoAtual.access_token}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ expiresIn: 300 })
-        });
-        if (!res.ok) return null;
-        const data = await res.json().catch(() => null);
-        const signedPath = data?.signedURL || data?.signedUrl;
-        if (!signedPath) return null;
-
-        const url = signedPath.startsWith('http') ? signedPath : `${baseUrl}/storage/v1${signedPath}`;
-        signedUrlCache.set(cacheKey, { url, expiraEm: Date.now() + 240 * 1000 });
-        return url;
-    }
-
-    async function renderizarGridFotos() {
-        const grid = document.getElementById('fotos_preview_grid');
-        const cards = [];
-
-        for (let i = 0; i < fotosSalvasPaths.length; i++) {
-            const item = fotosSalvasPaths[i];
-            const bucket = item.bucket || 'ocorrencias_fotos';
-            const path = item.path || item;
-            const url = await obterSignedUrl(bucket, path);
-            cards.push(`
-                <div class="foto-thumb-card">
-                    ${url ? `<img src="${escapeAttr(url)}" alt="Foto salva">` : '<div style="height:92px;display:flex;align-items:center;justify-content:center;font-size:0.75rem;color:var(--muted);">Foto salva</div>'}
-                    <button type="button" class="btn btn-danger" onclick="removerFotoSalva(${i})">✕</button>
-                </div>
-            `);
-        }
-
-        for (let i = 0; i < fotosNovasPendentes.length; i++) {
-            const item = fotosNovasPendentes[i];
-            cards.push(`
-                <div class="foto-thumb-card">
-                    <img src="${escapeAttr(item.previewUrl)}" alt="Nova foto">
-                    <button type="button" class="btn btn-danger" onclick="removerFotoPendente(${i})">✕</button>
-                </div>
-            `);
-        }
-
-        grid.innerHTML = cards.join('');
-    }
-
-    function removerFotoSalva(idx) {
-        fotosSalvasPaths.splice(idx, 1);
-        renderizarGridFotos();
-    }
-
-    function removerFotoPendente(idx) {
-        const removido = fotosNovasPendentes.splice(idx, 1)[0];
-        if (removido?.previewUrl) URL.revokeObjectURL(removido.previewUrl);
-        renderizarGridFotos();
-    }
-
-    async function uploadFotosPendentes() {
-        if (!fotosNovasPendentes.length) return;
-        const sessaoAtual = await obterSessaoValida();
-        if (!sessaoAtual?.access_token || !sessaoAtual?.user?.id) {
-            throw new Error('Sessão inválida para envio de fotos.');
-        }
-
-        const baseUrl = getSupabaseRootUrl();
-        let ultimoErro = '';
-
-        for (const pendente of fotosNovasPendentes) {
-            const path = `ocorrencias/${sessaoAtual.user.id}/${Date.now()}-${crypto.randomUUID()}.jpg`;
-            let enviado = false;
-
-            for (const bucket of BUCKET_CANDIDATOS) {
-                const res = await fetch(`${baseUrl}/storage/v1/object/${bucket}/${path}`, {
-                    method: 'POST',
-                    headers: {
-                        'apikey': CONFIG.SUPABASE_KEY,
-                        'Authorization': `Bearer ${sessaoAtual.access_token}`,
-                        'Content-Type': 'image/jpeg',
-                        'x-upsert': 'false'
-                    },
-                    body: pendente.file
-                });
-                if (res.ok) {
-                    fotosSalvasPaths.push({ bucket, path });
-                    enviado = true;
-                    break;
-                }
-                ultimoErro = `${bucket} (${res.status}): ${await res.text()}`;
-            }
-
-            if (!enviado) {
-                throw new Error(`Não foi possível enviar uma das fotos (${ultimoErro || 'verifique o bucket no Storage'}).`);
-            }
-            if (pendente.previewUrl) URL.revokeObjectURL(pendente.previewUrl);
-        }
-
-        fotosNovasPendentes = [];
-        document.getElementById('status_fotos_ba').textContent = `${fotosSalvasPaths.length} foto(s) salva(s) nesta ocorrência.`;
-        await renderizarGridFotos();
-    }
-
-    function montarDadosFormulario() {
-        return {
-            natureza: document.getElementById('r_natureza').value.trim(),
-            hora_chegada: document.getElementById('r_hora').value.trim(),
-            logradouro: document.getElementById('r_local').value.trim(),
-            autores: getEnvolvidos('autor'),
-            vitimas: getEnvolvidos('vitima'),
-            testemunhas: getEnvolvidos('testemunha'),
-            veiculos: getVeiculos(),
-            dinamica_fatos: document.getElementById('r_dinamica').value.trim(),
-            providencias: document.getElementById('r_providencias').value.trim(),
-            viaturas_apoio: getViaturasApoio()
-        };
-    }
-
-    function validarObrigatorios(d, isRascunho = false) {
-        if (isRascunho) {
-            if (!d.natureza && !d.logradouro && !d.dinamica_fatos && !obterTextoRelatoAtual()) {
-                alert('Preencha ao menos Natureza, Logradouro, Dinâmica ou Relato para salvar o rascunho.');
-                return false;
-            }
-            return true;
-        }
-        if (!d.natureza || !d.hora_chegada || !d.logradouro || !d.dinamica_fatos) {
-            alert('Preencha Natureza, Hora de Chegada da VTR, Logradouro e Dinâmica dos Fatos.');
-            return false;
-        }
-        return true;
-    }
-
-    function montarPrompt(d) {
-        const autoresTexto = formatarListaEnvolvidos('autor', d.autores);
-        const vitimasTexto = formatarListaEnvolvidos('vitima', d.vitimas);
-        const testemunhasTexto = formatarListaEnvolvidos('testemunha', d.testemunhas);
-        const veiculosTexto = formatarVeiculos(d.veiculos);
-        const apoiosTexto = formatarApoios(d.viaturas_apoio);
-
-        return `Atue como um redator jurídico-operacional da Guarda Civil Metropolitana.
-Com base EXCLUSIVAMENTE nos dados abaixo, elabore APENAS o RELATO DA OCORRÊNCIA (não faça cabeçalho, não faça relatório gerencial, não invente fatos).
-Use linguagem técnica, formal, impessoal, em terceira pessoa, clara, objetiva e à prova de erros.
-
-REGRAS OBRIGATÓRIAS:
-- HORA DA CHEGADA: Cite e frise explicitamente o horário exato de chegada da viatura ao local (${d.hora_chegada || 'não informado'}) logo na contextualização inicial do relato.
-- IDENTIFICAÇÃO: Preserve na íntegra TODOS os dados de identificação fornecidos (nome, CPF, RG, qualificação) de TODOS os autores, vítimas e testemunhas. Nunca omita, abrevie com "****" nem invente documentos.
-- VEÍCULOS: Caso haja veículo(s) envolvido(s), mencione expressamente Tipo (Motocicleta/Carro), Marca, Placa e Modelo de cada um.
-- VIATURA DE APOIO: Caso haja viatura de apoio registrada abaixo, mencione expressamente o prefixo, o nome do comandante e o tipo de apoio prestado (ex.: condução da vítima ou autor).
-
-- Natureza: ${d.natureza || 'Não informada'}
-- Hora EXATA da chegada da viatura: ${d.hora_chegada || 'Não informada'}
-- Logradouro: ${d.logradouro || 'Não informado'}
-- Autor(es): ${autoresTexto}
-- Vítima(s): ${vitimasTexto}
-- Testemunha(s): ${testemunhasTexto}
-- Veículo(s): ${veiculosTexto}
-- Dinâmica dos fatos: ${d.dinamica_fatos}
-- Providências adotadas: ${d.providencias || 'Não informadas'}
-- Viatura(s) de apoio: ${apoiosTexto}`;
-    }
-
-    async function gerarRelatoIA() {
-        const d = montarDadosFormulario();
-        if (!validarObrigatorios(d, false)) return;
-
-        const apiKey = typeof getGeminiKey === 'function' ? getGeminiKey() : '';
-        if (!apiKey) {
-            return alert('Configure sua chave da API Google na tela inicial primeiro!');
-        }
-
-        const btn = document.getElementById('btn_gerar_ia');
-        const box = document.getElementById('box_resultado');
-        const out = document.getElementById('r_resultado_ia');
+    async function carregarDados() {
+        const btn = document.getElementById('btn_atualizar');
         btn.disabled = true;
-        box.style.display = 'block';
-        out.value = 'Gerando relato com Gemini...';
-
         try {
-            const res = await fetch(CONFIG.GEMINI_ENDPOINT, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'x-goog-api-key': apiKey
-                },
-                body: JSON.stringify({
-                    model: CONFIG.GEMINI_MODEL,
-                    input: montarPrompt(d)
-                })
-            });
-
-            if (!res.ok) {
-                const err = await res.text();
-                throw new Error(`Erro Gemini (${res.status}): ${err}`);
+            let dados;
+            try {
+                dados = await supabaseFetch('ocorrencias?order=criado_em.desc');
+            } catch {
+                dados = await supabaseFetch('ocorrencias?order=id.desc');
             }
-
-            const data = await res.json();
-            const texto =
-                data?.outputs?.[0]?.text ||
-                data?.output_text ||
-                data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-                JSON.stringify(data, null, 2);
-
-            out.value = texto;
-            const campoColado = document.getElementById('r_relato_colado');
-            if (!campoColado.value.trim()) {
-                campoColado.value = texto;
-            }
+            todasOcorrencias = Array.isArray(dados) ? dados : [];
+            renderizar();
         } catch (e) {
-            out.value = '';
             alert(e.message);
         } finally {
             btn.disabled = false;
         }
     }
 
-    async function copiarTextoSeguro(texto) {
-        try {
-            await navigator.clipboard.writeText(texto);
-            return true;
-        } catch {
-            window.prompt('Copie o prompt manualmente:', texto);
-            return false;
+    function renderizar() {
+        const termo = document.getElementById('filtro').value.trim().toLowerCase();
+        const statusFiltro = document.getElementById('filtro_status').value;
+
+        ocorrenciasFiltradas = todasOcorrencias.filter(o => {
+            const st = normalizarStatus(o);
+            if (statusFiltro !== 'todas' && st !== statusFiltro) return false;
+
+            if (!termo) return true;
+            const alvo = [
+                o.natureza,
+                o.logradouro,
+                o.autor_dados,
+                o.vitima_dados,
+                o.testemunha_dados,
+                o.relato_ia,
+                o.dinamica_fatos
+            ].join(' ').toLowerCase();
+
+            return alvo.includes(termo);
+        });
+
+        document.getElementById('total_oco').innerText = ocorrenciasFiltradas.length;
+
+        const container = document.getElementById('lista_ocorrencias');
+        if (!ocorrenciasFiltradas.length) {
+            container.innerHTML = '<small style="color:var(--muted)">Nenhuma ocorrência encontrada.</small>';
+            return;
         }
+
+        container.innerHTML = ocorrenciasFiltradas.map(o => {
+            const st = normalizarStatus(o);
+            const statusLabel = st === 'finalizado' ? 'Finalizado' : 'Em andamento';
+            const dtRaw = o.criado_em || o.created_at || o.finalizado_em;
+            const dt = dtRaw ? new Date(dtRaw).toLocaleString('pt-BR') : 'Data não informada';
+            const corpo = o.relato_ia || o.dinamica_fatos || 'Sem relato ou dinâmica registrada.';
+            const qtdFotos = Array.isArray(o.fotos_paths) ? o.fotos_paths.length : 0;
+            const idEnc = encodeURIComponent(String(o.id ?? ''));
+
+            return `
+                <div class="list-item">
+                    <div>
+                        <strong>${escapeHTML(o.natureza || 'Sem natureza')}</strong>
+                        <span class="status-pill status-${st}">${statusLabel}</span>
+                    </div>
+                    <small style="display:block; color:var(--muted); margin:4px 0;">
+                        📍 ${escapeHTML(o.logradouro || 'Sem logradouro')} | 🕒 ${escapeHTML(dt)}
+                        ${qtdFotos ? ` | 📸 ${qtdFotos} foto(s)` : ''}
+                    </small>
+                    <div style="font-size:0.88rem; margin-top:6px; white-space:pre-wrap;">${escapeHTML(corpo)}</div>
+                    <div class="item-actions">
+                        <a href="../relato/?id=${idEnc}" class="btn btn-accent btn-small">✏️ Editar / Finalizar B.A.</a>
+                        <button type="button" class="btn btn-whatsapp btn-small" onclick="enviarOcorrenciaZap('${escapeHTML(String(o.id ?? ''))}')">📤 WhatsApp</button>
+                    </div>
+                </div>
+            `;
+        }).join('');
     }
 
-    async function enviarParaIAExterna() {
-        const d = montarDadosFormulario();
-        if (!validarObrigatorios(d, false)) return;
-
-        const destino = document.getElementById('ia_destino')?.value || 'gemini';
-        const textoPrompt = montarPrompt(d);
-        await copiarTextoSeguro(textoPrompt);
-
-        const url = IA_DESTINOS[destino] || IA_DESTINOS.gemini;
-        const janela = window.open(url, '_blank', 'noopener,noreferrer');
-        if (!janela) {
-            window.location.href = url;
-        }
+    function enviarOcorrenciaZap(id) {
+        const o = todasOcorrencias.find(item => String(item.id) === String(id));
+        if (!o) return;
+        const st = normalizarStatus(o) === 'finalizado' ? 'FINALIZADO' : 'EM ANDAMENTO';
+        const texto = o.relato_ia || o.dinamica_fatos || '';
+        const msg = [
+            `*📄 B.A. (${st}) — ${o.natureza || 'Sem natureza'}*`,
+            `📍 ${o.logradouro || 'Sem logradouro'}`,
+            texto ? `\n${texto}` : ''
+        ].join('\n');
+        abrirWhatsApp(msg);
     }
 
-    async function copiarPromptExterno() {
-        const d = montarDadosFormulario();
-        if (!validarObrigatorios(d, false)) return;
+    function enviarRelatorioGeral() {
+        const lista = ocorrenciasFiltradas.length ? ocorrenciasFiltradas : todasOcorrencias;
+        if (!lista.length) return alert('Sem ocorrências para gerar relatório.');
 
-        const textoPrompt = montarPrompt(d);
-        const ok = await copiarTextoSeguro(textoPrompt);
-        if (ok) {
-            alert('Dados + Prompt copiados! Agora é só colar na I.A. externa.');
-        }
+        const termo = document.getElementById('filtro').value.trim();
+        const statusFiltro = document.getElementById('filtro_status').value;
+        const linhas = [
+            `*📊 RELATÓRIO GERAL OPERACIONAL*`,
+            termo ? `Filtro aplicado: ${termo}` : 'Escopo: Todas as ocorrências',
+            statusFiltro !== 'todas' ? `Status: ${statusFiltro === 'finalizado' ? 'Finalizado' : 'Em andamento'}` : 'Status: Todos',
+            `Total listado: ${lista.length}`,
+            ''
+        ];
+
+        lista.forEach((o, i) => {
+            const dtRaw = o.criado_em || o.created_at;
+            const dt = dtRaw ? new Date(dtRaw).toLocaleDateString('pt-BR') : '-';
+            const st = normalizarStatus(o) === 'finalizado' ? '[FINALIZADO]' : '[EM ANDAMENTO]';
+            linhas.push(`${i + 1}. ${st} *${o.natureza || 'Sem natureza'}* (${dt}) — ${o.logradouro || 'Sem logradouro'}`);
+        });
+
+        abrirWhatsApp(linhas.join('\n'));
     }
 
-    async function salvarOcorrencia(statusDesejado = 'em_andamento') {
-        const isRascunho = statusDesejado === 'em_andamento';
-        const d = montarDadosFormulario();
-        if (!validarObrigatorios(d, isRascunho)) return;
-
-        const btnRascunho = document.getElementById('btn_salvar_rascunho');
-        const btnFinalizar = document.getElementById('btn_finalizar_ba');
-        btnRascunho.disabled = true;
-        btnFinalizar.disabled = true;
-
-        try {
-            await uploadFotosPendentes();
-
-            const extrasTexto = [
-                d.veiculos.length ? `Veículo(s): ${formatarVeiculos(d.veiculos)}` : '',
-                d.viaturas_apoio.length ? `Viatura(s) de apoio: ${formatarApoios(d.viaturas_apoio)}` : ''
-            ].filter(Boolean).join('\n\n');
-
-            const dadosExtras = {
-                autores: d.autores,
-                vitimas: d.vitimas,
-                testemunhas: d.testemunhas,
-                veiculos: d.veiculos,
-                viaturas_apoio: d.viaturas_apoio
-            };
-
-            const relatoFinal = obterTextoRelatoAtual();
-
-            const payload = {
-                natureza: d.natureza || 'Em andamento',
-                hora_chegada: d.hora_chegada || null,
-                logradouro: d.logradouro || null,
-                autor_dados: formatarListaEnvolvidos('autor', d.autores),
-                vitima_dados: formatarListaEnvolvidos('vitima', d.vitimas),
-                testemunha_dados: formatarListaEnvolvidos('testemunha', d.testemunhas),
-                dinamica_fatos: d.dinamica_fatos || null,
-                providencias: `${d.providencias}${extrasTexto ? `\n\n${extrasTexto}` : ''}`.trim(),
-                relato_ia: relatoFinal,
-                status: statusDesejado,
-                finalizado_em: statusDesejado === 'finalizado' ? new Date().toISOString() : null,
-                dados_extras: dadosExtras,
-                fotos_paths: fotosSalvasPaths
-            };
-
-            const { status, finalizado_em, dados_extras, fotos_paths, ...payloadBase } = payload;
-
-            let salvo = null;
-            if (ocorrenciaIdAtual) {
-                try {
-                    const res = await supabaseFetch(`ocorrencias?id=eq.${encodeURIComponent(ocorrenciaIdAtual)}`, {
-                        method: 'PATCH',
-                        headers: { 'Prefer': 'return=representation' },
-                        body: JSON.stringify(payload)
-                    });
-                    salvo = Array.isArray(res) ? res[0] : res;
-                } catch {
-                    const res = await supabaseFetch(`ocorrencias?id=eq.${encodeURIComponent(ocorrenciaIdAtual)}`, {
-                        method: 'PATCH',
-                        headers: { 'Prefer': 'return=representation' },
-                        body: JSON.stringify(payloadBase)
-                    });
-                    salvo = Array.isArray(res) ? res[0] : res;
-                }
-            } else {
-                try {
-                    const res = await supabaseFetch('ocorrencias', {
-                        method: 'POST',
-                        headers: { 'Prefer': 'return=representation' },
-                        body: JSON.stringify(payload)
-                    });
-                    salvo = Array.isArray(res) ? res[0] : res;
-                } catch {
-                    const res = await supabaseFetch('ocorrencias', {
-                        method: 'POST',
-                        headers: { 'Prefer': 'return=representation' },
-                        body: JSON.stringify(payloadBase)
-                    });
-                    salvo = Array.isArray(res) ? res[0] : res;
-                }
-                if (salvo?.id) {
-                    ocorrenciaIdAtual = String(salvo.id);
-                    const novaUrl = `${window.location.pathname}?id=${encodeURIComponent(ocorrenciaIdAtual)}`;
-                    window.history.replaceState({}, '', novaUrl);
-                }
-            }
-
-            statusAtualBA = statusDesejado;
-            atualizarBannerStatus(`Salvo às ${new Date().toLocaleTimeString('pt-BR')}`);
-            alert(statusDesejado === 'finalizado'
-                ? 'B.A. finalizado e salvo com sucesso!'
-                : 'Ocorrência salva previamente (Em andamento). Você pode continuar editando ou buscar em Consultas.');
-        } catch (e) {
-            alert(e.message);
-        } finally {
-            btnRascunho.disabled = false;
-            btnFinalizar.disabled = false;
-        }
-    }
-
-    async function finalizarBA() {
-        await salvarOcorrencia('finalizado');
-    }
-
-    async function carregarOcorrenciaParaEdicao(id) {
-        try {
-            atualizarBannerStatus('Carregando dados do B.A...');
-            const dados = await supabaseFetch(`ocorrencias?id=eq.${encodeURIComponent(id)}`);
-            const item = Array.isArray(dados) ? dados[0] : null;
-            if (!item) {
-                atualizarBannerStatus('B.A. não encontrado.');
-                return;
-            }
-
-            ocorrenciaIdAtual = String(item.id);
-            statusAtualBA = item.status || 'em_andamento';
-
-            document.getElementById('r_natureza').value = item.natureza || '';
-            document.getElementById('r_hora').value = item.hora_chegada || '';
-            document.getElementById('r_local').value = item.logradouro || '';
-            document.getElementById('r_dinamica').value = item.dinamica_fatos || '';
-            document.getElementById('r_providencias').value = item.providencias || '';
-
-            if (item.relato_ia) {
-                document.getElementById('r_relato_colado').value = item.relato_ia;
-                document.getElementById('r_resultado_ia').value = item.relato_ia;
-                document.getElementById('box_resultado').style.display = 'block';
-            }
-
-            const extras = item.dados_extras || {};
-            if (Array.isArray(extras.autores) && extras.autores.length) {
-                document.getElementById('r_autor_doc').value = extras.autores[0].doc || '';
-                document.getElementById('r_autor').value = extras.autores[0].dados || '';
-                extras.autores.slice(1).forEach((a) => addEnvolvido('autor', a));
-            } else if (item.autor_dados && item.autor_dados !== 'Não informado/Não houve') {
-                document.getElementById('r_autor').value = item.autor_dados;
-            }
-
-            if (Array.isArray(extras.vitimas) && extras.vitimas.length) {
-                document.getElementById('r_vitima_doc').value = extras.vitimas[0].doc || '';
-                document.getElementById('r_vitima').value = extras.vitimas[0].dados || '';
-                extras.vitimas.slice(1).forEach((v) => addEnvolvido('vitima', v));
-            } else if (item.vitima_dados && item.vitima_dados !== 'Não informado/Não houve') {
-                document.getElementById('r_vitima').value = item.vitima_dados;
-            }
-
-            if (Array.isArray(extras.testemunhas) && extras.testemunhas.length) {
-                document.getElementById('r_testemunha_doc').value = extras.testemunhas[0].doc || '';
-                document.getElementById('r_testemunha').value = extras.testemunhas[0].dados || '';
-                extras.testemunhas.slice(1).forEach((t) => addEnvolvido('testemunha', t));
-            } else if (item.testemunha_dados && item.testemunha_dados !== 'Não informado/Não houve') {
-                document.getElementById('r_testemunha').value = item.testemunha_dados;
-            }
-
-            if (Array.isArray(extras.veiculos)) {
-                extras.veiculos.forEach((v) => addVeiculo(v));
-            }
-
-            if (Array.isArray(extras.viaturas_apoio)) {
-                extras.viaturas_apoio.forEach((a) => addViaturaApoio(a));
-            }
-
-            if (Array.isArray(item.fotos_paths)) {
-                fotosSalvasPaths = item.fotos_paths;
-                await renderizarGridFotos();
-            }
-
-            atualizarBannerStatus('Pronto para edição.');
-        } catch (err) {
-            console.error(err);
-            atualizarBannerStatus('Erro ao carregar B.A.');
-        }
-    }
-
-    function enviarRelatoZap() {
-        const relato = obterTextoRelatoAtual();
-        if (!relato) return alert('Cole, gere ou escreva o relato antes de enviar.');
-        abrirWhatsApp(`*📄 RELATO DE OCORRÊNCIA*\n\n${relato}`);
-    }
-
-    if (ocorrenciaIdAtual) {
-        carregarOcorrenciaParaEdicao(ocorrenciaIdAtual);
-    } else {
-        atualizarBannerStatus();
-    }
+    carregarDados();
 </script>
 </body>
 </html>

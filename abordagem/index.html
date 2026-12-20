@@ -52,7 +52,7 @@
         }
         .modal-card {
             width: 100%;
-            max-width: 560px;
+            max-width: 580px;
             max-height: 90vh;
             overflow-y: auto;
             background: var(--card, #171a21);
@@ -87,6 +87,12 @@
             background: rgba(255, 255, 255, 0.04);
             margin-bottom: 8px;
         }
+        .locais-chips {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 14px;
+        }
     </style>
 </head>
 <body>
@@ -98,7 +104,7 @@
 
     <!-- 1. BUSCA RÁPIDA POR NOME, NOME DA MÃE, CPF OU VULGO -->
     <div class="card">
-        <label for="campo_busca">1. Buscar no Banco (Nome, Mãe, CPF ou Vulgo)</label>
+        <label for="campo_busca">1. Buscar no Banco Compartilhado (Nome, Mãe, CPF ou Vulgo)</label>
         <div class="search-bar">
             <input type="text" id="campo_busca" placeholder="Digite nome, nome da mãe, CPF ou vulgo..." oninput="aplicarBuscaRapida()">
             <button type="button" class="btn btn-accent btn-small" onclick="aplicarBuscaRapida()">🔍 Buscar</button>
@@ -168,13 +174,17 @@
         </form>
     </div>
 
-    <!-- 3. HISTÓRICO DE ABORDAGENS -->
+    <!-- 3. HISTÓRICO COMPARTILHADO DE ABORDAGENS -->
     <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <label style="margin:0;">Histórico de Abordagens (<span id="total_ab">0</span>)</label>
-            <button type="button" class="btn btn-secondary btn-small" onclick="carregarAbordagens()">🔄 Atualizar</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <label style="margin:0;">Histórico Compartilhado (<span id="total_ab">0</span>)</label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-small" onclick="exportarJSON()">📤 JSON (Agentes)</button>
+                <button type="button" class="btn btn-secondary btn-small" onclick="exportarCSV()">📊 CSV</button>
+                <button type="button" class="btn btn-secondary btn-small" onclick="carregarAbordagens()">🔄 Atualizar</button>
+            </div>
         </div>
-        <small style="display:block; margin-top:6px; color:var(--muted);">Toque em um registro para ver a foto, observações, histórico e encaminhar à central.</small>
+        <small style="display:block; margin-top:6px; color:var(--muted);">Visível para agentes autenticados. Toque em um registro para ver foto, histórico de locais e observações.</small>
         <div id="lista_abordagens" style="margin-top:10px;"></div>
     </div>
 </div>
@@ -194,10 +204,16 @@
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
             <button type="button" id="btn_usar_dados" class="btn btn-accent btn-small">📋 Preencher Formulário</button>
             <button type="button" id="btn_whatsapp_modal" class="btn btn-primary btn-small">📲 Enviar WhatsApp (Central)</button>
+            <button type="button" id="btn_copiar_json" class="btn btn-secondary btn-small">🔗 Copiar JSON</button>
         </div>
 
         <div>
-            <label style="display:block; margin-bottom:6px;">Histórico deste Indivíduo</label>
+            <label style="display:block; margin-bottom:6px;">Histórico de Locais (Dia, Hora e Local)</label>
+            <div id="modal_historico_locais" class="locais-chips"></div>
+        </div>
+
+        <div>
+            <label style="display:block; margin-bottom:6px;">Histórico de Ocorrências deste Indivíduo</label>
             <div id="modal_historico_pessoa"></div>
         </div>
     </div>
@@ -261,6 +277,57 @@
             return getAuthSession();
         }
         return sessao;
+    }
+
+    function pertenceAoMesmoIndividuo(a, b) {
+        const cpfA = normalizarCPF(a.cpf);
+        const cpfB = normalizarCPF(b.cpf);
+        if (cpfA && cpfB && cpfA === cpfB) return true;
+
+        const nomeA = normalizarTexto(a.nome);
+        const nomeB = normalizarTexto(b.nome);
+        if (nomeA && nomeB && nomeA === nomeB) return true;
+
+        const vulgoA = normalizarTexto(a.vulgo);
+        const vulgoB = normalizarTexto(b.vulgo);
+        if (vulgoA && vulgoB && vulgoA === vulgoB) return true;
+
+        return false;
+    }
+
+    function montarHistoricoLocaisConsolidado(item) {
+        const relacionados = historicoCache.filter((r) => pertenceAoMesmoIndividuo(item, r));
+        const eventos = [];
+
+        for (const r of relacionados) {
+            if (r.local_abordagem || r.data_abordagem) {
+                eventos.push({
+                    data_hora: r.data_abordagem || r.created_at || new Date().toISOString(),
+                    local: r.local_abordagem || 'não informado',
+                    origem_id: r.id
+                });
+            }
+            const extras = Array.isArray(r.historico_locais) ? r.historico_locais : [];
+            for (const ev of extras) {
+                if (ev && (ev.local || ev.data_hora)) {
+                    eventos.push({
+                        data_hora: ev.data_hora || r.data_abordagem || new Date().toISOString(),
+                        local: ev.local || 'não informado',
+                        origem_id: r.id
+                    });
+                }
+            }
+        }
+
+        const vistos = new Set();
+        return eventos
+            .filter((ev) => {
+                const chave = `${ev.data_hora}|${normalizarTexto(ev.local)}`;
+                if (vistos.has(chave)) return false;
+                vistos.add(chave);
+                return true;
+            })
+            .sort((a, b) => new Date(b.data_hora) - new Date(a.data_hora));
     }
 
     async function capturarGPS() {
@@ -375,6 +442,41 @@
         abrirWhatsAppComTexto(montarMensagemWhatsApp(dados));
     }
 
+    function baixarArquivo(nomeArquivo, conteudo, mimeType) {
+        const blob = new Blob([conteudo], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = nomeArquivo;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    function exportarJSON() {
+        const lista = filtrarRegistros(document.getElementById('campo_busca').value);
+        const payload = {
+            exportado_em: new Date().toISOString(),
+            total: lista.length,
+            registros: lista.map((r) => ({
+                ...r,
+                historico_locais_consolidado: montarHistoricoLocaisConsolidado(r)
+            }))
+        };
+        baixarArquivo('abordagens-compartilhadas.json', JSON.stringify(payload, null, 2), 'application/json');
+    }
+
+    function exportarCSV() {
+        const lista = filtrarRegistros(document.getElementById('campo_busca').value);
+        const headers = ['id', 'nome', 'nome_mae', 'cpf', 'vulgo', 'data_abordagem', 'local_abordagem', 'observacoes', 'foto_path'];
+        const linhas = [
+            headers.join(';'),
+            ...lista.map((r) => headers.map((h) => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(';'))
+        ];
+        baixarArquivo('abordagens-compartilhadas.csv', linhas.join('\n'), 'text/csv;charset=utf-8;');
+    }
+
     async function obterSignedUrlFoto(fotoPath) {
         if (!fotoPath) return null;
         const cached = signedUrlCache.get(fotoPath);
@@ -450,7 +552,7 @@
                 <small style="display:block; color:var(--muted); margin:4px 0;">
                     ${item.nome_mae ? `Mãe: ${escapeHTML(item.nome_mae)} | ` : ''}CPF: ${escapeHTML(item.cpf || 'não informado')} | 🕒 ${escapeHTML(new Date(item.data_abordagem).toLocaleString('pt-BR'))}
                 </small>
-                <small style="display:block; color:var(--accent);">Toque para ver foto e histórico</small>
+                <small style="display:block; color:var(--accent);">Toque para ver foto, locais e histórico</small>
             </div>
         `).join('');
     }
@@ -499,6 +601,7 @@
         document.getElementById('modal_titulo').textContent = item.nome || 'Detalhes da Abordagem';
         const fotoBox = document.getElementById('modal_foto_box');
         const infoBox = document.getElementById('modal_info');
+        const locaisBox = document.getElementById('modal_historico_locais');
         const histPessoaBox = document.getElementById('modal_historico_pessoa');
 
         fotoBox.innerHTML = item.foto_path
@@ -515,19 +618,17 @@
             <div><strong>Observações:</strong> ${escapeHTML(item.observacoes || 'sem observações adicionais')}</div>
         `;
 
-        const cpfAlvo = normalizarCPF(item.cpf);
-        const nomeAlvo = normalizarTexto(item.nome);
-        const maeAlvo = normalizarTexto(item.nome_mae);
-        const vulgoAlvo = normalizarTexto(item.vulgo);
+        const locaisConsolidados = montarHistoricoLocaisConsolidado(item);
+        locaisBox.innerHTML = locaisConsolidados.length
+            ? locaisConsolidados.map((ev) => `
+                <div class="historico-pessoa-item">
+                    <strong>🕒 ${escapeHTML(new Date(ev.data_hora).toLocaleString('pt-BR'))}</strong>
+                    <small style="display:block; color:var(--muted); margin-top:4px;">📍 ${escapeHTML(ev.local)}</small>
+                </div>
+            `).join('')
+            : '<small style="color:var(--muted);">Sem histórico de locais registrado.</small>';
 
-        const historicoPessoa = historicoCache.filter((r) => {
-            if (cpfAlvo && normalizarCPF(r.cpf) === cpfAlvo) return true;
-            if (nomeAlvo && normalizarTexto(r.nome) === nomeAlvo) return true;
-            if (maeAlvo && normalizarTexto(r.nome_mae) === maeAlvo && nomeAlvo && normalizarTexto(r.nome) === nomeAlvo) return true;
-            if (vulgoAlvo && normalizarTexto(r.vulgo) === vulgoAlvo) return true;
-            return false;
-        });
-
+        const historicoPessoa = historicoCache.filter((r) => pertenceAoMesmoIndividuo(item, r));
         histPessoaBox.innerHTML = historicoPessoa.map((r) => `
             <div class="historico-pessoa-item">
                 <strong>${escapeHTML(new Date(r.data_abordagem).toLocaleString('pt-BR'))}</strong>
@@ -540,6 +641,16 @@
 
         document.getElementById('btn_usar_dados').onclick = () => preencherFormularioComRegistro(item);
         document.getElementById('btn_whatsapp_modal').onclick = () => abrirWhatsAppComTexto(montarMensagemWhatsApp(item));
+        document.getElementById('btn_copiar_json').onclick = async () => {
+            const jsonStr = JSON.stringify({ ...item, historico_locais_consolidado: locaisConsolidados }, null, 2);
+            try {
+                await navigator.clipboard.writeText(jsonStr);
+                alert('JSON copiado para encaminhamento a outro agente.');
+            } catch (_) {
+                baixarArquivo(`abordagem-${item.id}.json`, jsonStr, 'application/json');
+            }
+        };
+
         document.getElementById('modal_detalhe').classList.add('open');
 
         if (item.foto_path) {
@@ -610,20 +721,39 @@
         const btn = document.getElementById('btn_salvar_ab');
         const file = document.getElementById('foto_input').files?.[0] || null;
         const dataLocal = document.getElementById('ab_data').value;
+        const dataISO = dataLocal ? new Date(dataLocal).toISOString() : new Date().toISOString();
+        const localTexto = document.getElementById('ab_local').value.trim() || null;
 
         btn.disabled = true;
         try {
             const fotoPath = file ? await uploadFotoStorage(file) : null;
+            const cpfLimpo = normalizarCPF(document.getElementById('ab_cpf').value) || null;
+            const nomeTexto = document.getElementById('ab_nome').value.trim();
+            const vulgoTexto = document.getElementById('ab_vulgo').value.trim() || null;
+
+            const registroAnterior = historicoCache.find((r) => pertenceAoMesmoIndividuo(
+                { cpf: cpfLimpo, nome: nomeTexto, vulgo: vulgoTexto },
+                r
+            ));
+
+            const locaisAnteriores = Array.isArray(registroAnterior?.historico_locais)
+                ? registroAnterior.historico_locais
+                : [];
+            const historicoLocaisAtualizado = [
+                { data_hora: dataISO, local: localTexto || 'não informado' },
+                ...locaisAnteriores
+            ];
 
             const payload = {
-                nome: document.getElementById('ab_nome').value.trim(),
+                nome: nomeTexto,
                 nome_mae: document.getElementById('ab_mae').value.trim() || null,
-                cpf: normalizarCPF(document.getElementById('ab_cpf').value) || null,
-                vulgo: document.getElementById('ab_vulgo').value.trim() || null,
-                data_abordagem: dataLocal ? new Date(dataLocal).toISOString() : new Date().toISOString(),
-                local_abordagem: document.getElementById('ab_local').value.trim() || null,
+                cpf: cpfLimpo,
+                vulgo: vulgoTexto,
+                data_abordagem: dataISO,
+                local_abordagem: localTexto,
                 observacoes: document.getElementById('ab_obs').value.trim() || null,
-                foto_path: fotoPath
+                foto_path: fotoPath,
+                historico_locais: historicoLocaisAtualizado
             };
 
             try {
@@ -631,12 +761,12 @@
                     method: 'POST',
                     body: JSON.stringify(payload)
                 });
-            } catch (err) {
-                // Fallback caso a coluna nome_mae ainda não tenha sido criada no banco
-                const { nome_mae, ...payloadSemMae } = payload;
+            } catch (_) {
+                // Fallback caso as colunas opcionais ainda não existam no banco
+                const { nome_mae, historico_locais, ...payloadBase } = payload;
                 await supabaseFetch('abordagens', {
                     method: 'POST',
-                    body: JSON.stringify(payloadSemMae)
+                    body: JSON.stringify(payloadBase)
                 });
             }
 

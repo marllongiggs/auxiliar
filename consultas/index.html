@@ -6,6 +6,44 @@
     <meta name="theme-color" content="#0f1115">
     <title>Consultas e Relatório Geral</title>
     <link rel="stylesheet" href="../style.css">
+    <style>
+        .filtros-grid {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 8px;
+            align-items: end;
+        }
+        @media (max-width: 600px) {
+            .filtros-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .status-pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+        .status-em_andamento {
+            background: rgba(245, 158, 11, 0.18);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.4);
+        }
+        .status-finalizado {
+            background: rgba(34, 197, 94, 0.16);
+            color: #4ade80;
+            border: 1px solid rgba(34, 197, 94, 0.35);
+        }
+        .item-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+    </style>
 </head>
 <body>
 <div class="container">
@@ -15,12 +53,26 @@
     </header>
 
     <div class="card">
-        <div class="form-group">
-            <label for="filtro">Filtrar por natureza ou logradouro</label>
-            <input type="text" id="filtro" placeholder="Digite para filtrar..." oninput="renderizar()">
+        <div class="filtros-grid">
+            <div class="form-group" style="margin-bottom:0;">
+                <label for="filtro">Filtrar por natureza, logradouro ou envolvido</label>
+                <input type="text" id="filtro" placeholder="Digite para filtrar..." oninput="renderizar()">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+                <label for="filtro_status">Status do B.A.</label>
+                <select id="filtro_status" onchange="renderizar()">
+                    <option value="todas">Todas</option>
+                    <option value="em_andamento">Em andamento</option>
+                    <option value="finalizado">Finalizado</option>
+                </select>
+            </div>
         </div>
-        <button type="button" id="btn_atualizar" class="btn btn-primary" onclick="carregarDados()">🔄 Atualizar do Supabase</button>
-        <button type="button" class="btn btn-whatsapp" onclick="enviarRelatorioGeral()">📤 Enviar Relatório Geral no WhatsApp</button>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+            <button type="button" id="btn_atualizar" class="btn btn-primary" onclick="carregarDados()">🔄 Atualizar do Supabase</button>
+            <button type="button" class="btn btn-whatsapp" onclick="enviarRelatorioGeral()">📤 Enviar Relatório Geral no WhatsApp</button>
+            <a href="../relato/" class="btn btn-accent">➕ Novo B.A.</a>
+        </div>
     </div>
 
     <div class="card">
@@ -30,7 +82,12 @@
 </div>
 
 <script src="../config.js"></script>
+<script src="../auth.js"></script>
 <script>
+    if (typeof exigirLogin === 'function') {
+        exigirLogin('../login/');
+    }
+
     let todasOcorrencias = [];
     let ocorrenciasFiltradas = [];
 
@@ -43,11 +100,20 @@
             .replace(/'/g, '&#39;');
     }
 
+    function normalizarStatus(o) {
+        return o?.status === 'finalizado' ? 'finalizado' : 'em_andamento';
+    }
+
     async function carregarDados() {
         const btn = document.getElementById('btn_atualizar');
         btn.disabled = true;
         try {
-            const dados = await supabaseFetch('ocorrencias?order=criado_em.desc');
+            let dados;
+            try {
+                dados = await supabaseFetch('ocorrencias?order=criado_em.desc');
+            } catch {
+                dados = await supabaseFetch('ocorrencias?order=id.desc');
+            }
             todasOcorrencias = Array.isArray(dados) ? dados : [];
             renderizar();
         } catch (e) {
@@ -59,10 +125,26 @@
 
     function renderizar() {
         const termo = document.getElementById('filtro').value.trim().toLowerCase();
-        ocorrenciasFiltradas = todasOcorrencias.filter(o =>
-            (o.natureza || '').toLowerCase().includes(termo) ||
-            (o.logradouro || '').toLowerCase().includes(termo)
-        );
+        const statusFiltro = document.getElementById('filtro_status').value;
+
+        ocorrenciasFiltradas = todasOcorrencias.filter(o => {
+            const st = normalizarStatus(o);
+            if (statusFiltro !== 'todas' && st !== statusFiltro) return false;
+
+            if (!termo) return true;
+            const alvo = [
+                o.natureza,
+                o.logradouro,
+                o.autor_dados,
+                o.vitima_dados,
+                o.testemunha_dados,
+                o.relato_ia,
+                o.dinamica_fatos
+            ].join(' ').toLowerCase();
+
+            return alvo.includes(termo);
+        });
+
         document.getElementById('total_oco').innerText = ocorrenciasFiltradas.length;
 
         const container = document.getElementById('lista_ocorrencias');
@@ -72,16 +154,45 @@
         }
 
         container.innerHTML = ocorrenciasFiltradas.map(o => {
-            const dt = o.criado_em ? new Date(o.criado_em).toLocaleString('pt-BR') : 'Data não informada';
-            const corpo = o.relato_ia || o.dinamica_fatos || '';
+            const st = normalizarStatus(o);
+            const statusLabel = st === 'finalizado' ? 'Finalizado' : 'Em andamento';
+            const dtRaw = o.criado_em || o.created_at || o.finalizado_em;
+            const dt = dtRaw ? new Date(dtRaw).toLocaleString('pt-BR') : 'Data não informada';
+            const corpo = o.relato_ia || o.dinamica_fatos || 'Sem relato ou dinâmica registrada.';
+            const qtdFotos = Array.isArray(o.fotos_paths) ? o.fotos_paths.length : 0;
+            const idEnc = encodeURIComponent(String(o.id ?? ''));
+
             return `
                 <div class="list-item">
-                    <strong>${escapeHTML(o.natureza || 'Sem natureza')}</strong>
-                    <small style="display:block; color:var(--muted); margin:4px 0;">📍 ${escapeHTML(o.logradouro || 'Sem logradouro')} | 🕒 ${escapeHTML(dt)}</small>
+                    <div>
+                        <strong>${escapeHTML(o.natureza || 'Sem natureza')}</strong>
+                        <span class="status-pill status-${st}">${statusLabel}</span>
+                    </div>
+                    <small style="display:block; color:var(--muted); margin:4px 0;">
+                        📍 ${escapeHTML(o.logradouro || 'Sem logradouro')} | 🕒 ${escapeHTML(dt)}
+                        ${qtdFotos ? ` | 📸 ${qtdFotos} foto(s)` : ''}
+                    </small>
                     <div style="font-size:0.88rem; margin-top:6px; white-space:pre-wrap;">${escapeHTML(corpo)}</div>
+                    <div class="item-actions">
+                        <a href="../relato/?id=${idEnc}" class="btn btn-accent btn-small">✏️ Editar / Finalizar B.A.</a>
+                        <button type="button" class="btn btn-whatsapp btn-small" onclick="enviarOcorrenciaZap('${escapeHTML(String(o.id ?? ''))}')">📤 WhatsApp</button>
+                    </div>
                 </div>
             `;
         }).join('');
+    }
+
+    function enviarOcorrenciaZap(id) {
+        const o = todasOcorrencias.find(item => String(item.id) === String(id));
+        if (!o) return;
+        const st = normalizarStatus(o) === 'finalizado' ? 'FINALIZADO' : 'EM ANDAMENTO';
+        const texto = o.relato_ia || o.dinamica_fatos || '';
+        const msg = [
+            `*📄 B.A. (${st}) — ${o.natureza || 'Sem natureza'}*`,
+            `📍 ${o.logradouro || 'Sem logradouro'}`,
+            texto ? `\n${texto}` : ''
+        ].join('\n');
+        abrirWhatsApp(msg);
     }
 
     function enviarRelatorioGeral() {
@@ -89,16 +200,20 @@
         if (!lista.length) return alert('Sem ocorrências para gerar relatório.');
 
         const termo = document.getElementById('filtro').value.trim();
+        const statusFiltro = document.getElementById('filtro_status').value;
         const linhas = [
             `*📊 RELATÓRIO GERAL OPERACIONAL*`,
             termo ? `Filtro aplicado: ${termo}` : 'Escopo: Todas as ocorrências',
+            statusFiltro !== 'todas' ? `Status: ${statusFiltro === 'finalizado' ? 'Finalizado' : 'Em andamento'}` : 'Status: Todos',
             `Total listado: ${lista.length}`,
             ''
         ];
 
         lista.forEach((o, i) => {
-            const dt = o.criado_em ? new Date(o.criado_em).toLocaleDateString('pt-BR') : '-';
-            linhas.push(`${i + 1}. *${o.natureza || 'Sem natureza'}* (${dt}) — ${o.logradouro || 'Sem logradouro'}`);
+            const dtRaw = o.criado_em || o.created_at;
+            const dt = dtRaw ? new Date(dtRaw).toLocaleDateString('pt-BR') : '-';
+            const st = normalizarStatus(o) === 'finalizado' ? '[FINALIZADO]' : '[EM ANDAMENTO]';
+            linhas.push(`${i + 1}. ${st} *${o.natureza || 'Sem natureza'}* (${dt}) — ${o.logradouro || 'Sem logradouro'}`);
         });
 
         abrirWhatsApp(linhas.join('\n'));

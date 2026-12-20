@@ -95,6 +95,10 @@
             gap: 8px;
             margin-top: 12px;
         }
+        .relato-destaque {
+            border-color: var(--accent, #fbc02d) !important;
+            box-shadow: 0 0 0 2px rgba(251, 192, 45, 0.25);
+        }
     </style>
 </head>
 <body>
@@ -260,7 +264,7 @@
 <script src="../config.js"></script>
 <script src="../auth.js"></script>
 <script>
-    const sessao = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
+    const sessaoInicialRelato = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
 
     const IA_DESTINOS = {
         gemini: 'https://gemini.google.com/app',
@@ -290,12 +294,26 @@
     let fotosNovasPendentes = [];
     const signedUrlCache = new Map();
 
+    function gerarIdUnico() {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+            return crypto.randomUUID();
+        }
+        return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+
     function obterTextoRelatoAtual() {
         return document.getElementById('r_relato_colado')?.value.trim() || '';
     }
 
     function limparRelatoColado() {
         document.getElementById('r_relato_colado').value = '';
+    }
+
+    function destacarRelatoParaColar() {
+        const el = document.getElementById('r_relato_colado');
+        if (!el) return;
+        el.classList.add('relato-destaque');
+        setTimeout(() => el.classList.remove('relato-destaque'), 3000);
     }
 
     function atualizarBannerStatus(msgExtra = '') {
@@ -322,7 +340,7 @@
         if (typeof getAuthSession === 'function') {
             return getAuthSession();
         }
-        return sessao;
+        return sessaoInicialRelato;
     }
 
     function preencherEnderecoGPS() {
@@ -714,7 +732,7 @@
         let ultimoErro = '';
 
         for (const pendente of fotosNovasPendentes) {
-            const path = `ocorrencias/${sessaoAtual.user.id}/${Date.now()}-${crypto.randomUUID()}.jpg`;
+            const path = `ocorrencias/${sessaoAtual.user.id}/${Date.now()}-${gerarIdUnico()}.jpg`;
             let enviado = false;
 
             for (const bucket of BUCKET_CANDIDATOS) {
@@ -806,12 +824,15 @@ REGRAS OBRIGATÓRIAS:
 
     async function copiarTextoSeguro(texto) {
         try {
-            await navigator.clipboard.writeText(texto);
-            return true;
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(texto);
+                return true;
+            }
         } catch {
-            window.prompt('Copie o prompt manualmente:', texto);
-            return false;
+            // fallback abaixo
         }
+        window.prompt('Copie o prompt manualmente:', texto);
+        return false;
     }
 
     async function enviarParaIAExterna() {
@@ -820,6 +841,7 @@ REGRAS OBRIGATÓRIAS:
 
         const destino = document.getElementById('ia_destino')?.value || 'gemini';
         await copiarTextoSeguro(montarPrompt(d));
+        destacarRelatoParaColar();
 
         const url = IA_DESTINOS[destino] || IA_DESTINOS.gemini;
         const janela = window.open(url, '_blank', 'noopener,noreferrer');
@@ -833,9 +855,17 @@ REGRAS OBRIGATÓRIAS:
         if (!validarObrigatorios(d, false)) return;
 
         const ok = await copiarTextoSeguro(montarPrompt(d));
+        destacarRelatoParaColar();
         if (ok) {
             alert('Dados + Prompt copiados! Agora é só colar na I.A. externa.');
         }
+    }
+
+    function limparExtrasDoTextoProvidencias(texto) {
+        return String(texto || '')
+            .replace(/\n\nVeículo\(s\):[\s\S]*?(?=\n\nViatura\(s\) de apoio:|$)/g, '')
+            .replace(/\n\nViatura\(s\) de apoio:[\s\S]*$/g, '')
+            .trim();
     }
 
     async function salvarOcorrencia(statusDesejado = 'em_andamento') {
@@ -882,7 +912,17 @@ REGRAS OBRIGATÓRIAS:
                 fotos_paths: fotosSalvasPaths
             };
 
-            const { status, finalizado_em, dados_extras, fotos_paths, ...payloadBase } = payload;
+            const payloadBase = {
+                natureza: payload.natureza,
+                hora_chegada: payload.hora_chegada,
+                logradouro: payload.logradouro,
+                autor_dados: payload.autor_dados,
+                vitima_dados: payload.vitima_dados,
+                testemunha_dados: payload.testemunha_dados,
+                dinamica_fatos: payload.dinamica_fatos,
+                providencias: payload.providencias,
+                relato_ia: payload.relato_ia
+            };
 
             let salvo = null;
             if (ocorrenciaIdAtual) {
@@ -954,17 +994,22 @@ REGRAS OBRIGATÓRIAS:
             ocorrenciaIdAtual = String(item.id);
             statusAtualBA = item.status || 'em_andamento';
 
+            const extras = item.dados_extras || {};
+            const temExtrasEstruturados =
+                Array.isArray(extras.veiculos) || Array.isArray(extras.viaturas_apoio);
+
             document.getElementById('r_natureza').value = item.natureza || '';
             document.getElementById('r_hora').value = item.hora_chegada || '';
             document.getElementById('r_local').value = item.logradouro || '';
             document.getElementById('r_dinamica').value = item.dinamica_fatos || '';
-            document.getElementById('r_providencias').value = item.providencias || '';
+            document.getElementById('r_providencias').value = temExtrasEstruturados
+                ? limparExtrasDoTextoProvidencias(item.providencias)
+                : (item.providencias || '');
 
             if (item.relato_ia) {
                 document.getElementById('r_relato_colado').value = item.relato_ia;
             }
 
-            const extras = item.dados_extras || {};
             if (Array.isArray(extras.autores) && extras.autores.length) {
                 document.getElementById('r_autor_doc').value = extras.autores[0].doc || '';
                 document.getElementById('r_autor').value = extras.autores[0].dados || '';

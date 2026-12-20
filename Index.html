@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auxiliar Operacional</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>🛡️ Auxiliar Operacional</h1>
+        <span class="badge">M.Costa</span>
+    </header>
+
+    <div class="grid-menu">
+        <a href="escala/" class="menu-card">
+            <span class="icon">📅</span>
+            <strong>Escala</strong>
+            <small>24/72, 12/36, 12/60 + Zap</small>
+        </a>
+        <a href="viatura/" class="menu-card">
+            <span class="icon">🚓</span>
+            <strong>Viatura</strong>
+            <small>Levantar, Abastecer e Baixar</small>
+        </a>
+        <a href="relato/" class="menu-card">
+            <span class="icon">🤖</span>
+            <strong>Relato (I.A.)</strong>
+            <small>Formulário + Assistente Gemini</small>
+        </a>
+        <a href="consultas/" class="menu-card">
+            <span class="icon">📂</span>
+            <strong>Consultas</strong>
+            <small>Ocorrências e Relatório Geral</small>
+        </a>
+    </div>
+
+    <div class="card" style="margin-top: 20px;">
+        <label>🔑 Chave da API Google (Gemini) — Salva só neste aparelho</label>
+        <div style="display: flex; gap: 8px;">
+            <input type="password" id="gemini_key_input" placeholder="Cole sua chave x-goog-api-key">
+            <button class="btn btn-accent btn-small" onclick="salvarChave()">Salvar</button>
+        </div>
+        <small id="status_chave" style="color: var(--muted); display:block; margin-top:6px;"></small>
+    </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+    function atualizarStatus() {
+        const k = getGeminiKey();
+        document.getElementById('status_chave').innerText = k
+            ? '✅ Chave configurada localmente neste navegador.'
+            : '⚠️ Nenhuma chave configurada ainda.';
+    }
+    function salvarChave() {
+        const val = document.getElementById('gemini_key_input').value;
+        if (!val.trim()) return alert('Cole uma chave válida.');
+        setGeminiKey(val);
+        document.getElementById('gemini_key_input').value = '';
+        atualizarStatus();
+        alert('Chave salva com segurança neste aparelho!');
+    }
+    atualizarStatus();
+</script>
+</body>
+</html>

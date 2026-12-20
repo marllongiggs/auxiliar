@@ -86,6 +86,11 @@
             background: #991b1b;
             color: #fff;
         }
+        .btn-danger-strong {
+            background: #7f1d1d;
+            color: #fecaca;
+            border: 1px solid #ef4444;
+        }
         .vtr-pill {
             display: inline-block;
             padding: 2px 8px;
@@ -122,6 +127,10 @@
             font-size: 0.85rem;
             white-space: pre-wrap;
             overflow-wrap: anywhere;
+        }
+        .danger-zone {
+            border: 1px solid rgba(239, 68, 68, 0.45);
+            background: rgba(127, 29, 29, 0.16);
         }
     </style>
 </head>
@@ -207,6 +216,7 @@
                     <option value="levantada">Levantadas</option>
                     <option value="baixada">Baixadas</option>
                 </select>
+                <button type="button" class="btn btn-danger btn-small" onclick="limparTodasViaturas()">🗑️ Apagar Todo Histórico VTR</button>
             </div>
             <small id="status_viaturas" style="display:block; margin-top:8px; color:var(--muted);"></small>
             <div id="lista_viaturas" style="margin-top:10px;"></div>
@@ -218,6 +228,7 @@
             <div class="toolbar-row" style="margin-top:8px;">
                 <input type="text" id="filtro_regs" placeholder="Filtrar por nome, mãe, CPF, vulgo ou local..." oninput="renderRegistros()">
                 <button type="button" class="btn btn-secondary btn-small" onclick="document.getElementById('filtro_regs').value=''; renderRegistros();">Limpar</button>
+                <button type="button" class="btn btn-danger btn-small" onclick="limparTodasAbordagens()">🗑️ Apagar Todas Abordagens</button>
             </div>
             <div id="lista_registros" style="margin-top:10px;"></div>
         </div>
@@ -233,9 +244,22 @@
                     <option value="em_andamento">Em andamento</option>
                 </select>
                 <button type="button" class="btn btn-secondary btn-small" onclick="limparFiltroOcorrencias()">Limpar</button>
+                <button type="button" class="btn btn-danger btn-small" onclick="limparOcorrenciasFiltradas()">🗑️ Apagar Filtradas</button>
+                <button type="button" class="btn btn-danger-strong btn-small" onclick="limparTodasOcorrencias()">☢️ Apagar Todas</button>
             </div>
             <small id="status_ocorrencias" style="display:block; margin-top:8px; color:var(--muted);"></small>
             <div id="lista_ocorrencias" style="margin-top:10px;"></div>
+        </div>
+
+        <!-- 6. ZONA CRÍTICA DE EXCLUSÃO -->
+        <div class="card danger-zone">
+            <label style="color:#fca5a5;">6. Zona Crítica — Reset Operacional de Dados</label>
+            <small style="display:block; color:#fecaca; margin-bottom:10px;">
+                Remove permanentemente todas as ocorrências, abordagens e movimentações de viaturas do banco.
+            </small>
+            <button type="button" class="btn btn-danger-strong btn-small" onclick="resetarTodosDadosSistema()">
+                ☢️ Apagar Todos os Dados Operacionais
+            </button>
         </div>
     </div>
 </div>
@@ -300,6 +324,7 @@
     let registrosCache = [];
     let ocorrenciasCache = [];
     let viaturasCache = [];
+    let tabelaViaturasAtiva = 'viaturas_historico';
 
     function escapeHTML(str) {
         return String(str ?? '')
@@ -581,17 +606,11 @@
         renderOcorrencias();
     }
 
-    function limparFiltroOcorrencias() {
-        document.getElementById('filtro_ocorrencias').value = '';
-        document.getElementById('filtro_ocorrencia_status').value = 'todas';
-        renderOcorrencias();
-    }
-
-    function renderOcorrencias() {
+    function obterOcorrenciasFiltradas() {
         const termo = normalizarTexto(document.getElementById('filtro_ocorrencias')?.value || '');
         const statusFiltro = document.getElementById('filtro_ocorrencia_status')?.value || 'todas';
 
-        const filtradas = ocorrenciasCache.filter((o) => {
+        return ocorrenciasCache.filter((o) => {
             const st = String(o.status || 'em_andamento').toLowerCase();
             if (statusFiltro !== 'todas' && st !== statusFiltro) return false;
             if (!termo) return true;
@@ -608,7 +627,16 @@
             ].join(' '));
             return alvo.includes(termo);
         });
+    }
 
+    function limparFiltroOcorrencias() {
+        document.getElementById('filtro_ocorrencias').value = '';
+        document.getElementById('filtro_ocorrencia_status').value = 'todas';
+        renderOcorrencias();
+    }
+
+    function renderOcorrencias() {
+        const filtradas = obterOcorrenciasFiltradas();
         document.getElementById('total_ocorrencias').textContent = filtradas.length;
         const box = document.getElementById('lista_ocorrencias');
         if (!filtradas.length) {
@@ -665,6 +693,36 @@
         }
     }
 
+    async function limparOcorrenciasFiltradas() {
+        const filtradas = obterOcorrenciasFiltradas();
+        if (!filtradas.length) return alert('Não há ocorrências filtradas para apagar.');
+        if (!confirm(`Deletar permanentemente ${filtradas.length} ocorrência(s) filtrada(s)?`)) return;
+        try {
+            for (const o of filtradas) {
+                await supabaseFetch(`ocorrencias?id=eq.${encodeURIComponent(o.id)}`, { method: 'DELETE' });
+            }
+            await carregarOcorrencias();
+            renderOperadores();
+            atualizarKPIs();
+        } catch (err) {
+            alert(`Erro ao apagar ocorrências filtradas: ${err.message}`);
+        }
+    }
+
+    async function limparTodasOcorrencias() {
+        if (!ocorrenciasCache.length) return alert('Não há ocorrências para apagar.');
+        const conf = prompt('Digite APAGAR OCORRENCIAS para confirmar a exclusão de TODAS as ocorrências:');
+        if (conf !== 'APAGAR OCORRENCIAS') return;
+        try {
+            await supabaseFetch('ocorrencias?id=not.is.null', { method: 'DELETE' });
+            await carregarOcorrencias();
+            renderOperadores();
+            atualizarKPIs();
+        } catch (err) {
+            alert(`Erro ao apagar todas as ocorrências: ${err.message}`);
+        }
+    }
+
     function classificarMovimentoViatura(v) {
         const raw = normalizarTexto(v?.tipo || v?.acao || v?.status || v?.evento || '');
         if (raw.includes('baix') || raw.includes('devolv') || raw.includes('encerr')) return 'baixada';
@@ -676,14 +734,15 @@
     async function carregarViaturas() {
         const status = document.getElementById('status_viaturas');
         const candidatos = [
-            'viaturas_historico?order=criado_em.desc',
-            'viaturas?order=criado_em.desc',
-            'viaturas?order=id.desc'
+            { tabela: 'viaturas_historico', endpoint: 'viaturas_historico?order=criado_em.desc' },
+            { tabela: 'viaturas', endpoint: 'viaturas?order=criado_em.desc' },
+            { tabela: 'viaturas', endpoint: 'viaturas?order=id.desc' }
         ];
-        for (const endpoint of candidatos) {
+        for (const c of candidatos) {
             try {
-                const dados = await supabaseFetch(endpoint);
+                const dados = await supabaseFetch(c.endpoint);
                 if (Array.isArray(dados)) {
+                    tabelaViaturasAtiva = c.tabela;
                     viaturasCache = dados;
                     status.textContent = '';
                     renderViaturas();
@@ -737,9 +796,38 @@
                         🕒 ${escapeHTML(dt)}${km !== '' ? ` | KM: ${escapeHTML(km)}` : ''}
                     </small>
                     <small style="display:block; color:var(--accent);">Operador: ${escapeHTML(op)}</small>
+                    <div class="item-actions">
+                        <button type="button" class="btn btn-danger btn-small" onclick="removerViatura('${escapeHTML(v.id)}', '${escapeHTML(prefixo)}')">
+                            🗑️ Deletar Registro VTR
+                        </button>
+                    </div>
                 </div>
             `;
         }).join('');
+    }
+
+    async function removerViatura(id, prefixo) {
+        if (!id) return alert('Registro sem ID para exclusão.');
+        if (!confirm(`Deletar movimentação da viatura "${prefixo}"?`)) return;
+        try {
+            await supabaseFetch(`${tabelaViaturasAtiva}?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+            await carregarViaturas();
+            atualizarKPIs();
+        } catch (err) {
+            alert(`Erro ao deletar viatura: ${err.message}`);
+        }
+    }
+
+    async function limparTodasViaturas() {
+        if (!viaturasCache.length) return alert('Não há registros de viatura para apagar.');
+        if (!confirm(`Deletar permanentemente TODAS as ${viaturasCache.length} movimentações de viatura?`)) return;
+        try {
+            await supabaseFetch(`${tabelaViaturasAtiva}?id=not.is.null`, { method: 'DELETE' });
+            await carregarViaturas();
+            atualizarKPIs();
+        } catch (err) {
+            alert(`Erro ao apagar histórico de viaturas: ${err.message}`);
+        }
     }
 
     async function carregarRegistros() {
@@ -789,6 +877,35 @@
                 </div>
             </div>
         `).join('');
+    }
+
+    async function limparTodasAbordagens() {
+        if (!registrosCache.length) return alert('Não há abordagens para apagar.');
+        const conf = prompt('Digite APAGAR ABORDAGENS para confirmar a exclusão de TODAS as abordagens:');
+        if (conf !== 'APAGAR ABORDAGENS') return;
+        try {
+            await supabaseFetch('abordagens?id=not.is.null', { method: 'DELETE' });
+            await carregarRegistros();
+            atualizarKPIs();
+        } catch (err) {
+            alert(`Erro ao apagar abordagens: ${err.message}`);
+        }
+    }
+
+    async function resetarTodosDadosSistema() {
+        const conf = prompt('Digite APAGAR TUDO para zerar ocorrências, abordagens e histórico de viaturas:');
+        if (conf !== 'APAGAR TUDO') return;
+        try {
+            await supabaseFetch('ocorrencias?id=not.is.null', { method: 'DELETE' });
+            await supabaseFetch('abordagens?id=not.is.null', { method: 'DELETE' });
+            if (viaturasCache.length) {
+                await supabaseFetch(`${tabelaViaturasAtiva}?id=not.is.null`, { method: 'DELETE' });
+            }
+            await carregarTudo();
+            alert('Dados operacionais removidos com sucesso.');
+        } catch (err) {
+            alert(`Falha no reset total: ${err.message}`);
+        }
     }
 
     function abrirEdicao(id) {

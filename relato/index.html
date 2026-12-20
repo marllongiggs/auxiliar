@@ -227,6 +227,21 @@
             <div id="fotos_preview_grid" class="fotos-grid"></div>
         </div>
 
+        <!-- CAMPO PARA COLAR / EDITAR RELATO DA OCORRÊNCIA (I.A. EXTERNA OU INTERNA) -->
+        <div class="form-group" style="border: 1px solid rgba(255,255,255,0.14); padding: 12px; border-radius: 8px; background: rgba(255,255,255,0.02);">
+            <div class="section-header-inline" style="margin-bottom:6px;">
+                <label for="r_relato_colado" style="margin:0;">📝 Relato Final da Ocorrência (Colar — I.A. Externa ou Interna)</label>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary btn-small" onclick="importarResultadoIA()">⬇ Usar gerada interna</button>
+                    <button type="button" class="btn btn-secondary btn-small" onclick="limparRelatoColado()">Limpar</button>
+                </div>
+            </div>
+            <textarea id="r_relato_colado" style="min-height: 170px;" placeholder="Cole aqui o relato gerado pelo Gemini Web, ChatGPT ou redigido/ajustado manualmente..."></textarea>
+            <small style="display:block; margin-top:6px; color:var(--muted);">
+                Este texto será salvo em <code>relato_ia</code> ao clicar em Salvar Prévio ou Finalizar B.A.
+            </small>
+        </div>
+
         <div class="form-group">
             <label for="ia_destino">Plataforma de I.A. Externa</label>
             <select id="ia_destino">
@@ -245,9 +260,12 @@
     </div>
 
     <div class="card" id="box_resultado" style="display:none;">
-        <label for="r_resultado_ia">Relato Gerado pela I.A.</label>
+        <label for="r_resultado_ia">Relato Gerado pela I.A. (Interna)</label>
         <textarea id="r_resultado_ia" style="min-height: 180px;"></textarea>
-        <button type="button" class="btn btn-whatsapp" onclick="enviarRelatoZap()">📤 Enviar Relato no WhatsApp</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+            <button type="button" class="btn btn-accent" onclick="importarResultadoIA()">📋 Copiar para o Campo Final</button>
+            <button type="button" class="btn btn-whatsapp" onclick="enviarRelatoZap()">📤 Enviar Relato no WhatsApp</button>
+        </div>
     </div>
 </div>
 
@@ -267,16 +285,32 @@
         testemunha: 'Testemunha'
     };
 
-    // Qualidade mínima para fotos de ocorrência
     const FOTO_MAX_DIM = 800;
     const FOTO_QUALIDADE = 0.50;
     const BUCKET_CANDIDATOS = ['ocorrencias_fotos', 'abordagens_fotos'];
 
     let ocorrenciaIdAtual = new URLSearchParams(window.location.search).get('id') || null;
     let statusAtualBA = 'em_andamento';
-    let fotosSalvasPaths = []; // [{ bucket, path }]
-    let fotosNovasPendentes = []; // [{ file, previewUrl }]
+    let fotosSalvasPaths = [];
+    let fotosNovasPendentes = [];
     const signedUrlCache = new Map();
+
+    function obterTextoRelatoAtual() {
+        const colado = document.getElementById('r_relato_colado')?.value.trim() || '';
+        if (colado) return colado;
+        return document.getElementById('r_resultado_ia')?.value.trim() || '';
+    }
+
+    function importarResultadoIA() {
+        const interno = document.getElementById('r_resultado_ia')?.value.trim() || '';
+        if (!interno) return alert('Ainda não há relato gerado pela I.A. interna.');
+        document.getElementById('r_relato_colado').value = interno;
+        document.getElementById('r_relato_colado').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function limparRelatoColado() {
+        document.getElementById('r_relato_colado').value = '';
+    }
 
     function atualizarBannerStatus(msgExtra = '') {
         const badge = document.getElementById('ba_status_badge');
@@ -377,6 +411,14 @@
         );
     }
 
+    function escapeAttr(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
     function addEnvolvido(tipo, valores = {}) {
         const container = document.getElementById(`extras_${tipo}`);
         if (!container) return;
@@ -402,14 +444,6 @@
             </div>
         `;
         container.appendChild(div);
-    }
-
-    function escapeAttr(str) {
-        return String(str ?? '')
-            .replace(/&/g, '&amp;')
-            .replace(/"/g, '&quot;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;');
     }
 
     function getEnvolvidos(tipo) {
@@ -547,7 +581,6 @@
             .join('; ');
     }
 
-    // === FOTOS DE OCORRÊNCIA (QUALIDADE MÍNIMA) ===
     async function comprimirImagemMinima(file) {
         if (!file || !file.type.startsWith('image/')) return file;
         const objectUrl = URL.createObjectURL(file);
@@ -649,7 +682,7 @@
 
         for (let i = 0; i < fotosSalvasPaths.length; i++) {
             const item = fotosSalvasPaths[i];
-            const bucket = item.bucket || 'abordagens_fotos';
+            const bucket = item.bucket || 'ocorrencias_fotos';
             const path = item.path || item;
             const url = await obterSignedUrl(bucket, path);
             cards.push(`
@@ -692,6 +725,8 @@
         }
 
         const baseUrl = getSupabaseRootUrl();
+        let ultimoErro = '';
+
         for (const pendente of fotosNovasPendentes) {
             const path = `ocorrencias/${sessaoAtual.user.id}/${Date.now()}-${crypto.randomUUID()}.jpg`;
             let enviado = false;
@@ -712,10 +747,11 @@
                     enviado = true;
                     break;
                 }
+                ultimoErro = `${bucket} (${res.status}): ${await res.text()}`;
             }
 
             if (!enviado) {
-                throw new Error('Não foi possível enviar uma das fotos (verifique o bucket no Storage).');
+                throw new Error(`Não foi possível enviar uma das fotos (${ultimoErro || 'verifique o bucket no Storage'}).`);
             }
             if (pendente.previewUrl) URL.revokeObjectURL(pendente.previewUrl);
         }
@@ -725,7 +761,6 @@
         await renderizarGridFotos();
     }
 
-    // === DADOS / PROMPT ===
     function montarDadosFormulario() {
         return {
             natureza: document.getElementById('r_natureza').value.trim(),
@@ -743,8 +778,8 @@
 
     function validarObrigatorios(d, isRascunho = false) {
         if (isRascunho) {
-            if (!d.natureza && !d.logradouro && !d.dinamica_fatos) {
-                alert('Preencha ao menos Natureza, Logradouro ou Dinâmica para salvar o rascunho.');
+            if (!d.natureza && !d.logradouro && !d.dinamica_fatos && !obterTextoRelatoAtual()) {
+                alert('Preencha ao menos Natureza, Logradouro, Dinâmica ou Relato para salvar o rascunho.');
                 return false;
             }
             return true;
@@ -827,6 +862,10 @@ REGRAS OBRIGATÓRIAS:
                 JSON.stringify(data, null, 2);
 
             out.value = texto;
+            const campoColado = document.getElementById('r_relato_colado');
+            if (!campoColado.value.trim()) {
+                campoColado.value = texto;
+            }
         } catch (e) {
             out.value = '';
             alert(e.message);
@@ -871,7 +910,6 @@ REGRAS OBRIGATÓRIAS:
         }
     }
 
-    // === SALVAR PRÉVIO / ATUALIZAR / FINALIZAR B.A. ===
     async function salvarOcorrencia(statusDesejado = 'em_andamento') {
         const isRascunho = statusDesejado === 'em_andamento';
         const d = montarDadosFormulario();
@@ -898,6 +936,8 @@ REGRAS OBRIGATÓRIAS:
                 viaturas_apoio: d.viaturas_apoio
             };
 
+            const relatoFinal = obterTextoRelatoAtual();
+
             const payload = {
                 natureza: d.natureza || 'Em andamento',
                 hora_chegada: d.hora_chegada || null,
@@ -907,7 +947,7 @@ REGRAS OBRIGATÓRIAS:
                 testemunha_dados: formatarListaEnvolvidos('testemunha', d.testemunhas),
                 dinamica_fatos: d.dinamica_fatos || null,
                 providencias: `${d.providencias}${extrasTexto ? `\n\n${extrasTexto}` : ''}`.trim(),
-                relato_ia: document.getElementById('r_resultado_ia').value.trim(),
+                relato_ia: relatoFinal,
                 status: statusDesejado,
                 finalizado_em: statusDesejado === 'finalizado' ? new Date().toISOString() : null,
                 dados_extras: dadosExtras,
@@ -973,7 +1013,6 @@ REGRAS OBRIGATÓRIAS:
         await salvarOcorrencia('finalizado');
     }
 
-    // === CARREGAR OCORRÊNCIA EXISTENTE PARA EDIÇÃO (?id=...) ===
     async function carregarOcorrenciaParaEdicao(id) {
         try {
             atualizarBannerStatus('Carregando dados do B.A...');
@@ -994,6 +1033,7 @@ REGRAS OBRIGATÓRIAS:
             document.getElementById('r_providencias').value = item.providencias || '';
 
             if (item.relato_ia) {
+                document.getElementById('r_relato_colado').value = item.relato_ia;
                 document.getElementById('r_resultado_ia').value = item.relato_ia;
                 document.getElementById('box_resultado').style.display = 'block';
             }
@@ -1044,8 +1084,8 @@ REGRAS OBRIGATÓRIAS:
     }
 
     function enviarRelatoZap() {
-        const relato = document.getElementById('r_resultado_ia').value.trim();
-        if (!relato) return alert('Gere ou escreva o relato antes de enviar.');
+        const relato = obterTextoRelatoAtual();
+        if (!relato) return alert('Cole, gere ou escreva o relato antes de enviar.');
         abrirWhatsApp(`*📄 RELATO DE OCORRÊNCIA*\n\n${relato}`);
     }
 

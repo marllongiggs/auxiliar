@@ -16,6 +16,20 @@
         .search-bar input {
             flex: 1 1 220px;
         }
+        .input-action-row {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+        }
+        .input-action-row input {
+            flex: 1;
+        }
+        .actions-bar {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
         .list-item.clickable {
             cursor: pointer;
             transition: border-color 0.15s ease, transform 0.12s ease;
@@ -82,11 +96,11 @@
         <a href="../" class="btn-voltar">⬅ Voltar</a>
     </header>
 
-    <!-- 1. BUSCA RÁPIDA POR NOME, CPF OU VULGO -->
+    <!-- 1. BUSCA RÁPIDA POR NOME, NOME DA MÃE, CPF OU VULGO -->
     <div class="card">
-        <label for="campo_busca">1. Buscar no Banco (Nome, CPF ou Vulgo)</label>
+        <label for="campo_busca">1. Buscar no Banco (Nome, Mãe, CPF ou Vulgo)</label>
         <div class="search-bar">
-            <input type="text" id="campo_busca" placeholder="Digite nome, CPF ou vulgo..." oninput="aplicarBuscaRapida()">
+            <input type="text" id="campo_busca" placeholder="Digite nome, nome da mãe, CPF ou vulgo..." oninput="aplicarBuscaRapida()">
             <button type="button" class="btn btn-accent btn-small" onclick="aplicarBuscaRapida()">🔍 Buscar</button>
             <button type="button" class="btn btn-secondary btn-small" onclick="limparBuscaRapida()">Limpar</button>
         </div>
@@ -109,25 +123,37 @@
                     <input type="text" id="ab_nome" required placeholder="Nome do abordado">
                 </div>
                 <div class="form-group">
-                    <label for="ab_cpf">CPF</label>
-                    <input type="text" id="ab_cpf" inputmode="numeric" placeholder="000.000.000-00">
+                    <label for="ab_mae">Nome da Mãe (opcional)</label>
+                    <input type="text" id="ab_mae" placeholder="Útil quando não sabe o CPF">
                 </div>
             </div>
 
             <div class="row">
                 <div class="form-group">
+                    <label for="ab_cpf">CPF</label>
+                    <input type="text" id="ab_cpf" inputmode="numeric" placeholder="000.000.000-00">
+                </div>
+                <div class="form-group">
                     <label for="ab_vulgo">Vulgo</label>
                     <input type="text" id="ab_vulgo" placeholder="Apelido / alcunha">
                 </div>
+            </div>
+
+            <div class="row">
                 <div class="form-group">
                     <label for="ab_data">Data e Hora da Abordagem *</label>
                     <input type="datetime-local" id="ab_data" required>
                 </div>
-            </div>
-
-            <div class="form-group">
-                <label for="ab_local">Local da Abordagem</label>
-                <input type="text" id="ab_local" placeholder="Rua, nº, bairro">
+                <div class="form-group">
+                    <label for="ab_local">Local da Abordagem</label>
+                    <div class="input-action-row">
+                        <input type="text" id="ab_local" placeholder="Rua, nº, bairro">
+                        <button type="button" id="btn_gps" class="btn btn-secondary btn-small" onclick="capturarGPS()" title="Preencher localização via GPS">
+                            📍 GPS
+                        </button>
+                    </div>
+                    <small id="status_gps" style="display:block; margin-top:4px; color:var(--muted);"></small>
+                </div>
             </div>
 
             <div class="form-group">
@@ -135,7 +161,10 @@
                 <textarea id="ab_obs" placeholder="Atitude suspeita, pertences, apoio..."></textarea>
             </div>
 
-            <button type="submit" id="btn_salvar_ab" class="btn btn-primary">💾 Catalogar Abordagem</button>
+            <div class="actions-bar">
+                <button type="submit" id="btn_salvar_ab" class="btn btn-primary">💾 Catalogar Abordagem</button>
+                <button type="button" class="btn btn-accent" onclick="enviarWhatsAppFormulario()">📲 Enviar WhatsApp (Central)</button>
+            </div>
         </form>
     </div>
 
@@ -145,7 +174,7 @@
             <label style="margin:0;">Histórico de Abordagens (<span id="total_ab">0</span>)</label>
             <button type="button" class="btn btn-secondary btn-small" onclick="carregarAbordagens()">🔄 Atualizar</button>
         </div>
-        <small style="display:block; margin-top:6px; color:var(--muted);">Toque em um registro para ver a foto, observações e histórico completo.</small>
+        <small style="display:block; margin-top:6px; color:var(--muted);">Toque em um registro para ver a foto, observações, histórico e encaminhar à central.</small>
         <div id="lista_abordagens" style="margin-top:10px;"></div>
     </div>
 </div>
@@ -164,6 +193,7 @@
 
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
             <button type="button" id="btn_usar_dados" class="btn btn-accent btn-small">📋 Preencher Formulário</button>
+            <button type="button" id="btn_whatsapp_modal" class="btn btn-primary btn-small">📲 Enviar WhatsApp (Central)</button>
         </div>
 
         <div>
@@ -179,6 +209,7 @@
     const sessao = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
     const BUCKET_FOTOS = 'abordagens_fotos';
     let historicoCache = [];
+    let ultimoGPS = null;
     const signedUrlCache = new Map();
 
     function normalizarTexto(v) {
@@ -232,6 +263,118 @@
         return sessao;
     }
 
+    async function capturarGPS() {
+        const btn = document.getElementById('btn_gps');
+        const status = document.getElementById('status_gps');
+        const localInput = document.getElementById('ab_local');
+
+        if (!navigator.geolocation) {
+            status.textContent = 'Geolocalização não suportada neste dispositivo.';
+            return;
+        }
+
+        btn.disabled = true;
+        status.textContent = 'Capturando coordenadas GPS...';
+
+        try {
+            const pos = await new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, {
+                    enableHighAccuracy: true,
+                    timeout: 12000,
+                    maximumAge: 0
+                });
+            });
+
+            const lat = pos.coords.latitude.toFixed(6);
+            const lng = pos.coords.longitude.toFixed(6);
+            ultimoGPS = { lat, lng };
+
+            let textoLocal = `${lat}, ${lng}`;
+            try {
+                const resp = await fetch(
+                    `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`,
+                    { headers: { 'Accept': 'application/json' } }
+                );
+                if (resp.ok) {
+                    const data = await resp.json();
+                    const addr = data?.address || {};
+                    const rua = addr.road || addr.pedestrian || '';
+                    const num = addr.house_number ? `, ${addr.house_number}` : '';
+                    const bairro = addr.suburb || addr.neighbourhood || addr.city_district || '';
+                    const cidade = addr.city || addr.town || addr.municipality || '';
+                    const partes = [`${rua}${num}`.trim(), bairro, cidade].filter(Boolean);
+                    if (partes.length) {
+                        textoLocal = `${partes.join(' - ')} (${lat}, ${lng})`;
+                    }
+                }
+            } catch (_) {
+                // Mantém coordenadas brutas caso o geocoder falhe offline
+            }
+
+            localInput.value = textoLocal;
+            status.textContent = `GPS capturado (±${Math.round(pos.coords.accuracy)}m).`;
+        } catch (err) {
+            status.textContent = `Falha no GPS: ${err.message || 'permissão negada'}.`;
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function montarMensagemWhatsApp(dados) {
+        const dataFormatada = dados.data_abordagem
+            ? new Date(dados.data_abordagem).toLocaleString('pt-BR')
+            : new Date().toLocaleString('pt-BR');
+
+        const coordsMatch = String(dados.local_abordagem || '').match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+        const mapsLink = coordsMatch
+            ? `https://maps.google.com/?q=${coordsMatch[1]},${coordsMatch[2]}`
+            : (ultimoGPS ? `https://maps.google.com/?q=${ultimoGPS.lat},${ultimoGPS.lng}` : '');
+
+        const linhas = [
+            '*CHECAGEM DE ABORDAGEM — CENTRAL*',
+            `• *Nome:* ${dados.nome || 'não informado'}`,
+            `• *Nome da Mãe:* ${dados.nome_mae || 'não informado'}`,
+            `• *CPF:* ${dados.cpf || 'não informado'}`,
+            `• *Vulgo:* ${dados.vulgo || 'não informado'}`,
+            `• *Data/Hora:* ${dataFormatada}`,
+            `• *Local:* ${dados.local_abordagem || 'não informado'}`
+        ];
+
+        if (mapsLink) {
+            linhas.push(`• *Mapa:* ${mapsLink}`);
+        }
+        if (dados.observacoes) {
+            linhas.push(`• *Obs.:* ${dados.observacoes}`);
+        }
+
+        return linhas.join('\n');
+    }
+
+    function abrirWhatsAppComTexto(texto) {
+        const url = `https://wa.me/?text=${encodeURIComponent(texto)}`;
+        window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function enviarWhatsAppFormulario() {
+        const dataLocal = document.getElementById('ab_data').value;
+        const dados = {
+            nome: document.getElementById('ab_nome').value.trim(),
+            nome_mae: document.getElementById('ab_mae').value.trim(),
+            cpf: normalizarCPF(document.getElementById('ab_cpf').value),
+            vulgo: document.getElementById('ab_vulgo').value.trim(),
+            data_abordagem: dataLocal ? new Date(dataLocal).toISOString() : new Date().toISOString(),
+            local_abordagem: document.getElementById('ab_local').value.trim(),
+            observacoes: document.getElementById('ab_obs').value.trim()
+        };
+
+        if (!dados.nome && !dados.nome_mae && !dados.cpf && !dados.vulgo) {
+            alert('Preencha ao menos Nome, Nome da Mãe, CPF ou Vulgo para encaminhar.');
+            return;
+        }
+
+        abrirWhatsAppComTexto(montarMensagemWhatsApp(dados));
+    }
+
     async function obterSignedUrlFoto(fotoPath) {
         if (!fotoPath) return null;
         const cached = signedUrlCache.get(fotoPath);
@@ -272,9 +415,10 @@
 
         return historicoCache.filter((item) => {
             const nomeOk = termoLimpo && normalizarTexto(item.nome).includes(termoLimpo);
+            const maeOk = termoLimpo && normalizarTexto(item.nome_mae).includes(termoLimpo);
             const vulgoOk = termoLimpo && normalizarTexto(item.vulgo).includes(termoLimpo);
             const cpfOk = cpfLimpo.length >= 3 && normalizarCPF(item.cpf).includes(cpfLimpo);
-            return nomeOk || vulgoOk || cpfOk;
+            return nomeOk || maeOk || vulgoOk || cpfOk;
         });
     }
 
@@ -295,7 +439,7 @@
         renderListaHistorico(matches);
 
         if (!matches.length) {
-            box.innerHTML = '<small style="color:var(--muted);">Nenhum registro encontrado por nome, CPF ou vulgo.</small>';
+            box.innerHTML = '<small style="color:var(--muted);">Nenhum registro encontrado por nome, nome da mãe, CPF ou vulgo.</small>';
             return;
         }
 
@@ -304,7 +448,7 @@
                 <strong>${escapeHTML(item.nome)}</strong>
                 ${item.vulgo ? `<span class="badge" style="margin-left:6px;">${escapeHTML(item.vulgo)}</span>` : ''}
                 <small style="display:block; color:var(--muted); margin:4px 0;">
-                    CPF: ${escapeHTML(item.cpf || 'não informado')} | 🕒 ${escapeHTML(new Date(item.data_abordagem).toLocaleString('pt-BR'))}
+                    ${item.nome_mae ? `Mãe: ${escapeHTML(item.nome_mae)} | ` : ''}CPF: ${escapeHTML(item.cpf || 'não informado')} | 🕒 ${escapeHTML(new Date(item.data_abordagem).toLocaleString('pt-BR'))}
                 </small>
                 <small style="display:block; color:var(--accent);">Toque para ver foto e histórico</small>
             </div>
@@ -330,7 +474,7 @@
                 <strong>${escapeHTML(a.nome)}</strong>
                 ${a.vulgo ? `<span class="badge" style="margin-left:6px;">${escapeHTML(a.vulgo)}</span>` : ''}
                 <small style="display:block; color:var(--muted); margin:4px 0;">
-                    CPF: ${escapeHTML(a.cpf || 'não informado')} | 🕒 ${escapeHTML(new Date(a.data_abordagem).toLocaleString('pt-BR'))}
+                    ${a.nome_mae ? `Mãe: ${escapeHTML(a.nome_mae)} | ` : ''}CPF: ${escapeHTML(a.cpf || 'não informado')} | 🕒 ${escapeHTML(new Date(a.data_abordagem).toLocaleString('pt-BR'))}
                 </small>
                 ${a.local_abordagem ? `<small style="display:block; color:var(--muted);">📍 ${escapeHTML(a.local_abordagem)}</small>` : ''}
                 ${a.foto_path ? `<small style="display:block; color:var(--accent); margin-top:4px;">📷 Foto armazenada — toque para abrir</small>` : '<small style="display:block; color:var(--muted); margin-top:4px;">Toque para ver detalhes</small>'}
@@ -340,6 +484,7 @@
 
     function preencherFormularioComRegistro(item) {
         document.getElementById('ab_nome').value = item.nome || '';
+        document.getElementById('ab_mae').value = item.nome_mae || '';
         document.getElementById('ab_cpf').value = item.cpf || '';
         document.getElementById('ab_vulgo').value = item.vulgo || '';
         document.getElementById('ab_local').value = item.local_abordagem || '';
@@ -362,6 +507,7 @@
 
         infoBox.innerHTML = `
             <div><strong>Nome:</strong> ${escapeHTML(item.nome || '-')}</div>
+            <div><strong>Nome da Mãe:</strong> ${escapeHTML(item.nome_mae || 'não informado')}</div>
             <div><strong>Vulgo:</strong> ${escapeHTML(item.vulgo || 'não informado')}</div>
             <div><strong>CPF:</strong> ${escapeHTML(item.cpf || 'não informado')}</div>
             <div><strong>Data/Hora:</strong> ${escapeHTML(new Date(item.data_abordagem).toLocaleString('pt-BR'))}</div>
@@ -371,11 +517,13 @@
 
         const cpfAlvo = normalizarCPF(item.cpf);
         const nomeAlvo = normalizarTexto(item.nome);
+        const maeAlvo = normalizarTexto(item.nome_mae);
         const vulgoAlvo = normalizarTexto(item.vulgo);
 
         const historicoPessoa = historicoCache.filter((r) => {
             if (cpfAlvo && normalizarCPF(r.cpf) === cpfAlvo) return true;
             if (nomeAlvo && normalizarTexto(r.nome) === nomeAlvo) return true;
+            if (maeAlvo && normalizarTexto(r.nome_mae) === maeAlvo && nomeAlvo && normalizarTexto(r.nome) === nomeAlvo) return true;
             if (vulgoAlvo && normalizarTexto(r.vulgo) === vulgoAlvo) return true;
             return false;
         });
@@ -391,6 +539,7 @@
         `).join('');
 
         document.getElementById('btn_usar_dados').onclick = () => preencherFormularioComRegistro(item);
+        document.getElementById('btn_whatsapp_modal').onclick = () => abrirWhatsAppComTexto(montarMensagemWhatsApp(item));
         document.getElementById('modal_detalhe').classList.add('open');
 
         if (item.foto_path) {
@@ -468,6 +617,7 @@
 
             const payload = {
                 nome: document.getElementById('ab_nome').value.trim(),
+                nome_mae: document.getElementById('ab_mae').value.trim() || null,
                 cpf: normalizarCPF(document.getElementById('ab_cpf').value) || null,
                 vulgo: document.getElementById('ab_vulgo').value.trim() || null,
                 data_abordagem: dataLocal ? new Date(dataLocal).toISOString() : new Date().toISOString(),
@@ -476,14 +626,25 @@
                 foto_path: fotoPath
             };
 
-            await supabaseFetch('abordagens', {
-                method: 'POST',
-                body: JSON.stringify(payload)
-            });
+            try {
+                await supabaseFetch('abordagens', {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+            } catch (err) {
+                // Fallback caso a coluna nome_mae ainda não tenha sido criada no banco
+                const { nome_mae, ...payloadSemMae } = payload;
+                await supabaseFetch('abordagens', {
+                    method: 'POST',
+                    body: JSON.stringify(payloadSemMae)
+                });
+            }
 
             alert('Abordagem catalogada com sucesso!');
             e.target.reset();
             document.getElementById('foto_preview').style.display = 'none';
+            document.getElementById('status_gps').textContent = '';
+            ultimoGPS = null;
             definirDataAtual();
             await carregarAbordagens();
         } catch (err) {

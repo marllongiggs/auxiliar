@@ -87,12 +87,6 @@
             background: rgba(255, 255, 255, 0.04);
             margin-bottom: 8px;
         }
-        .locais-chips {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            margin-bottom: 14px;
-        }
     </style>
 </head>
 <body>
@@ -114,12 +108,12 @@
         <div id="resultados_busca" style="margin-top:10px;"></div>
     </div>
 
-    <!-- 2. FOTO + CADASTRO DA ABORDAGEM -->
+    <!-- 2. FOTO OBRIGATÓRIA + CADASTRO DA ABORDAGEM -->
     <div class="card">
         <form id="form_abordagem">
             <div class="form-group">
-                <label for="foto_input">Foto do Abordado (opcional)</label>
-                <input type="file" id="foto_input" accept="image/*" capture="environment" onchange="previewFoto()">
+                <label for="foto_input">Foto do Abordado *</label>
+                <input type="file" id="foto_input" accept="image/*" capture="environment" required onchange="previewFoto()">
                 <img id="foto_preview" alt="Prévia da foto" style="display:none; width:100%; max-height:260px; object-fit:cover; border-radius:8px; margin-top:10px;">
             </div>
 
@@ -151,15 +145,20 @@
                     <input type="datetime-local" id="ab_data" required>
                 </div>
                 <div class="form-group">
-                    <label for="ab_local">Local da Abordagem</label>
+                    <label for="ab_local">Local da Abordagem *</label>
                     <div class="input-action-row">
-                        <input type="text" id="ab_local" placeholder="Rua, nº, bairro">
+                        <input type="text" id="ab_local" required placeholder="Rua, nº, bairro">
                         <button type="button" id="btn_gps" class="btn btn-secondary btn-small" onclick="capturarGPS()" title="Preencher localização via GPS">
                             📍 GPS
                         </button>
                     </div>
                     <small id="status_gps" style="display:block; margin-top:4px; color:var(--muted);"></small>
                 </div>
+            </div>
+
+            <div class="form-group">
+                <label for="ab_operador">Operador (último registro) *</label>
+                <input type="text" id="ab_operador" required placeholder="Ex.: M.Costa">
             </div>
 
             <div class="form-group">
@@ -172,20 +171,6 @@
                 <button type="button" class="btn btn-accent" onclick="enviarWhatsAppFormulario()">📲 Enviar WhatsApp (Central)</button>
             </div>
         </form>
-    </div>
-
-    <!-- 3. HISTÓRICO COMPARTILHADO DE ABORDAGENS -->
-    <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <label style="margin:0;">Histórico Compartilhado (<span id="total_ab">0</span>)</label>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" class="btn btn-secondary btn-small" onclick="exportarJSON()">📤 JSON (Agentes)</button>
-                <button type="button" class="btn btn-secondary btn-small" onclick="exportarCSV()">📊 CSV</button>
-                <button type="button" class="btn btn-secondary btn-small" onclick="carregarAbordagens()">🔄 Atualizar</button>
-            </div>
-        </div>
-        <small style="display:block; margin-top:6px; color:var(--muted);">Visível para agentes autenticados. Toque em um registro para ver foto, histórico de locais e observações.</small>
-        <div id="lista_abordagens" style="margin-top:10px;"></div>
     </div>
 </div>
 
@@ -204,17 +189,11 @@
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
             <button type="button" id="btn_usar_dados" class="btn btn-accent btn-small">📋 Preencher Formulário</button>
             <button type="button" id="btn_whatsapp_modal" class="btn btn-primary btn-small">📲 Enviar WhatsApp (Central)</button>
-            <button type="button" id="btn_copiar_json" class="btn btn-secondary btn-small">🔗 Copiar JSON</button>
         </div>
 
         <div>
             <label style="display:block; margin-bottom:6px;">Histórico de Locais (Dia, Hora e Local)</label>
-            <div id="modal_historico_locais" class="locais-chips"></div>
-        </div>
-
-        <div>
-            <label style="display:block; margin-bottom:6px;">Histórico de Ocorrências deste Indivíduo</label>
-            <div id="modal_historico_pessoa"></div>
+            <div id="modal_historico_locais"></div>
         </div>
     </div>
 </div>
@@ -224,6 +203,7 @@
 <script>
     const sessao = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
     const BUCKET_FOTOS = 'abordagens_fotos';
+    const STORAGE_OPERADOR_KEY = 'auxiliar_ultimo_operador';
     let historicoCache = [];
     let ultimoGPS = null;
     const signedUrlCache = new Map();
@@ -247,6 +227,20 @@
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+    }
+
+    function obterOperadorPadrao() {
+        const salvo = localStorage.getItem(STORAGE_OPERADOR_KEY);
+        if (salvo && salvo.trim()) return salvo.trim();
+        const meta = sessao?.user?.user_metadata || {};
+        return meta.nome || meta.full_name || 'M.Costa';
+    }
+
+    function restaurarOperador() {
+        const el = document.getElementById('ab_operador');
+        if (el && !el.value.trim()) {
+            el.value = obterOperadorPadrao();
+        }
     }
 
     function definirDataAtual() {
@@ -303,8 +297,7 @@
             if (r.local_abordagem || r.data_abordagem) {
                 eventos.push({
                     data_hora: r.data_abordagem || r.created_at || new Date().toISOString(),
-                    local: r.local_abordagem || 'não informado',
-                    origem_id: r.id
+                    local: r.local_abordagem || 'não informado'
                 });
             }
             const extras = Array.isArray(r.historico_locais) ? r.historico_locais : [];
@@ -312,8 +305,7 @@
                 if (ev && (ev.local || ev.data_hora)) {
                     eventos.push({
                         data_hora: ev.data_hora || r.data_abordagem || new Date().toISOString(),
-                        local: ev.local || 'não informado',
-                        origem_id: r.id
+                        local: ev.local || 'não informado'
                     });
                 }
             }
@@ -387,34 +379,17 @@
         }
     }
 
-    function montarMensagemWhatsApp(dados) {
-        const dataFormatada = dados.data_abordagem
-            ? new Date(dados.data_abordagem).toLocaleString('pt-BR')
-            : new Date().toLocaleString('pt-BR');
+    function montarMensagemWhatsAppCurta(dados) {
+        const identificacao = dados.cpf
+            ? `CPF: ${dados.cpf}`
+            : `Nome da Mãe: ${dados.nome_mae || 'não informado'}`;
 
-        const coordsMatch = String(dados.local_abordagem || '').match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
-        const mapsLink = coordsMatch
-            ? `https://maps.google.com/?q=${coordsMatch[1]},${coordsMatch[2]}`
-            : (ultimoGPS ? `https://maps.google.com/?q=${ultimoGPS.lat},${ultimoGPS.lng}` : '');
-
-        const linhas = [
-            '*CHECAGEM DE ABORDAGEM — CENTRAL*',
+        return [
+            '*CHECAGEM DE ABORDAGEM*',
             `• *Nome:* ${dados.nome || 'não informado'}`,
-            `• *Nome da Mãe:* ${dados.nome_mae || 'não informado'}`,
-            `• *CPF:* ${dados.cpf || 'não informado'}`,
-            `• *Vulgo:* ${dados.vulgo || 'não informado'}`,
-            `• *Data/Hora:* ${dataFormatada}`,
-            `• *Local:* ${dados.local_abordagem || 'não informado'}`
-        ];
-
-        if (mapsLink) {
-            linhas.push(`• *Mapa:* ${mapsLink}`);
-        }
-        if (dados.observacoes) {
-            linhas.push(`• *Obs.:* ${dados.observacoes}`);
-        }
-
-        return linhas.join('\n');
+            `• *${identificacao}*`,
+            `• *Endereço:* ${dados.local_abordagem || 'não informado'}`
+        ].join('\n');
     }
 
     function abrirWhatsAppComTexto(texto) {
@@ -423,58 +398,19 @@
     }
 
     function enviarWhatsAppFormulario() {
-        const dataLocal = document.getElementById('ab_data').value;
         const dados = {
             nome: document.getElementById('ab_nome').value.trim(),
             nome_mae: document.getElementById('ab_mae').value.trim(),
             cpf: normalizarCPF(document.getElementById('ab_cpf').value),
-            vulgo: document.getElementById('ab_vulgo').value.trim(),
-            data_abordagem: dataLocal ? new Date(dataLocal).toISOString() : new Date().toISOString(),
-            local_abordagem: document.getElementById('ab_local').value.trim(),
-            observacoes: document.getElementById('ab_obs').value.trim()
+            local_abordagem: document.getElementById('ab_local').value.trim()
         };
 
-        if (!dados.nome && !dados.nome_mae && !dados.cpf && !dados.vulgo) {
-            alert('Preencha ao menos Nome, Nome da Mãe, CPF ou Vulgo para encaminhar.');
+        if (!dados.nome && !dados.cpf && !dados.nome_mae) {
+            alert('Preencha ao menos Nome, CPF ou Nome da Mãe para encaminhar.');
             return;
         }
 
-        abrirWhatsAppComTexto(montarMensagemWhatsApp(dados));
-    }
-
-    function baixarArquivo(nomeArquivo, conteudo, mimeType) {
-        const blob = new Blob([conteudo], { type: mimeType });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = nomeArquivo;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-    }
-
-    function exportarJSON() {
-        const lista = filtrarRegistros(document.getElementById('campo_busca').value);
-        const payload = {
-            exportado_em: new Date().toISOString(),
-            total: lista.length,
-            registros: lista.map((r) => ({
-                ...r,
-                historico_locais_consolidado: montarHistoricoLocaisConsolidado(r)
-            }))
-        };
-        baixarArquivo('abordagens-compartilhadas.json', JSON.stringify(payload, null, 2), 'application/json');
-    }
-
-    function exportarCSV() {
-        const lista = filtrarRegistros(document.getElementById('campo_busca').value);
-        const headers = ['id', 'nome', 'nome_mae', 'cpf', 'vulgo', 'data_abordagem', 'local_abordagem', 'observacoes', 'foto_path'];
-        const linhas = [
-            headers.join(';'),
-            ...lista.map((r) => headers.map((h) => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(';'))
-        ];
-        baixarArquivo('abordagens-compartilhadas.csv', linhas.join('\n'), 'text/csv;charset=utf-8;');
+        abrirWhatsAppComTexto(montarMensagemWhatsAppCurta(dados));
     }
 
     async function obterSignedUrlFoto(fotoPath) {
@@ -512,8 +448,7 @@
     function filtrarRegistros(termo) {
         const termoLimpo = normalizarTexto(termo);
         const cpfLimpo = normalizarCPF(termo);
-
-        if (!termoLimpo && !cpfLimpo) return historicoCache;
+        if (!termoLimpo && !cpfLimpo) return [];
 
         return historicoCache.filter((item) => {
             const nomeOk = termoLimpo && normalizarTexto(item.nome).includes(termoLimpo);
@@ -532,13 +467,11 @@
         if (!termo.trim()) {
             status.textContent = '';
             box.innerHTML = '';
-            renderListaHistorico(historicoCache);
             return;
         }
 
         const matches = filtrarRegistros(termo);
         status.textContent = `${matches.length} registro(s) encontrado(s) para "${termo.trim()}".`;
-        renderListaHistorico(matches);
 
         if (!matches.length) {
             box.innerHTML = '<small style="color:var(--muted);">Nenhum registro encontrado por nome, nome da mãe, CPF ou vulgo.</small>';
@@ -550,9 +483,9 @@
                 <strong>${escapeHTML(item.nome)}</strong>
                 ${item.vulgo ? `<span class="badge" style="margin-left:6px;">${escapeHTML(item.vulgo)}</span>` : ''}
                 <small style="display:block; color:var(--muted); margin:4px 0;">
-                    ${item.nome_mae ? `Mãe: ${escapeHTML(item.nome_mae)} | ` : ''}CPF: ${escapeHTML(item.cpf || 'não informado')} | 🕒 ${escapeHTML(new Date(item.data_abordagem).toLocaleString('pt-BR'))}
+                    ${item.nome_mae ? `Mãe: ${escapeHTML(item.nome_mae)} | ` : ''}CPF: ${escapeHTML(item.cpf || 'não informado')} | Operador: ${escapeHTML(item.ultimo_operador || 'não informado')}
                 </small>
-                <small style="display:block; color:var(--accent);">Toque para ver foto, locais e histórico</small>
+                <small style="display:block; color:var(--accent);">Toque para ver foto, locais e encaminhar</small>
             </div>
         `).join('');
     }
@@ -561,27 +494,6 @@
         document.getElementById('campo_busca').value = '';
         document.getElementById('status_busca').textContent = '';
         document.getElementById('resultados_busca').innerHTML = '';
-        renderListaHistorico(historicoCache);
-    }
-
-    function renderListaHistorico(lista) {
-        const container = document.getElementById('lista_abordagens');
-        if (!lista.length) {
-            container.innerHTML = '<small style="color:var(--muted);">Nenhuma abordagem catalogada.</small>';
-            return;
-        }
-
-        container.innerHTML = lista.map((a) => `
-            <div class="list-item clickable" onclick="abrirDetalheAbordagem('${escapeHTML(a.id)}')">
-                <strong>${escapeHTML(a.nome)}</strong>
-                ${a.vulgo ? `<span class="badge" style="margin-left:6px;">${escapeHTML(a.vulgo)}</span>` : ''}
-                <small style="display:block; color:var(--muted); margin:4px 0;">
-                    ${a.nome_mae ? `Mãe: ${escapeHTML(a.nome_mae)} | ` : ''}CPF: ${escapeHTML(a.cpf || 'não informado')} | 🕒 ${escapeHTML(new Date(a.data_abordagem).toLocaleString('pt-BR'))}
-                </small>
-                ${a.local_abordagem ? `<small style="display:block; color:var(--muted);">📍 ${escapeHTML(a.local_abordagem)}</small>` : ''}
-                ${a.foto_path ? `<small style="display:block; color:var(--accent); margin-top:4px;">📷 Foto armazenada — toque para abrir</small>` : '<small style="display:block; color:var(--muted); margin-top:4px;">Toque para ver detalhes</small>'}
-            </div>
-        `).join('');
     }
 
     function preencherFormularioComRegistro(item) {
@@ -602,7 +514,6 @@
         const fotoBox = document.getElementById('modal_foto_box');
         const infoBox = document.getElementById('modal_info');
         const locaisBox = document.getElementById('modal_historico_locais');
-        const histPessoaBox = document.getElementById('modal_historico_pessoa');
 
         fotoBox.innerHTML = item.foto_path
             ? '<small style="display:block; color:var(--muted); margin-bottom:10px;">Carregando foto...</small>'
@@ -615,6 +526,7 @@
             <div><strong>CPF:</strong> ${escapeHTML(item.cpf || 'não informado')}</div>
             <div><strong>Data/Hora:</strong> ${escapeHTML(new Date(item.data_abordagem).toLocaleString('pt-BR'))}</div>
             <div><strong>Local:</strong> ${escapeHTML(item.local_abordagem || 'não informado')}</div>
+            <div><strong>Último Operador:</strong> ${escapeHTML(item.ultimo_operador || 'não informado')}</div>
             <div><strong>Observações:</strong> ${escapeHTML(item.observacoes || 'sem observações adicionais')}</div>
         `;
 
@@ -628,29 +540,8 @@
             `).join('')
             : '<small style="color:var(--muted);">Sem histórico de locais registrado.</small>';
 
-        const historicoPessoa = historicoCache.filter((r) => pertenceAoMesmoIndividuo(item, r));
-        histPessoaBox.innerHTML = historicoPessoa.map((r) => `
-            <div class="historico-pessoa-item">
-                <strong>${escapeHTML(new Date(r.data_abordagem).toLocaleString('pt-BR'))}</strong>
-                ${r.local_abordagem ? ` — ${escapeHTML(r.local_abordagem)}` : ''}
-                <small style="display:block; color:var(--muted); margin-top:4px;">
-                    ${escapeHTML(r.observacoes || 'Sem observações.')}
-                </small>
-            </div>
-        `).join('');
-
         document.getElementById('btn_usar_dados').onclick = () => preencherFormularioComRegistro(item);
-        document.getElementById('btn_whatsapp_modal').onclick = () => abrirWhatsAppComTexto(montarMensagemWhatsApp(item));
-        document.getElementById('btn_copiar_json').onclick = async () => {
-            const jsonStr = JSON.stringify({ ...item, historico_locais_consolidado: locaisConsolidados }, null, 2);
-            try {
-                await navigator.clipboard.writeText(jsonStr);
-                alert('JSON copiado para encaminhamento a outro agente.');
-            } catch (_) {
-                baixarArquivo(`abordagem-${item.id}.json`, jsonStr, 'application/json');
-            }
-        };
-
+        document.getElementById('btn_whatsapp_modal').onclick = () => abrirWhatsAppComTexto(montarMensagemWhatsAppCurta(item));
         document.getElementById('modal_detalhe').classList.add('open');
 
         if (item.foto_path) {
@@ -675,7 +566,9 @@
 
     async function uploadFotoStorage(file) {
         const sessaoAtual = await obterSessaoValida();
-        if (!file || !sessaoAtual?.access_token || !sessaoAtual?.user?.id) return null;
+        if (!file || !sessaoAtual?.access_token || !sessaoAtual?.user?.id) {
+            throw new Error('Sessão inválida para envio da foto.');
+        }
 
         const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
         const path = `${sessaoAtual.user.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
@@ -703,16 +596,11 @@
         try {
             const dados = await supabaseFetch('abordagens?order=data_abordagem.desc');
             historicoCache = Array.isArray(dados) ? dados : [];
-            document.getElementById('total_ab').textContent = historicoCache.length;
-
-            const termo = document.getElementById('campo_busca').value.trim();
-            if (termo) {
+            if (document.getElementById('campo_busca').value.trim()) {
                 aplicarBuscaRapida();
-            } else {
-                renderListaHistorico(historicoCache);
             }
         } catch (err) {
-            alert(err.message);
+            console.error(err);
         }
     }
 
@@ -720,13 +608,24 @@
         e.preventDefault();
         const btn = document.getElementById('btn_salvar_ab');
         const file = document.getElementById('foto_input').files?.[0] || null;
+        const operador = document.getElementById('ab_operador').value.trim();
         const dataLocal = document.getElementById('ab_data').value;
         const dataISO = dataLocal ? new Date(dataLocal).toISOString() : new Date().toISOString();
-        const localTexto = document.getElementById('ab_local').value.trim() || null;
+        const localTexto = document.getElementById('ab_local').value.trim();
+
+        if (!file) {
+            alert('A foto do abordado é obrigatória para catalogar.');
+            return;
+        }
+        if (!operador) {
+            alert('Informe o nome do operador que está salvando o registro.');
+            return;
+        }
 
         btn.disabled = true;
         try {
-            const fotoPath = file ? await uploadFotoStorage(file) : null;
+            localStorage.setItem(STORAGE_OPERADOR_KEY, operador);
+            const fotoPath = await uploadFotoStorage(file);
             const cpfLimpo = normalizarCPF(document.getElementById('ab_cpf').value) || null;
             const nomeTexto = document.getElementById('ab_nome').value.trim();
             const vulgoTexto = document.getElementById('ab_vulgo').value.trim() || null;
@@ -740,7 +639,7 @@
                 ? registroAnterior.historico_locais
                 : [];
             const historicoLocaisAtualizado = [
-                { data_hora: dataISO, local: localTexto || 'não informado' },
+                { data_hora: dataISO, local: localTexto },
                 ...locaisAnteriores
             ];
 
@@ -753,7 +652,8 @@
                 local_abordagem: localTexto,
                 observacoes: document.getElementById('ab_obs').value.trim() || null,
                 foto_path: fotoPath,
-                historico_locais: historicoLocaisAtualizado
+                historico_locais: historicoLocaisAtualizado,
+                ultimo_operador: operador
             };
 
             try {
@@ -762,8 +662,7 @@
                     body: JSON.stringify(payload)
                 });
             } catch (_) {
-                // Fallback caso as colunas opcionais ainda não existam no banco
-                const { nome_mae, historico_locais, ...payloadBase } = payload;
+                const { nome_mae, historico_locais, ultimo_operador, ...payloadBase } = payload;
                 await supabaseFetch('abordagens', {
                     method: 'POST',
                     body: JSON.stringify(payloadBase)
@@ -776,6 +675,7 @@
             document.getElementById('status_gps').textContent = '';
             ultimoGPS = null;
             definirDataAtual();
+            restaurarOperador();
             await carregarAbordagens();
         } catch (err) {
             alert(err.message);
@@ -785,6 +685,7 @@
     });
 
     definirDataAtual();
+    restaurarOperador();
     carregarAbordagens();
 </script>
 </body>

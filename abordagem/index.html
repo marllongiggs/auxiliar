@@ -193,7 +193,7 @@
         </div>
 
         <div>
-            <label style="display:block; margin-bottom:6px;">Histórico de Locais (Dia, Hora e Local)</label>
+            <label id="modal_label_locais" style="display:block; margin-bottom:6px;">Histórico de Locais (Dia, Hora e Local)</label>
             <div id="modal_historico_locais"></div>
         </div>
     </div>
@@ -519,13 +519,21 @@
         const cpfLimpo = normalizarCPF(termo);
         if (!termoLimpo && !cpfLimpo) return [];
 
-        return historicoCache.filter((item) => {
+        const diretos = historicoCache.filter((item) => {
             const nomeOk = termoLimpo && normalizarTexto(item.nome).includes(termoLimpo);
             const maeOk = termoLimpo && normalizarTexto(item.nome_mae).includes(termoLimpo);
             const vulgoOk = termoLimpo && normalizarTexto(item.vulgo).includes(termoLimpo);
             const cpfOk = cpfLimpo.length >= 3 && normalizarCPF(item.cpf).includes(cpfLimpo);
             return nomeOk || maeOk || vulgoOk || cpfOk;
         });
+
+        const unicos = [];
+        for (const item of diretos) {
+            if (!unicos.some((existente) => pertenceAoMesmoIndividuo(existente, item))) {
+                unicos.push(item);
+            }
+        }
+        return unicos;
     }
 
     function aplicarBuscaRapida() {
@@ -540,7 +548,9 @@
         }
 
         const matches = filtrarRegistros(termo);
-        status.textContent = `${matches.length} registro(s) encontrado(s) para "${termo.trim()}".`;
+        status.textContent = matches.length
+            ? `Encontrado para "${termo.trim()}".`
+            : `Nenhum registro encontrado para "${termo.trim()}".`;
 
         if (!matches.length) {
             box.innerHTML = '<small style="color:var(--muted);">Nenhum registro encontrado por nome, nome da mãe, CPF ou vulgo.</small>';
@@ -582,6 +592,7 @@
         document.getElementById('modal_titulo').textContent = item.nome || 'Detalhes da Abordagem';
         const fotoBox = document.getElementById('modal_foto_box');
         const infoBox = document.getElementById('modal_info');
+        const locaisLabel = document.getElementById('modal_label_locais');
         const locaisBox = document.getElementById('modal_historico_locais');
 
         fotoBox.innerHTML = item.foto_path
@@ -600,6 +611,9 @@
         `;
 
         const locaisConsolidados = montarHistoricoLocaisConsolidado(item);
+        const qtdAbordagens = locaisConsolidados.length;
+        locaisLabel.textContent = `Histórico de Locais (${qtdAbordagens} ${qtdAbordagens === 1 ? 'abordagem' : 'abordagens'})`;
+
         locaisBox.innerHTML = locaisConsolidados.length
             ? locaisConsolidados.map((ev) => `
                 <div class="historico-pessoa-item">

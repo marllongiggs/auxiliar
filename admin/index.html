@@ -104,6 +104,25 @@
             color: #4ade80;
             border: 1px solid rgba(34, 197, 94, 0.35);
         }
+        .status-pill-ok {
+            background: rgba(34, 197, 94, 0.16);
+            color: #4ade80;
+            border: 1px solid rgba(34, 197, 94, 0.35);
+        }
+        .status-pill-draft {
+            background: rgba(245, 158, 11, 0.18);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.35);
+        }
+        .relato-preview {
+            margin-top: 6px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.25);
+            font-size: 0.85rem;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
     </style>
 </head>
 <body>
@@ -195,12 +214,28 @@
 
         <!-- 4. GERENCIAR ABORDAGENS SALVAS -->
         <div class="card">
-            <label>4. Dados Salvos — Editar / Remover (<span id="total_regs">0</span>)</label>
+            <label>4. Abordagens Salvas — Editar / Remover (<span id="total_regs">0</span>)</label>
             <div class="toolbar-row" style="margin-top:8px;">
                 <input type="text" id="filtro_regs" placeholder="Filtrar por nome, mãe, CPF, vulgo ou local..." oninput="renderRegistros()">
                 <button type="button" class="btn btn-secondary btn-small" onclick="document.getElementById('filtro_regs').value=''; renderRegistros();">Limpar</button>
             </div>
             <div id="lista_registros" style="margin-top:10px;"></div>
+        </div>
+
+        <!-- 5. GERENCIAR OCORRÊNCIAS SALVAS -->
+        <div class="card">
+            <label>5. Ocorrências Salvas — Remover (<span id="total_ocorrencias">0</span>)</label>
+            <div class="toolbar-row" style="margin-top:8px;">
+                <input type="text" id="filtro_ocorrencias" placeholder="Filtrar por natureza, local, autor, vítima ou ID..." oninput="renderOcorrencias()">
+                <select id="filtro_ocorrencia_status" onchange="renderOcorrencias()" style="max-width:170px;">
+                    <option value="todas">Todas</option>
+                    <option value="finalizado">Finalizadas</option>
+                    <option value="em_andamento">Em andamento</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-small" onclick="limparFiltroOcorrencias()">Limpar</button>
+            </div>
+            <small id="status_ocorrencias" style="display:block; margin-top:8px; color:var(--muted);"></small>
+            <div id="lista_ocorrencias" style="margin-top:10px;"></div>
         </div>
     </div>
 </div>
@@ -529,6 +564,7 @@
     });
 
     async function carregarOcorrencias() {
+        const statusEl = document.getElementById('status_ocorrencias');
         try {
             try {
                 const dados = await supabaseFetch('ocorrencias?order=criado_em.desc');
@@ -537,8 +573,95 @@
                 const dados = await supabaseFetch('ocorrencias?order=id.desc');
                 ocorrenciasCache = Array.isArray(dados) ? dados : [];
             }
-        } catch {
+            if (statusEl) statusEl.textContent = '';
+        } catch (err) {
             ocorrenciasCache = [];
+            if (statusEl) statusEl.textContent = `Erro ao carregar ocorrências: ${err.message}`;
+        }
+        renderOcorrencias();
+    }
+
+    function limparFiltroOcorrencias() {
+        document.getElementById('filtro_ocorrencias').value = '';
+        document.getElementById('filtro_ocorrencia_status').value = 'todas';
+        renderOcorrencias();
+    }
+
+    function renderOcorrencias() {
+        const termo = normalizarTexto(document.getElementById('filtro_ocorrencias')?.value || '');
+        const statusFiltro = document.getElementById('filtro_ocorrencia_status')?.value || 'todas';
+
+        const filtradas = ocorrenciasCache.filter((o) => {
+            const st = String(o.status || 'em_andamento').toLowerCase();
+            if (statusFiltro !== 'todas' && st !== statusFiltro) return false;
+            if (!termo) return true;
+            const alvo = normalizarTexto([
+                o.id,
+                o.natureza,
+                o.logradouro,
+                o.autor_dados,
+                o.vitima_dados,
+                o.testemunha_dados,
+                o.dinamica_fatos,
+                o.relato_ia,
+                extrairChaveContaOcorrencia(o)
+            ].join(' '));
+            return alvo.includes(termo);
+        });
+
+        document.getElementById('total_ocorrencias').textContent = filtradas.length;
+        const box = document.getElementById('lista_ocorrencias');
+        if (!filtradas.length) {
+            box.innerHTML = '<small style="color:var(--muted);">Nenhuma ocorrência encontrada.</small>';
+            return;
+        }
+
+        box.innerHTML = filtradas.map((o) => {
+            const finalizada = String(o.status || '').toLowerCase() === 'finalizado';
+            const dtRaw = o.criado_em || o.created_at || o.finalizado_em;
+            const dt = dtRaw ? new Date(dtRaw).toLocaleString('pt-BR') : 'Data não informada';
+            const resumoRelato = String(o.relato_ia || o.dinamica_fatos || '').trim();
+            const previa = resumoRelato.length > 260 ? `${resumoRelato.slice(0, 260)}...` : resumoRelato;
+
+            return `
+                <div class="list-item">
+                    <strong>${escapeHTML(o.natureza || 'Sem natureza')}</strong>
+                    <span class="vtr-pill ${finalizada ? 'status-pill-ok' : 'status-pill-draft'}">
+                        ${finalizada ? 'Finalizada' : 'Em andamento'}
+                    </span>
+                    <small style="display:block; color:var(--muted); margin-top:4px;">
+                        ID: ${escapeHTML(o.id)} | 🕒 ${escapeHTML(dt)}${o.hora_chegada ? ` | Chegada VTR: ${escapeHTML(o.hora_chegada)}` : ''}
+                    </small>
+                    <small style="display:block; color:var(--muted);">
+                        📍 ${escapeHTML(o.logradouro || 'não informado')}
+                    </small>
+                    ${previa ? `<div class="relato-preview">${escapeHTML(previa)}</div>` : ''}
+                    <div class="item-actions">
+                        <a href="../relato/?id=${encodeURIComponent(o.id)}" class="btn btn-secondary btn-small" style="text-decoration:none; display:inline-flex; align-items:center;">
+                            📄 Abrir
+                        </a>
+                        <button type="button" class="btn btn-danger btn-small" onclick="removerOcorrencia('${escapeHTML(o.id)}', '${escapeHTML(o.natureza || 'Ocorrência')}')">
+                            🗑️ Deletar Ocorrência
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function removerOcorrencia(id, natureza) {
+        if (!confirm(`Deletar permanentemente a ocorrência "${natureza}" (ID: ${id})? Esta ação não pode ser desfeita.`)) {
+            return;
+        }
+        try {
+            await supabaseFetch(`ocorrencias?id=eq.${encodeURIComponent(id)}`, {
+                method: 'DELETE'
+            });
+            await carregarOcorrencias();
+            renderOperadores();
+            atualizarKPIs();
+        } catch (err) {
+            alert(`Erro ao deletar ocorrência: ${err.message}`);
         }
     }
 

@@ -50,6 +50,51 @@
             border-radius: 8px;
             margin-bottom: 16px;
         }
+        .status-ba-banner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 14px;
+            font-size: 0.9rem;
+        }
+        .fotos-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .foto-thumb-card {
+            position: relative;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.12);
+            background: #0d0f14;
+        }
+        .foto-thumb-card img {
+            width: 100%;
+            height: 92px;
+            object-fit: cover;
+            display: block;
+        }
+        .foto-thumb-card button {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            padding: 2px 6px;
+            font-size: 0.72rem;
+            border-radius: 6px;
+        }
+        .actions-stack {
+            display: grid;
+            gap: 8px;
+            margin-top: 12px;
+        }
     </style>
 </head>
 <body>
@@ -60,6 +105,11 @@
     </header>
 
     <div class="card">
+        <div class="status-ba-banner">
+            <span id="ba_status_badge">🟡 Novo B.A. (Rascunho não salvo)</span>
+            <small id="ba_sync_info" style="color:var(--muted);"></small>
+        </div>
+
         <div class="row">
             <div class="form-group">
                 <label for="r_natureza">Natureza da Ocorrência *</label>
@@ -165,6 +215,18 @@
             <div id="apoios_container" style="margin-top: 10px;"></div>
         </div>
 
+        <!-- FOTOS DA OCORRÊNCIA (OPCIONAL - QUALIDADE MÍNIMA) -->
+        <div class="vehicle-box">
+            <div class="section-header-inline">
+                <label for="r_fotos_input" style="margin:0;">📸 Fotos da Ocorrência (Opcional — baixa qualidade/leve)</label>
+                <input type="file" id="r_fotos_input" accept="image/*" capture="environment" multiple onchange="processarFotosOcorrencia(event)" style="max-width:220px;">
+            </div>
+            <small id="status_fotos_ba" style="display:block; margin-top:6px; color:var(--muted);">
+                As fotos são comprimidas automaticamente (máx. 800px) para economizar dados e espaço.
+            </small>
+            <div id="fotos_preview_grid" class="fotos-grid"></div>
+        </div>
+
         <div class="form-group">
             <label for="ia_destino">Plataforma de I.A. Externa</label>
             <select id="ia_destino">
@@ -173,10 +235,13 @@
             </select>
         </div>
 
-        <button type="button" id="btn_gerar_ia" class="btn btn-accent" onclick="gerarRelatoIA()">✨ Gerar Relato com I.A. (Gemini)</button>
-        <button type="button" class="btn btn-secondary" onclick="enviarParaIAExterna()">🚀 Copiar Prompt e Abrir I.A. Selecionada</button>
-        <button type="button" class="btn btn-secondary" onclick="copiarPromptExterno()">📋 Apenas Copiar Dados + Prompt</button>
-        <button type="button" id="btn_salvar_oco" class="btn btn-primary" onclick="salvarOcorrencia()">💾 Salvar Ocorrência no Supabase</button>
+        <div class="actions-stack">
+            <button type="button" id="btn_salvar_rascunho" class="btn btn-secondary" onclick="salvarOcorrencia('em_andamento')">💾 Salvar Prévio (Em Andamento)</button>
+            <button type="button" id="btn_gerar_ia" class="btn btn-accent" onclick="gerarRelatoIA()">✨ Gerar Relato com I.A. (Gemini)</button>
+            <button type="button" class="btn btn-secondary" onclick="enviarParaIAExterna()">🚀 Copiar Prompt e Abrir I.A. Selecionada</button>
+            <button type="button" class="btn btn-secondary" onclick="copiarPromptExterno()">📋 Apenas Copiar Dados + Prompt</button>
+            <button type="button" id="btn_finalizar_ba" class="btn btn-primary" onclick="finalizarBA()">✅ Finalizar B.A.</button>
+        </div>
     </div>
 
     <div class="card" id="box_resultado" style="display:none;">
@@ -189,9 +254,7 @@
 <script src="../config.js"></script>
 <script src="../auth.js"></script>
 <script>
-    if (typeof exigirLogin === 'function') {
-        exigirLogin('../login/');
-    }
+    const sessao = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
 
     const IA_DESTINOS = {
         gemini: 'https://gemini.google.com/app',
@@ -203,6 +266,44 @@
         vitima: 'Vítima',
         testemunha: 'Testemunha'
     };
+
+    // Qualidade mínima para fotos de ocorrência
+    const FOTO_MAX_DIM = 800;
+    const FOTO_QUALIDADE = 0.50;
+    const BUCKET_CANDIDATOS = ['ocorrencias_fotos', 'abordagens_fotos'];
+
+    let ocorrenciaIdAtual = new URLSearchParams(window.location.search).get('id') || null;
+    let statusAtualBA = 'em_andamento';
+    let fotosSalvasPaths = []; // [{ bucket, path }]
+    let fotosNovasPendentes = []; // [{ file, previewUrl }]
+    const signedUrlCache = new Map();
+
+    function atualizarBannerStatus(msgExtra = '') {
+        const badge = document.getElementById('ba_status_badge');
+        const info = document.getElementById('ba_sync_info');
+
+        if (!ocorrenciaIdAtual) {
+            badge.textContent = '🟡 Novo B.A. (Rascunho não salvo)';
+        } else if (statusAtualBA === 'finalizado') {
+            badge.textContent = `✅ B.A. Finalizado (ID: ${ocorrenciaIdAtual})`;
+        } else {
+            badge.textContent = `🟠 Em Andamento — Salvo (ID: ${ocorrenciaIdAtual})`;
+        }
+
+        if (msgExtra) {
+            info.textContent = msgExtra;
+        }
+    }
+
+    async function obterSessaoValida() {
+        if (typeof renovarSessaoSePreciso === 'function') {
+            return await renovarSessaoSePreciso();
+        }
+        if (typeof getAuthSession === 'function') {
+            return getAuthSession();
+        }
+        return sessao;
+    }
 
     function preencherEnderecoGPS() {
         const btn = document.getElementById('btn_gps');
@@ -276,7 +377,7 @@
         );
     }
 
-    function addEnvolvido(tipo) {
+    function addEnvolvido(tipo, valores = {}) {
         const container = document.getElementById(`extras_${tipo}`);
         if (!container) return;
         const rotulo = ROTULOS_ENVOLVIDO[tipo] || 'Envolvido';
@@ -292,15 +393,23 @@
             <div class="row">
                 <div class="form-group" style="margin-bottom:0;">
                     <label>CPF / RG do ${rotulo}</label>
-                    <input type="text" class="env-doc" placeholder="Ex: 000.000.000-00 / RG">
+                    <input type="text" class="env-doc" placeholder="Ex: 000.000.000-00 / RG" value="${escapeAttr(valores.doc || '')}">
                 </div>
                 <div class="form-group" style="margin-bottom:0;">
                     <label>Dados do ${rotulo} (nome, qualificação)</label>
-                    <input type="text" class="env-dados" placeholder="Nome, qualificação">
+                    <input type="text" class="env-dados" placeholder="Nome, qualificação" value="${escapeAttr(valores.dados || '')}">
                 </div>
             </div>
         `;
         container.appendChild(div);
+    }
+
+    function escapeAttr(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
     }
 
     function getEnvolvidos(tipo) {
@@ -337,9 +446,10 @@
             .join(' ; ');
     }
 
-    function addVeiculo() {
+    function addVeiculo(valores = {}) {
         const container = document.getElementById('veiculos_container');
         const idx = container.children.length + 1;
+        const tipoSel = valores.tipo === 'Carro' ? 'Carro' : 'Motocicleta';
         const div = document.createElement('div');
         div.className = 'extra-card veiculo-item';
         div.innerHTML = `
@@ -351,23 +461,23 @@
                 <div class="form-group">
                     <label>Tipo</label>
                     <select class="veic-tipo">
-                        <option value="Motocicleta">Motocicleta</option>
-                        <option value="Carro">Carro</option>
+                        <option value="Motocicleta" ${tipoSel === 'Motocicleta' ? 'selected' : ''}>Motocicleta</option>
+                        <option value="Carro" ${tipoSel === 'Carro' ? 'selected' : ''}>Carro</option>
                     </select>
                 </div>
                 <div class="form-group">
                     <label>Placa</label>
-                    <input type="text" class="veic-placa" placeholder="Ex: ABC1D23">
+                    <input type="text" class="veic-placa" placeholder="Ex: ABC1D23" value="${escapeAttr(valores.placa || '')}">
                 </div>
             </div>
             <div class="row">
                 <div class="form-group" style="margin-bottom:0;">
                     <label>Marca</label>
-                    <input type="text" class="veic-marca" placeholder="Ex: Honda, VW, Chevrolet">
+                    <input type="text" class="veic-marca" placeholder="Ex: Honda, VW, Chevrolet" value="${escapeAttr(valores.marca || '')}">
                 </div>
                 <div class="form-group" style="margin-bottom:0;">
                     <label>Modelo</label>
-                    <input type="text" class="veic-modelo" placeholder="Ex: CG 160, Gol">
+                    <input type="text" class="veic-modelo" placeholder="Ex: CG 160, Gol" value="${escapeAttr(valores.modelo || '')}">
                 </div>
             </div>
         `;
@@ -392,7 +502,7 @@
             .join('; ');
     }
 
-    function addViaturaApoio() {
+    function addViaturaApoio(valores = {}) {
         const container = document.getElementById('apoios_container');
         const idx = container.children.length + 1;
         const div = document.createElement('div');
@@ -405,16 +515,16 @@
             <div class="row">
                 <div class="form-group">
                     <label>Prefixo da VTR de Apoio</label>
-                    <input type="text" class="apoio-prefixo" placeholder="Ex: VTR-2015">
+                    <input type="text" class="apoio-prefixo" placeholder="Ex: VTR-2015" value="${escapeAttr(valores.prefixo || '')}">
                 </div>
                 <div class="form-group">
                     <label>Nome do Comandante</label>
-                    <input type="text" class="apoio-cmt" placeholder="Nome de guerra">
+                    <input type="text" class="apoio-cmt" placeholder="Nome de guerra" value="${escapeAttr(valores.comandante || '')}">
                 </div>
             </div>
             <div class="form-group" style="margin-bottom:0;">
                 <label>Tipo de Apoio</label>
-                <input type="text" class="apoio-tipo" placeholder="Ex: Condução da vítima, condução do autor, isolamento...">
+                <input type="text" class="apoio-tipo" placeholder="Ex: Condução da vítima, condução do autor, isolamento..." value="${escapeAttr(valores.tipo || '')}">
             </div>
         `;
         container.appendChild(div);
@@ -437,6 +547,185 @@
             .join('; ');
     }
 
+    // === FOTOS DE OCORRÊNCIA (QUALIDADE MÍNIMA) ===
+    async function comprimirImagemMinima(file) {
+        if (!file || !file.type.startsWith('image/')) return file;
+        const objectUrl = URL.createObjectURL(file);
+        try {
+            const img = await new Promise((resolve, reject) => {
+                const el = new Image();
+                el.onload = () => resolve(el);
+                el.onerror = reject;
+                el.src = objectUrl;
+            });
+
+            let { width, height } = img;
+            if (width > FOTO_MAX_DIM || height > FOTO_MAX_DIM) {
+                if (width >= height) {
+                    height = Math.round((height * FOTO_MAX_DIM) / width);
+                    width = FOTO_MAX_DIM;
+                } else {
+                    width = Math.round((width * FOTO_MAX_DIM) / height);
+                    height = FOTO_MAX_DIM;
+                }
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d', { alpha: false });
+            if (!ctx) return file;
+
+            ctx.drawImage(img, 0, 0, width, height);
+            const blob = await new Promise((resolve) => {
+                canvas.toBlob(resolve, 'image/jpeg', FOTO_QUALIDADE);
+            });
+            if (!blob) return file;
+
+            const nomeBase = (file.name || 'ocorrencia').replace(/\.[^.]+$/, '');
+            return new File([blob], `${nomeBase}.jpg`, {
+                type: 'image/jpeg',
+                lastModified: Date.now()
+            });
+        } catch {
+            return file;
+        } finally {
+            URL.revokeObjectURL(objectUrl);
+        }
+    }
+
+    async function processarFotosOcorrencia(event) {
+        const files = Array.from(event.target.files || []);
+        if (!files.length) return;
+
+        const statusEl = document.getElementById('status_fotos_ba');
+        statusEl.textContent = `Comprimindo ${files.length} foto(s) em qualidade mínima...`;
+
+        for (const f of files) {
+            const leve = await comprimirImagemMinima(f);
+            fotosNovasPendentes.push({
+                file: leve,
+                previewUrl: URL.createObjectURL(leve)
+            });
+        }
+
+        event.target.value = '';
+        statusEl.textContent = `${fotosNovasPendentes.length} foto(s) pronta(s) para envio no próximo salvamento.`;
+        await renderizarGridFotos();
+    }
+
+    async function obterSignedUrl(bucket, path) {
+        const cacheKey = `${bucket}:${path}`;
+        const cached = signedUrlCache.get(cacheKey);
+        if (cached && cached.expiraEm > Date.now()) return cached.url;
+
+        const sessaoAtual = await obterSessaoValida();
+        if (!sessaoAtual?.access_token) return null;
+
+        const baseUrl = getSupabaseRootUrl();
+        const cleanPath = String(path).replace(/^\/+/, '');
+        const res = await fetch(`${baseUrl}/storage/v1/object/sign/${bucket}/${cleanPath}`, {
+            method: 'POST',
+            headers: {
+                'apikey': CONFIG.SUPABASE_KEY,
+                'Authorization': `Bearer ${sessaoAtual.access_token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ expiresIn: 300 })
+        });
+        if (!res.ok) return null;
+        const data = await res.json().catch(() => null);
+        const signedPath = data?.signedURL || data?.signedUrl;
+        if (!signedPath) return null;
+
+        const url = signedPath.startsWith('http') ? signedPath : `${baseUrl}/storage/v1${signedPath}`;
+        signedUrlCache.set(cacheKey, { url, expiraEm: Date.now() + 240 * 1000 });
+        return url;
+    }
+
+    async function renderizarGridFotos() {
+        const grid = document.getElementById('fotos_preview_grid');
+        const cards = [];
+
+        for (let i = 0; i < fotosSalvasPaths.length; i++) {
+            const item = fotosSalvasPaths[i];
+            const bucket = item.bucket || 'abordagens_fotos';
+            const path = item.path || item;
+            const url = await obterSignedUrl(bucket, path);
+            cards.push(`
+                <div class="foto-thumb-card">
+                    ${url ? `<img src="${escapeAttr(url)}" alt="Foto salva">` : '<div style="height:92px;display:flex;align-items:center;justify-content:center;font-size:0.75rem;color:var(--muted);">Foto salva</div>'}
+                    <button type="button" class="btn btn-danger" onclick="removerFotoSalva(${i})">✕</button>
+                </div>
+            `);
+        }
+
+        for (let i = 0; i < fotosNovasPendentes.length; i++) {
+            const item = fotosNovasPendentes[i];
+            cards.push(`
+                <div class="foto-thumb-card">
+                    <img src="${escapeAttr(item.previewUrl)}" alt="Nova foto">
+                    <button type="button" class="btn btn-danger" onclick="removerFotoPendente(${i})">✕</button>
+                </div>
+            `);
+        }
+
+        grid.innerHTML = cards.join('');
+    }
+
+    function removerFotoSalva(idx) {
+        fotosSalvasPaths.splice(idx, 1);
+        renderizarGridFotos();
+    }
+
+    function removerFotoPendente(idx) {
+        const removido = fotosNovasPendentes.splice(idx, 1)[0];
+        if (removido?.previewUrl) URL.revokeObjectURL(removido.previewUrl);
+        renderizarGridFotos();
+    }
+
+    async function uploadFotosPendentes() {
+        if (!fotosNovasPendentes.length) return;
+        const sessaoAtual = await obterSessaoValida();
+        if (!sessaoAtual?.access_token || !sessaoAtual?.user?.id) {
+            throw new Error('Sessão inválida para envio de fotos.');
+        }
+
+        const baseUrl = getSupabaseRootUrl();
+        for (const pendente of fotosNovasPendentes) {
+            const path = `ocorrencias/${sessaoAtual.user.id}/${Date.now()}-${crypto.randomUUID()}.jpg`;
+            let enviado = false;
+
+            for (const bucket of BUCKET_CANDIDATOS) {
+                const res = await fetch(`${baseUrl}/storage/v1/object/${bucket}/${path}`, {
+                    method: 'POST',
+                    headers: {
+                        'apikey': CONFIG.SUPABASE_KEY,
+                        'Authorization': `Bearer ${sessaoAtual.access_token}`,
+                        'Content-Type': 'image/jpeg',
+                        'x-upsert': 'false'
+                    },
+                    body: pendente.file
+                });
+                if (res.ok) {
+                    fotosSalvasPaths.push({ bucket, path });
+                    enviado = true;
+                    break;
+                }
+            }
+
+            if (!enviado) {
+                throw new Error('Não foi possível enviar uma das fotos (verifique o bucket no Storage).');
+            }
+            if (pendente.previewUrl) URL.revokeObjectURL(pendente.previewUrl);
+        }
+
+        fotosNovasPendentes = [];
+        document.getElementById('status_fotos_ba').textContent = `${fotosSalvasPaths.length} foto(s) salva(s) nesta ocorrência.`;
+        await renderizarGridFotos();
+    }
+
+    // === DADOS / PROMPT ===
     function montarDadosFormulario() {
         return {
             natureza: document.getElementById('r_natureza').value.trim(),
@@ -452,7 +741,14 @@
         };
     }
 
-    function validarObrigatorios(d) {
+    function validarObrigatorios(d, isRascunho = false) {
+        if (isRascunho) {
+            if (!d.natureza && !d.logradouro && !d.dinamica_fatos) {
+                alert('Preencha ao menos Natureza, Logradouro ou Dinâmica para salvar o rascunho.');
+                return false;
+            }
+            return true;
+        }
         if (!d.natureza || !d.hora_chegada || !d.logradouro || !d.dinamica_fatos) {
             alert('Preencha Natureza, Hora de Chegada da VTR, Logradouro e Dinâmica dos Fatos.');
             return false;
@@ -491,7 +787,7 @@ REGRAS OBRIGATÓRIAS:
 
     async function gerarRelatoIA() {
         const d = montarDadosFormulario();
-        if (!validarObrigatorios(d)) return;
+        if (!validarObrigatorios(d, false)) return;
 
         const apiKey = typeof getGeminiKey === 'function' ? getGeminiKey() : '';
         if (!apiKey) {
@@ -551,7 +847,7 @@ REGRAS OBRIGATÓRIAS:
 
     async function enviarParaIAExterna() {
         const d = montarDadosFormulario();
-        if (!validarObrigatorios(d)) return;
+        if (!validarObrigatorios(d, false)) return;
 
         const destino = document.getElementById('ia_destino')?.value || 'gemini';
         const textoPrompt = montarPrompt(d);
@@ -566,7 +862,7 @@ REGRAS OBRIGATÓRIAS:
 
     async function copiarPromptExterno() {
         const d = montarDadosFormulario();
-        if (!validarObrigatorios(d)) return;
+        if (!validarObrigatorios(d, false)) return;
 
         const textoPrompt = montarPrompt(d);
         const ok = await copiarTextoSeguro(textoPrompt);
@@ -575,39 +871,175 @@ REGRAS OBRIGATÓRIAS:
         }
     }
 
-    async function salvarOcorrencia() {
+    // === SALVAR PRÉVIO / ATUALIZAR / FINALIZAR B.A. ===
+    async function salvarOcorrencia(statusDesejado = 'em_andamento') {
+        const isRascunho = statusDesejado === 'em_andamento';
         const d = montarDadosFormulario();
-        if (!validarObrigatorios(d)) return;
+        if (!validarObrigatorios(d, isRascunho)) return;
 
-        const extrasTexto = [
-            d.veiculos.length ? `Veículo(s): ${formatarVeiculos(d.veiculos)}` : '',
-            d.viaturas_apoio.length ? `Viatura(s) de apoio: ${formatarApoios(d.viaturas_apoio)}` : ''
-        ].filter(Boolean).join('\n\n');
+        const btnRascunho = document.getElementById('btn_salvar_rascunho');
+        const btnFinalizar = document.getElementById('btn_finalizar_ba');
+        btnRascunho.disabled = true;
+        btnFinalizar.disabled = true;
 
-        const payload = {
-            natureza: d.natureza,
-            hora_chegada: d.hora_chegada,
-            logradouro: d.logradouro,
-            autor_dados: formatarListaEnvolvidos('autor', d.autores),
-            vitima_dados: formatarListaEnvolvidos('vitima', d.vitimas),
-            testemunha_dados: formatarListaEnvolvidos('testemunha', d.testemunhas),
-            dinamica_fatos: d.dinamica_fatos,
-            providencias: `${d.providencias}\n\n${extrasTexto}`.trim(),
-            relato_ia: document.getElementById('r_resultado_ia').value.trim()
-        };
-
-        const btn = document.getElementById('btn_salvar_oco');
-        btn.disabled = true;
         try {
-            await supabaseFetch('ocorrencias', {
-                method: 'POST',
-                body: JSON.stringify(payload)
-            });
-            alert('Ocorrência salva com sucesso no Supabase!');
+            await uploadFotosPendentes();
+
+            const extrasTexto = [
+                d.veiculos.length ? `Veículo(s): ${formatarVeiculos(d.veiculos)}` : '',
+                d.viaturas_apoio.length ? `Viatura(s) de apoio: ${formatarApoios(d.viaturas_apoio)}` : ''
+            ].filter(Boolean).join('\n\n');
+
+            const dadosExtras = {
+                autores: d.autores,
+                vitimas: d.vitimas,
+                testemunhas: d.testemunhas,
+                veiculos: d.veiculos,
+                viaturas_apoio: d.viaturas_apoio
+            };
+
+            const payload = {
+                natureza: d.natureza || 'Em andamento',
+                hora_chegada: d.hora_chegada || null,
+                logradouro: d.logradouro || null,
+                autor_dados: formatarListaEnvolvidos('autor', d.autores),
+                vitima_dados: formatarListaEnvolvidos('vitima', d.vitimas),
+                testemunha_dados: formatarListaEnvolvidos('testemunha', d.testemunhas),
+                dinamica_fatos: d.dinamica_fatos || null,
+                providencias: `${d.providencias}${extrasTexto ? `\n\n${extrasTexto}` : ''}`.trim(),
+                relato_ia: document.getElementById('r_resultado_ia').value.trim(),
+                status: statusDesejado,
+                finalizado_em: statusDesejado === 'finalizado' ? new Date().toISOString() : null,
+                dados_extras: dadosExtras,
+                fotos_paths: fotosSalvasPaths
+            };
+
+            const { status, finalizado_em, dados_extras, fotos_paths, ...payloadBase } = payload;
+
+            let salvo = null;
+            if (ocorrenciaIdAtual) {
+                try {
+                    const res = await supabaseFetch(`ocorrencias?id=eq.${encodeURIComponent(ocorrenciaIdAtual)}`, {
+                        method: 'PATCH',
+                        headers: { 'Prefer': 'return=representation' },
+                        body: JSON.stringify(payload)
+                    });
+                    salvo = Array.isArray(res) ? res[0] : res;
+                } catch {
+                    const res = await supabaseFetch(`ocorrencias?id=eq.${encodeURIComponent(ocorrenciaIdAtual)}`, {
+                        method: 'PATCH',
+                        headers: { 'Prefer': 'return=representation' },
+                        body: JSON.stringify(payloadBase)
+                    });
+                    salvo = Array.isArray(res) ? res[0] : res;
+                }
+            } else {
+                try {
+                    const res = await supabaseFetch('ocorrencias', {
+                        method: 'POST',
+                        headers: { 'Prefer': 'return=representation' },
+                        body: JSON.stringify(payload)
+                    });
+                    salvo = Array.isArray(res) ? res[0] : res;
+                } catch {
+                    const res = await supabaseFetch('ocorrencias', {
+                        method: 'POST',
+                        headers: { 'Prefer': 'return=representation' },
+                        body: JSON.stringify(payloadBase)
+                    });
+                    salvo = Array.isArray(res) ? res[0] : res;
+                }
+                if (salvo?.id) {
+                    ocorrenciaIdAtual = String(salvo.id);
+                    const novaUrl = `${window.location.pathname}?id=${encodeURIComponent(ocorrenciaIdAtual)}`;
+                    window.history.replaceState({}, '', novaUrl);
+                }
+            }
+
+            statusAtualBA = statusDesejado;
+            atualizarBannerStatus(`Salvo às ${new Date().toLocaleTimeString('pt-BR')}`);
+            alert(statusDesejado === 'finalizado'
+                ? 'B.A. finalizado e salvo com sucesso!'
+                : 'Ocorrência salva previamente (Em andamento). Você pode continuar editando ou buscar em Consultas.');
         } catch (e) {
             alert(e.message);
         } finally {
-            btn.disabled = false;
+            btnRascunho.disabled = false;
+            btnFinalizar.disabled = false;
+        }
+    }
+
+    async function finalizarBA() {
+        await salvarOcorrencia('finalizado');
+    }
+
+    // === CARREGAR OCORRÊNCIA EXISTENTE PARA EDIÇÃO (?id=...) ===
+    async function carregarOcorrenciaParaEdicao(id) {
+        try {
+            atualizarBannerStatus('Carregando dados do B.A...');
+            const dados = await supabaseFetch(`ocorrencias?id=eq.${encodeURIComponent(id)}`);
+            const item = Array.isArray(dados) ? dados[0] : null;
+            if (!item) {
+                atualizarBannerStatus('B.A. não encontrado.');
+                return;
+            }
+
+            ocorrenciaIdAtual = String(item.id);
+            statusAtualBA = item.status || 'em_andamento';
+
+            document.getElementById('r_natureza').value = item.natureza || '';
+            document.getElementById('r_hora').value = item.hora_chegada || '';
+            document.getElementById('r_local').value = item.logradouro || '';
+            document.getElementById('r_dinamica').value = item.dinamica_fatos || '';
+            document.getElementById('r_providencias').value = item.providencias || '';
+
+            if (item.relato_ia) {
+                document.getElementById('r_resultado_ia').value = item.relato_ia;
+                document.getElementById('box_resultado').style.display = 'block';
+            }
+
+            const extras = item.dados_extras || {};
+            if (Array.isArray(extras.autores) && extras.autores.length) {
+                document.getElementById('r_autor_doc').value = extras.autores[0].doc || '';
+                document.getElementById('r_autor').value = extras.autores[0].dados || '';
+                extras.autores.slice(1).forEach((a) => addEnvolvido('autor', a));
+            } else if (item.autor_dados && item.autor_dados !== 'Não informado/Não houve') {
+                document.getElementById('r_autor').value = item.autor_dados;
+            }
+
+            if (Array.isArray(extras.vitimas) && extras.vitimas.length) {
+                document.getElementById('r_vitima_doc').value = extras.vitimas[0].doc || '';
+                document.getElementById('r_vitima').value = extras.vitimas[0].dados || '';
+                extras.vitimas.slice(1).forEach((v) => addEnvolvido('vitima', v));
+            } else if (item.vitima_dados && item.vitima_dados !== 'Não informado/Não houve') {
+                document.getElementById('r_vitima').value = item.vitima_dados;
+            }
+
+            if (Array.isArray(extras.testemunhas) && extras.testemunhas.length) {
+                document.getElementById('r_testemunha_doc').value = extras.testemunhas[0].doc || '';
+                document.getElementById('r_testemunha').value = extras.testemunhas[0].dados || '';
+                extras.testemunhas.slice(1).forEach((t) => addEnvolvido('testemunha', t));
+            } else if (item.testemunha_dados && item.testemunha_dados !== 'Não informado/Não houve') {
+                document.getElementById('r_testemunha').value = item.testemunha_dados;
+            }
+
+            if (Array.isArray(extras.veiculos)) {
+                extras.veiculos.forEach((v) => addVeiculo(v));
+            }
+
+            if (Array.isArray(extras.viaturas_apoio)) {
+                extras.viaturas_apoio.forEach((a) => addViaturaApoio(a));
+            }
+
+            if (Array.isArray(item.fotos_paths)) {
+                fotosSalvasPaths = item.fotos_paths;
+                await renderizarGridFotos();
+            }
+
+            atualizarBannerStatus('Pronto para edição.');
+        } catch (err) {
+            console.error(err);
+            atualizarBannerStatus('Erro ao carregar B.A.');
         }
     }
 
@@ -615,6 +1047,12 @@ REGRAS OBRIGATÓRIAS:
         const relato = document.getElementById('r_resultado_ia').value.trim();
         if (!relato) return alert('Gere ou escreva o relato antes de enviar.');
         abrirWhatsApp(`*📄 RELATO DE OCORRÊNCIA*\n\n${relato}`);
+    }
+
+    if (ocorrenciaIdAtual) {
+        carregarOcorrenciaParaEdicao(ocorrenciaIdAtual);
+    } else {
+        atualizarBannerStatus();
     }
 </script>
 </body>

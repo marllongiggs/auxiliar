@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f1115">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Ponto Base (P.B.) — Auxiliar Operacional</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .input-action-row {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+        }
+        .input-action-row input {
+            flex: 1;
+        }
+        .model-tabs {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 8px;
+        }
+        @media (max-width: 560px) {
+            .model-tabs {
+                grid-template-columns: 1fr;
+            }
+        }
+        .model-btn {
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text, #f3f4f6);
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+        }
+        .model-btn.active {
+            border-color: var(--accent, #f59e0b);
+            background: rgba(245, 158, 11, 0.16);
+            color: #fbbf24;
+        }
+        .actions-bar {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+        .dica-box {
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.03);
+            border-left: 3px solid var(--accent, #f59e0b);
+            font-size: 0.85rem;
+            color: var(--muted);
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>📍 Ponto Base (P.B.)</h1>
+        <a href="../" class="btn-voltar">⬅ Voltar</a>
+    </header>
+
+    <div class="card">
+        <div class="row">
+            <div class="form-group">
+                <label for="pb_operacao">Nome da Operação ou Nº da O.S. *</label>
+                <input type="text" id="pb_operacao" value="Operação Fim de Ano" placeholder="Ex.: Operação Fim de Ano / O.S. 142/2026" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="pb_situacao">Situação do Período</label>
+                <select id="pb_situacao" onchange="toggleOcorrenciaCampos(); gerarModeloRelato();">
+                    <option value="sem_alteracao">Sem alterações relevantes</option>
+                    <option value="com_ocorrencia">Houve ocorrência / alteração</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="pb_local">Local do Ponto Base / Setor *</label>
+            <div class="input-action-row">
+                <input type="text" id="pb_local" placeholder="Ex.: Corredor comercial, praça, próprio municipal" oninput="gerarModeloRelato()">
+                <button type="button" id="btn_gps" class="btn btn-secondary btn-small" onclick="capturarGPS()">📍 GPS</button>
+            </div>
+            <small id="status_gps" style="display:block; margin-top:4px; color:var(--muted);"></small>
+        </div>
+
+        <div class="row">
+            <div class="form-group">
+                <label for="pb_inicio">Horário de Início *</label>
+                <input type="time" id="pb_inicio" value="08:00" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="pb_fim">Horário de Término *</label>
+                <input type="time" id="pb_fim" value="12:00" oninput="gerarModeloRelato()">
+            </div>
+        </div>
+
+        <div id="box_ocorrencia" style="display:none;">
+            <div class="row">
+                <div class="form-group">
+                    <label for="pb_natureza">Natureza da Ocorrência</label>
+                    <input type="text" id="pb_natureza" placeholder="Ex.: Furto, perturbação, apoio" oninput="gerarModeloRelato()">
+                </div>
+                <div class="form-group">
+                    <label for="pb_destino">Destino / Órgão</label>
+                    <input type="text" id="pb_destino" placeholder="Ex.: DEPAC Cepol, Central" oninput="gerarModeloRelato()">
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Modelo de Relato</label>
+            <div class="model-tabs">
+                <button type="button" class="model-btn active" data-modelo="patrulhamento" onclick="selecionarModelo('patrulhamento')">🚓 Patrulhamento Padrão</button>
+                <button type="button" class="model-btn" data-modelo="posto_base" onclick="selecionarModelo('posto_base')">🛡️ Posto Base</button>
+                <button type="button" class="model-btn" data-modelo="eventos" onclick="selecionarModelo('eventos')">🎪 Eventos</button>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="form-group">
+                <label for="pb_vtr_4r">Viaturas 4 Rodas</label>
+                <input type="number" id="pb_vtr_4r" min="0" value="1" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="pb_motos">Motocicletas</label>
+                <input type="number" id="pb_motos" min="0" value="0" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="pb_efetivo">Efetivo (GCMs)</label>
+                <input type="number" id="pb_efetivo" min="0" value="2" oninput="gerarModeloRelato()">
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="form-group">
+                <label for="pb_apoio">Apoio (Qtd / Órgão ou "sem")</label>
+                <input type="text" id="pb_apoio" value="sem" placeholder="Ex.: sem / 1 VTR ROMU" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="pb_publico">Público Estimado</label>
+                <input type="number" id="pb_publico" min="0" value="0" oninput="gerarModeloRelato()">
+            </div>
+        </div>
+
+        <div class="dica-box">
+            <strong>Dica de consistência:</strong> mantenha os números (4 rodas, motos, efetivo, apoio e público) iguais aos da logística. Quando não houver motos ou apoio, use <code>0</code> e <code>sem</code>.
+        </div>
+    </div>
+
+    <div class="card">
+        <label for="pb_texto">Relato Gerado (Editável)</label>
+        <textarea id="pb_texto" style="min-height: 220px; margin-top: 8px;"></textarea>
+
+        <div class="actions-bar">
+            <button type="button" class="btn btn-whatsapp" onclick="enviarWhatsAppPB()">📲 Enviar no WhatsApp</button>
+            <button type="button" class="btn btn-secondary" onclick="copiarRelatoPB()">📋 Copiar Texto</button>
+            <button type="button" id="btn_salvar_pb" class="btn btn-primary" onclick="salvarRegistroPB()">💾 Registrar P.B.</button>
+        </div>
+        <small id="status_pb" style="display:block; margin-top:8px; color:var(--muted);"></small>
+    </div>
+
+    <div class="card">
+        <label>Últimos Registros de Ponto Base (<span id="total_pb_hist">0</span>)</label>
+        <div id="lista_pb_hist" style="margin-top:8px;"></div>
+    </div>
+</div>
+
+<script src="../config.js"></script>
+<script src="../auth.js"></script>
+<script>
+    const sessao = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
+    const STORAGE_PB_KEY = 'auxiliar_pb_historico_v1';
+    let modeloAtual = 'patrulhamento';
+
+    function escapeHTML(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function extrairOperador() {
+        const s = typeof getAuthSession === 'function' ? (getAuthSession() || sessao) : sessao;
+        const user = s?.user || {};
+        return user?.user_metadata?.nome_guerra || user?.email || 'M.Costa';
+    }
+
+    function selecionarModelo(modelo) {
+        modeloAtual = modelo;
+        document.querySelectorAll('.model-btn').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.modelo === modelo);
+        });
+        gerarModeloRelato();
+    }
+
+    function toggleOcorrenciaCampos() {
+        const sit = document.getElementById('pb_situacao').value;
+        document.getElementById('box_ocorrencia').style.display = sit === 'com_ocorrencia' ? 'block' : 'none';
+    }
+
+    function montarTrechoSituacao(contexto) {
+        const sit = document.getElementById('pb_situacao').value;
+        if (sit === 'com_ocorrencia') {
+            const nat = document.getElementById('pb_natureza').value.trim() || '(NATUREZA)';
+            const dest = document.getElementById('pb_destino').value.trim() || '(DESTINO/ÓRGÃO)';
+            return `Durante o ${contexto}, houve o atendimento da ocorrência de ${nat}, com encaminhamento para ${dest}.`;
+        }
+        return `O ${contexto} transcorreu sem alterações relevantes.`;
+    }
+
+    function gerarModeloRelato() {
+        const operacao = document.getElementById('pb_operacao').value.trim() || 'Operação Fim de Ano';
+        const local = document.getElementById('pb_local').value.trim() || '[NOME DO LOCAL / SETOR]';
+        const inicio = document.getElementById('pb_inicio').value || '[HORA INICIAL]';
+        const fim = document.getElementById('pb_fim').value || '[HORA FINAL]';
+
+        const vtr4r = Number(document.getElementById('pb_vtr_4r').value || 0);
+        const motos = Number(document.getElementById('pb_motos').value || 0);
+        const efetivo = Number(document.getElementById('pb_efetivo').value || 0);
+        const apoioRaw = document.getElementById('pb_apoio').value.trim();
+        const apoioTexto = apoioRaw || 'sem';
+        const publico = Number(document.getElementById('pb_publico').value || 0);
+
+        const motoTrecho = motos > 0 ? `${motos} motocicleta(s) da GCM` : 'sem emprego de motocicletas';
+        const apoioTrecho = /^sem$/i.test(apoioTexto) ? 'sem viaturas de apoio' : `${apoioTexto} viatura(s) de apoio`;
+
+        let texto = '';
+        if (modeloAtual === 'posto_base') {
+            texto = [
+                `RELATO PADRÃO — POSTO BASE (PB) / ${operacao.toUpperCase()}`,
+                '',
+                `Em cumprimento à programação da ${operacao} da Guarda Civil Metropolitana de Campo Grande - MS, esta guarnição realizou Ponto Base (PB) estratégico no(a) ${local}, no período das ${inicio} às ${fim}.`,
+                '',
+                `O posicionamento preventivo teve como objetivo aumentar a ostensividade, inibir práticas ilícitas, proteger o patrimônio público e proporcionar maior sensação de segurança aos comerciantes e munícipes.`,
+                '',
+                montarTrechoSituacao('Ponto Base')
+            ].join('\n');
+        } else if (modeloAtual === 'eventos') {
+            texto = [
+                `RELATO PADRÃO — EVENTOS / ${operacao.toUpperCase()}`,
+                '',
+                `Em cumprimento à programação operacional da ${operacao} da Guarda Civil Metropolitana de Campo Grande - MS, esta guarnição realizou ações de policiamento preventivo, ostensivo e comunitário no setor/local ${local}, no período das ${inicio} às ${fim}.`,
+                '',
+                `A ação contou com o emprego de ${vtr4r} viatura(s) 4 rodas da GCM, ${motoTrecho} e efetivo total de ${efetivo} servidores, contando ainda com ${apoioTrecho}. Durante a atuação, estimou-se um público presente de aproximadamente ${publico} pessoas.`,
+                '',
+                `Foram realizados pontos-base estratégicos, rondas preventivas e orientações a comerciantes e munícipes, visando coibir ilícitos, proteger o patrimônio público e garantir a ordem e a tranquilidade da população. ${montarTrechoSituacao('turno')}`
+            ].join('\n');
+        } else {
+            texto = [
+                `RELATO PADRÃO — PATRULHAMENTO / ${operacao.toUpperCase()}`,
+                '',
+                `Ação referente à ${operacao} da GCM Campo Grande - MS, realizada em ${local}, com emprego de ${vtr4r} viatura(s) 4 rodas, ${motos} moto(s) e ${efetivo} GCMs no efetivo (apoio: ${apoioTexto}), com público estimado em ${publico} pessoas. Foram executados pontos-base e rondas preventivas visando a segurança patrimonial e a ordem pública, encerrando-se o período ${document.getElementById('pb_situacao').value === 'com_ocorrencia' ? 'com alteração registrada' : 'sem alterações'}.`,
+                '',
+                montarTrechoSituacao('patrulhamento')
+            ].join('\n');
+        }
+
+        document.getElementById('pb_texto').value = texto;
+    }
+
+    async function capturarGPS() {
+        const btn = document.getElementById('btn_gps');
+        const status = document.getElementById('status_gps');
+        const input = document.getElementById('pb_local');
+        if (!navigator.geolocation) {
+            status.textContent = 'Geolocalização não suportada neste aparelho.';
+            return;
+        }
+        btn.disabled = true;
+        status.textContent = 'Capturando localização...';
+        try {
+            const pos = await new Promise((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, {
+                    enableHighAccuracy: true,
+                    timeout: 12000,
+                    maximumAge: 0
+                });
+            });
+            const lat = pos.coords.latitude.toFixed(6);
+            const lng = pos.coords.longitude.toFixed(6);
+            let texto = `${lat}, ${lng}`;
+            try {
+                const resp = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    const a = data?.address || {};
+                    const partes = [a.road, a.suburb || a.neighbourhood, a.city || a.town].filter(Boolean);
+                    if (partes.length) texto = `${partes.join(' - ')} (${lat}, ${lng})`;
+                }
+            } catch (_) {}
+            input.value = texto;
+            status.textContent = `GPS capturado (±${Math.round(pos.coords.accuracy)}m).`;
+            gerarModeloRelato();
+        } catch (err) {
+            status.textContent = `Falha no GPS: ${err.message || 'permissão negada'}.`;
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function enviarWhatsAppPB() {
+        const texto = document.getElementById('pb_texto').value.trim();
+        if (!texto) return alert('Gere ou preencha o relato antes de enviar.');
+        const msg = `*📍 PONTO BASE (P.B.)*\n\n${texto}`;
+        if (typeof abrirWhatsApp === 'function') {
+            abrirWhatsApp(msg);
+        } else {
+            window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+        }
+    }
+
+    async function copiarRelatoPB() {
+        const texto = document.getElementById('pb_texto').value.trim();
+        if (!texto) return alert('Nada para copiar.');
+        try {
+            await navigator.clipboard.writeText(texto);
+            document.getElementById('status_pb').textContent = 'Relato copiado para a área de transferência.';
+        } catch {
+            window.prompt('Copie o relato:', texto);
+        }
+    }
+
+    function lerHistoricoLocal() {
+        try {
+            return JSON.parse(localStorage.getItem(STORAGE_PB_KEY) || '[]');
+        } catch {
+            return [];
+        }
+    }
+
+    function renderHistoricoPB() {
+        const lista = lerHistoricoLocal();
+        document.getElementById('total_pb_hist').textContent = lista.length;
+        const box = document.getElementById('lista_pb_hist');
+        if (!lista.length) {
+            box.innerHTML = '<small style="color:var(--muted);">Nenhum P.B. registrado ainda.</small>';
+            return;
+        }
+        box.innerHTML = lista.map((item, i) => `
+            <div class="list-item">
+                <strong>${escapeHTML(item.operacao_os)} — ${escapeHTML(item.local_pb)}</strong>
+                <small style="display:block; color:var(--muted); margin:4px 0;">
+                    🕒 ${escapeHTML(item.hora_inicio)} às ${escapeHTML(item.hora_fim)} | Modelo: ${escapeHTML(item.modelo)}
+                </small>
+                <button type="button" class="btn btn-secondary btn-small" onclick="carregarHistoricoPB(${i})">Usar este relato</button>
+            </div>
+        `).join('');
+    }
+
+    function carregarHistoricoPB(idx) {
+        const lista = lerHistoricoLocal();
+        const item = lista[idx];
+        if (!item) return;
+        document.getElementById('pb_operacao').value = item.operacao_os || '';
+        document.getElementById('pb_local').value = item.local_pb || '';
+        document.getElementById('pb_inicio').value = item.hora_inicio || '';
+        document.getElementById('pb_fim').value = item.hora_fim || '';
+        document.getElementById('pb_texto').value = item.relato_texto || '';
+        document.getElementById('pb_texto').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    async function salvarRegistroPB() {
+        const operacao = document.getElementById('pb_operacao').value.trim();
+        const local = document.getElementById('pb_local').value.trim();
+        const inicio = document.getElementById('pb_inicio').value;
+        const fim = document.getElementById('pb_fim').value;
+        const relato = document.getElementById('pb_texto').value.trim();
+
+        if (!operacao || !local || !inicio || !fim || !relato) {
+            return alert('Preencha Operação/O.S., Local, Horário de início, Término e Relato.');
+        }
+
+        const btn = document.getElementById('btn_salvar_pb');
+        btn.disabled = true;
+        const registro = {
+            operacao_os: operacao,
+            local_pb: local,
+            hora_inicio: inicio,
+            hora_fim: fim,
+            modelo: modeloAtual,
+            relato_texto: relato,
+            operador: extrairOperador(),
+            criado_em: new Date().toISOString()
+        };
+
+        try {
+            if (typeof supabaseFetch === 'function') {
+                try {
+                    await supabaseFetch('pontos_base', {
+                        method: 'POST',
+                        body: JSON.stringify(registro)
+                    });
+                } catch (_) {
+                    // Fallback silencioso para histórico local se tabela não existir
+                }
+            }
+            const atual = lerHistoricoLocal();
+            atual.unshift(registro);
+            localStorage.setItem(STORAGE_PB_KEY, JSON.stringify(atual.slice(0, 30)));
+            renderHistoricoPB();
+            document.getElementById('status_pb').textContent = 'Ponto Base registrado com sucesso.';
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    gerarModeloRelato();
+    renderHistoricoPB();
+</script>
+</body>
+</html>

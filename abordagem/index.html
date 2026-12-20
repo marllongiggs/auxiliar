@@ -347,6 +347,14 @@
         return false;
     }
 
+    function chaveEventoLocal(ev) {
+        const d = new Date(ev?.data_hora || 0);
+        const minuto = Number.isNaN(d.getTime())
+            ? String(ev?.data_hora || '').slice(0, 16)
+            : d.toISOString().slice(0, 16);
+        return `${minuto}|${normalizarTexto(ev?.local)}|${normalizarTexto(ev?.operador)}`;
+    }
+
     function montarHistoricoLocaisConsolidado(item) {
         const relacionados = historicoCache.filter((r) => pertenceAoMesmoIndividuo(item, r));
         const eventos = [];
@@ -374,7 +382,7 @@
         const vistos = new Set();
         return eventos
             .filter((ev) => {
-                const chave = `${ev.data_hora}|${normalizarTexto(ev.local)}`;
+                const chave = chaveEventoLocal(ev);
                 if (vistos.has(chave)) return false;
                 vistos.add(chave);
                 return true;
@@ -716,10 +724,12 @@
             const locaisAnteriores = Array.isArray(registroAnterior?.historico_locais)
                 ? registroAnterior.historico_locais
                 : [];
-            const historicoLocaisAtualizado = [
-                { data_hora: dataISO, local: localTexto, operador },
-                ...locaisAnteriores
-            ];
+            const entradaAtual = { data_hora: dataISO, local: localTexto, operador };
+            const chaveAtual = chaveEventoLocal(entradaAtual);
+            const locaisAnterioresFiltrados = locaisAnteriores.filter(
+                (ev) => chaveEventoLocal(ev) !== chaveAtual
+            );
+            const historicoLocaisAtualizado = [entradaAtual, ...locaisAnterioresFiltrados];
 
             const payload = {
                 nome: nomeTexto,

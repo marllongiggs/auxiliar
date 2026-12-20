@@ -272,11 +272,15 @@
     };
 
     const INSTRUCAO_IA_EXTERNA =
-        'Atue como um redator jurídico-operacional da Guarda Civil Metropolitana de Campo Grande - MS. ' +
-        'Com base EXCLUSIVAMENTE nos dados fornecidos, elabore APENAS o RELATO DA OCORRÊNCIA ' +
-        '(sem cabeçalho, sem relatório gerencial, sem inventar fatos). ' +
-        'Use linguagem técnica, formal, impessoal, em terceira pessoa, clara, objetiva e à prova de erros. ' +
-        'Preserve na íntegra todos os nomes, documentos, veículos, apoios e o horário exato de chegada da viatura.';
+        'Atue como um revisor técnico-jurídico de peças operacionais da Guarda Civil Metropolitana de Campo Grande - MS, ' +
+        'com rigor de Direito Penal, Processo Penal e redação policial. ' +
+        'Redija APENAS o RELATO DA OCORRÊNCIA, sem título, sem cabeçalho, sem sumário e sem comentários extras. ' +
+        'Use português formal, impessoal, objetivo e na 3ª pessoa. ' +
+        'REGRA DE OURO (ANTI-PREJUÍZO AO OPERADOR): Cite EXCLUSIVAMENTE os elementos presentes nos dados fornecidos. ' +
+        'Se um campo não constar na lista abaixo (ex.: autor, vítima, testemunha, veículo ou viatura de apoio), NÃO o mencione no texto ' +
+        'e NÃO escreva expressões como "não houve", "não consta", "sem registro" ou "não informado". ' +
+        'Não faça tipificação penal definitiva nem juízo de culpa; distinga com clareza o que a guarnição constatou do que foi declarado pelas partes. ' +
+        'Preserve na íntegra nomes, documentos (CPF/RG), placas, prefixos e o horário exato de chegada da viatura, sem abreviar nem inventar dados.';
 
     const ROTULOS_ENVOLVIDO = {
         autor: 'Autor',
@@ -470,8 +474,8 @@
         return lista;
     }
 
-    function formatarListaEnvolvidos(tipo, lista) {
-        if (!lista.length) return 'Não informado/Não houve';
+    function formatarListaEnvolvidos(tipo, lista, fallbackVazio = 'Não informado/Não houve') {
+        if (!lista.length) return fallbackVazio;
         const rotulo = ROTULOS_ENVOLVIDO[tipo] || 'Envolvido';
         return lista
             .map((item, idx) => {
@@ -534,9 +538,17 @@
     }
 
     function formatarVeiculos(veiculos) {
-        if (!veiculos.length) return 'Não houve veículo envolvido';
+        if (!veiculos.length) return '';
         return veiculos
-            .map((v, i) => `Veículo ${i + 1}: Tipo: ${v.tipo || 'não informado'} | Marca: ${v.marca || 'não informada'} | Placa: ${v.placa || 'não informada'} | Modelo: ${v.modelo || 'não informado'}`)
+            .map((v, i) => {
+                const campos = [
+                    v.tipo ? `Tipo: ${v.tipo}` : null,
+                    v.marca ? `Marca: ${v.marca}` : null,
+                    v.placa ? `Placa: ${v.placa}` : null,
+                    v.modelo ? `Modelo: ${v.modelo}` : null
+                ].filter(Boolean);
+                return `Veículo ${i + 1}: ${campos.join(' | ')}`;
+            })
             .join('; ');
     }
 
@@ -579,9 +591,16 @@
     }
 
     function formatarApoios(apoios) {
-        if (!apoios.length) return 'Não houve viatura de apoio';
+        if (!apoios.length) return '';
         return apoios
-            .map((v, i) => `Apoio ${i + 1}: Prefixo ${v.prefixo || 'não informado'} | Comandante: ${v.comandante || 'não informado'} | Tipo de apoio: ${v.tipo || 'não informado'}`)
+            .map((v, i) => {
+                const campos = [
+                    v.prefixo ? `Prefixo ${v.prefixo}` : null,
+                    v.comandante ? `Comandante: ${v.comandante}` : null,
+                    v.tipo ? `Tipo de apoio: ${v.tipo}` : null
+                ].filter(Boolean);
+                return `Apoio ${i + 1}: ${campos.join(' | ')}`;
+            })
             .join('; ');
     }
 
@@ -796,30 +815,29 @@
     }
 
     function montarPrompt(d) {
-        const autoresTexto = formatarListaEnvolvidos('autor', d.autores);
-        const vitimasTexto = formatarListaEnvolvidos('vitima', d.vitimas);
-        const testemunhasTexto = formatarListaEnvolvidos('testemunha', d.testemunhas);
-        const veiculosTexto = formatarVeiculos(d.veiculos);
-        const apoiosTexto = formatarApoios(d.viaturas_apoio);
+        const linhas = [
+            INSTRUCAO_IA_EXTERNA,
+            '',
+            'DADOS INFORMADOS (USAR APENAS ESTES):',
+            d.natureza ? `- Natureza: ${d.natureza}` : null,
+            d.hora_chegada
+                ? `- Hora exata de chegada da VTR (citar logo na abertura do relato): ${d.hora_chegada}`
+                : null,
+            d.logradouro ? `- Local: ${d.logradouro}` : null,
+            d.autores.length ? `- Autor(es): ${formatarListaEnvolvidos('autor', d.autores, '')}` : null,
+            d.vitimas.length ? `- Vítima(s): ${formatarListaEnvolvidos('vitima', d.vitimas, '')}` : null,
+            d.testemunhas.length
+                ? `- Testemunha(s): ${formatarListaEnvolvidos('testemunha', d.testemunhas, '')}`
+                : null,
+            d.veiculos.length ? `- Veículo(s): ${formatarVeiculos(d.veiculos)}` : null,
+            d.dinamica_fatos ? `- Dinâmica dos fatos (base fática): ${d.dinamica_fatos}` : null,
+            d.providencias ? `- Providências adotadas: ${d.providencias}` : null,
+            d.viaturas_apoio.length
+                ? `- Viatura(s) de apoio: ${formatarApoios(d.viaturas_apoio)}`
+                : null
+        ].filter(Boolean);
 
-        return `${INSTRUCAO_IA_EXTERNA}
-
-REGRAS OBRIGATÓRIAS:
-- HORA DA CHEGADA: Cite e frise explicitamente o horário exato de chegada da viatura ao local (${d.hora_chegada || 'não informado'}) logo na contextualização inicial do relato.
-- IDENTIFICAÇÃO: Preserve na íntegra TODOS os dados de identificação fornecidos (nome, CPF, RG, qualificação) de TODOS os autores, vítimas e testemunhas. Nunca omita, abrevie com "****" nem invente documentos.
-- VEÍCULOS: Caso haja veículo(s) envolvido(s), mencione expressamente Tipo (Motocicleta/Carro), Marca, Placa e Modelo de cada um.
-- VIATURA DE APOIO: Caso haja viatura de apoio registrada abaixo, mencione expressamente o prefixo, o nome do comandante e o tipo de apoio prestado (ex.: condução da vítima ou autor).
-
-- Natureza: ${d.natureza || 'Não informada'}
-- Hora EXATA da chegada da viatura: ${d.hora_chegada || 'Não informada'}
-- Logradouro: ${d.logradouro || 'Não informado'}
-- Autor(es): ${autoresTexto}
-- Vítima(s): ${vitimasTexto}
-- Testemunha(s): ${testemunhasTexto}
-- Veículo(s): ${veiculosTexto}
-- Dinâmica dos fatos: ${d.dinamica_fatos}
-- Providências adotadas: ${d.providencias || 'Não informadas'}
-- Viatura(s) de apoio: ${apoiosTexto}`;
+        return linhas.join('\n');
     }
 
     async function copiarTextoSeguro(texto) {

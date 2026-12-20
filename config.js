@@ -5,6 +5,29 @@ const CONFIG = {
     GEMINI_MODEL: 'gemini-4-hydrogen'
 };
 
+// Retorna a URL raiz do projeto Supabase (sem /rest/v1)
+function getSupabaseRootUrl() {
+    return CONFIG.SUPABASE_URL.replace(/\/rest\/v1\/?$/, '');
+}
+
+// Sessão de autenticação do Supabase (salva no aparelho)
+function getAuthSession() {
+    try {
+        return JSON.parse(localStorage.getItem('auxiliar_session') || 'null');
+    } catch {
+        localStorage.removeItem('auxiliar_session');
+        return null;
+    }
+}
+
+function setAuthSession(session) {
+    if (!session) {
+        localStorage.removeItem('auxiliar_session');
+        return;
+    }
+    localStorage.setItem('auxiliar_session', JSON.stringify(session));
+}
+
 // Requisição genérica para o Supabase REST API
 async function supabaseFetch(endpoint, options = {}) {
     const cleanEndpoint = String(endpoint || '').replace(/^\/+/, '');
@@ -15,8 +38,10 @@ async function supabaseFetch(endpoint, options = {}) {
         ...(options.headers || {})
     };
 
-    // Só envia Bearer se a chave tiver formato JWT (evita conflito com sb_publishable_*)
-    if (!headers.Authorization && CONFIG.SUPABASE_KEY.startsWith('eyJ')) {
+    const sessao = getAuthSession();
+    if (!headers.Authorization && sessao?.access_token) {
+        headers.Authorization = `Bearer ${sessao.access_token}`;
+    } else if (!headers.Authorization && CONFIG.SUPABASE_KEY.startsWith('eyJ')) {
         headers.Authorization = `Bearer ${CONFIG.SUPABASE_KEY}`;
     }
 
@@ -35,7 +60,7 @@ async function supabaseFetch(endpoint, options = {}) {
     return text ? JSON.parse(text) : null;
 }
 
-// Chave da API Google salva apenas no navegador do seu aparelho
+// Chave da API Google salva apenas no navegador do aparelho
 function getGeminiKey() {
     return localStorage.getItem('auxiliar_gemini_key') || '';
 }

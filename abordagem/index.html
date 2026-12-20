@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0f1115">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Abordagens — Auxiliar Operacional</title>
     <link rel="stylesheet" href="../style.css">
 </head>
@@ -118,9 +119,45 @@
         img.style.display = 'block';
     }
 
-    // Gancho para conectar futuramente a uma Edge Function / API de reconhecimento facial
-    async function buscarSimilaridadeFacial(_file) {
-        return [];
+    async function obterSessaoValida() {
+        if (typeof renovarSessaoSePreciso === 'function') {
+            return await renovarSessaoSePreciso();
+        }
+        if (typeof getAuthSession === 'function') {
+            return getAuthSession();
+        }
+        return sessao;
+    }
+
+    // Chamada à Edge Function de reconhecimento facial
+    async function buscarSimilaridadeFacial(file) {
+        const sessaoAtual = await obterSessaoValida();
+        if (!file || !sessaoAtual?.access_token) {
+            return { matches: [], message: 'Sessão inválida. Faça login novamente.', provider_configured: false };
+        }
+
+        const formData = new FormData();
+        formData.append('foto', file);
+
+        const url = `${getSupabaseRootUrl()}/functions/v1/buscar-similaridade-facial`;
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${sessaoAtual.access_token}`
+            },
+            body: formData
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            throw new Error(data?.error || `Erro na busca facial (${res.status})`);
+        }
+
+        return {
+            matches: Array.isArray(data?.matches) ? data.matches : [],
+            message: data?.message || '',
+            provider_configured: Boolean(data?.provider_configured)
+        };
     }
 
     function preencherComCandidato(item) {
@@ -140,6 +177,7 @@
             <div class="list-item">
                 <strong>${escapeHTML(item.nome)}</strong>
                 ${item.vulgo ? `<span class="badge" style="margin-left:6px;">${escapeHTML(item.vulgo)}</span>` : ''}
+                ${typeof item.score === 'number' ? `<span class="badge" style="margin-left:6px;">${Math.round(item.score * 100)}%</span>` : ''}
                 <small style="display:block; color:var(--muted); margin:4px 0;">
                     CPF: ${escapeHTML(item.cpf || 'não informado')} | Última: ${escapeHTML(new Date(item.data_abordagem).toLocaleString('pt-BR'))}
                 </small>
@@ -176,8 +214,14 @@
             });
 
             let matchesFaciais = [];
+            let mensagemFacial = '';
             if (file) {
-                matchesFaciais = await buscarSimilaridadeFacial(file);
+                status.textContent = 'Analisando imagem na Edge Function...';
+                const retornoFacial = await buscarSimilaridadeFacial(file);
+                matchesFaciais = retornoFacial.matches;
+                if (!retornoFacial.provider_configured && retornoFacial.message) {
+                    mensagemFacial = retornoFacial.message;
+                }
             }
 
             const combinados = [...matchesFaciais, ...matchesTexto].filter(
@@ -186,13 +230,16 @@
 
             renderMatchCards(
                 combinados,
-                file
-                    ? 'match facial indisponível no front; busca por CPF/vulgo/nome aplicada'
-                    : 'CPF/vulgo/nome'
+                file ? 'facial + CPF/vulgo/nome' : 'CPF/vulgo/nome'
             );
-            status.textContent = file
-                ? '⚠️ Comparação facial biométrica exige backend/Edge Function. Exibindo conferência por dados cadastrados.'
-                : 'Conferência por CPF, vulgo e nome concluída.';
+
+            if (mensagemFacial) {
+                status.textContent = `⚠️ ${mensagemFacial}`;
+            } else if (file) {
+                status.textContent = '✅ Conferência facial e por dados cadastrados concluída.';
+            } else {
+                status.textContent = '✅ Conferência por CPF, vulgo e nome concluída.';
+            }
         } catch (err) {
             status.textContent = `❌ ${err.message}`;
         } finally {
@@ -201,16 +248,18 @@
     }
 
     async function uploadFotoStorage(file) {
-        if (!file || !sessao?.access_token || !sessao?.user?.id) return null;
+        const sessaoAtual = await obterSessaoValida();
+        if (!file || !sessaoAtual?.access_token || !sessaoAtual?.user?.id) return null;
+
         const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const path = `${sessao.user.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+        const path = `${sessaoAtual.user.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
         const baseUrl = getSupabaseRootUrl();
 
         const res = await fetch(`${baseUrl}/storage/v1/object/${BUCKET_FOTOS}/${path}`, {
             method: 'POST',
             headers: {
                 'apikey': CONFIG.SUPABASE_KEY,
-                'Authorization': `Bearer ${sessao.access_token}`,
+                'Authorization': `Bearer ${sessaoAtual.access_token}`,
                 'Content-Type': file.type || 'image/jpeg',
                 'x-upsert': 'false'
             },

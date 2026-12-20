@@ -28,7 +28,11 @@
 
         <div class="form-group">
             <label for="r_local">Logradouro / Local Exato *</label>
-            <input type="text" id="r_local" placeholder="Rua, nº, bairro, ponto de referência">
+            <div style="display:flex; gap:8px; align-items:stretch;">
+                <input type="text" id="r_local" placeholder="Rua, nº, bairro, ponto de referência" style="flex:1;">
+                <button type="button" id="btn_gps" class="btn btn-accent btn-small" style="white-space:nowrap;" onclick="preencherEnderecoGPS()">📍 Usar GPS</button>
+            </div>
+            <small id="status_gps" style="display:block; margin-top:6px; color:var(--muted);"></small>
         </div>
 
         <div class="row">
@@ -105,11 +109,88 @@
 </div>
 
 <script src="../config.js"></script>
+<script src="../auth.js"></script>
 <script>
+    if (typeof exigirLogin === 'function') {
+        exigirLogin('../login/');
+    }
+
     const IA_DESTINOS = {
         gemini: 'https://gemini.google.com/app',
         chatgpt: 'https://chatgpt.com/'
     };
+
+    function preencherEnderecoGPS() {
+        const btn = document.getElementById('btn_gps');
+        const status = document.getElementById('status_gps');
+        const inputLocal = document.getElementById('r_local');
+
+        if (!navigator.geolocation) {
+            status.textContent = '❌ Seu navegador não suporta geolocalização.';
+            return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = '⏳ Buscando...';
+        status.textContent = 'Obtendo sinal de GPS de alta precisão...';
+
+        navigator.geolocation.getCurrentPosition(
+            async (pos) => {
+                const { latitude, longitude, accuracy } = pos.coords;
+                const precisao = Math.round(accuracy || 0);
+                const coordsTexto = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+
+                try {
+                    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1&accept-language=pt-BR`;
+                    const res = await fetch(url);
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                    const data = await res.json();
+                    const a = data.address || {};
+
+                    const rua = a.road || a.pedestrian || a.residential || a.footway || '';
+                    const numero = a.house_number ? `, nº ${a.house_number}` : '';
+                    const bairro = a.suburb || a.neighbourhood || a.quarter || a.city_district || '';
+                    const cidade = a.city || a.town || a.village || a.municipality || '';
+                    const uf = a.state || '';
+
+                    const partes = [];
+                    if (rua) partes.push(`${rua}${numero}`);
+                    if (bairro) partes.push(bairro);
+                    if (cidade) partes.push(uf ? `${cidade}/${uf}` : cidade);
+
+                    const endereco = partes.length ? partes.join(' - ') : (data.display_name || coordsTexto);
+                    inputLocal.value = endereco;
+
+                    status.textContent = `✅ GPS capturado (precisão aproximada: ±${precisao} m) | ${coordsTexto}`;
+                } catch {
+                    inputLocal.value = `GPS: ${coordsTexto}`;
+                    status.textContent = `⚠️ Coordenadas preenchidas (±${precisao} m), mas não foi possível converter para nome de rua.`;
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = '📍 Usar GPS';
+                }
+            },
+            (err) => {
+                let msg = 'Não foi possível obter sua localização.';
+                if (err.code === err.PERMISSION_DENIED) {
+                    msg = 'Permissão de localização negada. Ative o GPS e permita no navegador.';
+                } else if (err.code === err.POSITION_UNAVAILABLE) {
+                    msg = 'Sinal de GPS indisponível no momento.';
+                } else if (err.code === err.TIMEOUT) {
+                    msg = 'Tempo esgotado ao buscar o GPS. Tente novamente em local aberto.';
+                }
+                status.textContent = `❌ ${msg}`;
+                btn.disabled = false;
+                btn.textContent = '📍 Usar GPS';
+            },
+            {
+                enableHighAccuracy: true,
+                timeout: 20000,
+                maximumAge: 0
+            }
+        );
+    }
 
     function addViaturaApoio() {
         const container = document.getElementById('apoios_container');

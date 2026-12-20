@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f1115">
     <title>Controle de Viatura</title>
     <link rel="stylesheet" href="../style.css">
 </head>
@@ -14,25 +15,25 @@
     </header>
 
     <div class="tabs">
-        <button class="tab-btn active" onclick="trocarAba('levantar', this)">Levantar</button>
-        <button class="tab-btn" onclick="trocarAba('abastecer', this)">Abastecer</button>
-        <button class="tab-btn" onclick="trocarAba('baixar', this)">Baixar</button>
+        <button type="button" class="tab-btn active" onclick="trocarAba('levantar', this)">Levantar</button>
+        <button type="button" class="tab-btn" onclick="trocarAba('abastecer', this)">Abastecer</button>
+        <button type="button" class="tab-btn" onclick="trocarAba('baixar', this)">Baixar</button>
     </div>
 
     <!-- ABA 1: LEVANTAR VIATURA -->
     <div id="levantar" class="card">
         <div class="row">
             <div class="form-group">
-                <label>Prefixo da VTR</label>
+                <label for="lev_prefixo">Prefixo da VTR</label>
                 <input type="text" id="lev_prefixo" placeholder="Ex: VTR-1042">
             </div>
             <div class="form-group">
-                <label>KM Inicial</label>
-                <input type="number" id="lev_km" placeholder="Ex: 45200">
+                <label for="lev_km">KM Inicial</label>
+                <input type="number" id="lev_km" min="0" placeholder="Ex: 45200">
             </div>
         </div>
         <div class="form-group">
-            <label>Nível de Combustível</label>
+            <label for="lev_comb">Nível de Combustível</label>
             <select id="lev_comb">
                 <option value="Cheio (4/4)">Cheio (4/4)</option>
                 <option value="3/4">3/4</option>
@@ -43,11 +44,11 @@
         </div>
         <div class="row">
             <div class="form-group">
-                <label>Motorista</label>
+                <label for="lev_mot">Motorista</label>
                 <input type="text" id="lev_mot" placeholder="Nome de guerra">
             </div>
             <div class="form-group">
-                <label>Comandante</label>
+                <label for="lev_cmt">Comandante</label>
                 <input type="text" id="lev_cmt" placeholder="Nome de guerra">
             </div>
         </div>
@@ -60,37 +61,37 @@
             <div id="patrulheiros_container"></div>
         </div>
 
-        <button class="btn btn-primary" onclick="salvarLevantamento()">Salvar Viatura Ativa</button>
-        <button class="btn btn-whatsapp" onclick="enviarLevantamentoZap()">📤 Enviar no WhatsApp</button>
+        <button type="button" class="btn btn-primary" onclick="salvarLevantamento()">Salvar Viatura Ativa</button>
+        <button type="button" class="btn btn-whatsapp" onclick="enviarLevantamentoZap()">📤 Enviar no WhatsApp</button>
     </div>
 
     <!-- ABA 2: ABASTECIMENTO -->
     <div id="abastecer" class="card" style="display:none;">
         <div class="form-group">
-            <label>Viatura (preenchida automaticamente da VTR ativa)</label>
+            <label for="ab_prefixo">Viatura (preenchida automaticamente da VTR ativa)</label>
             <input type="text" id="ab_prefixo" placeholder="Prefixo da viatura">
         </div>
         <div class="form-group">
-            <label>Endereço / Nome do Posto</label>
+            <label for="ab_posto">Endereço / Nome do Posto</label>
             <input type="text" id="ab_posto" placeholder="Ex: Posto Shell - Av. Afonso Pena">
         </div>
         <div class="row">
             <div class="form-group">
-                <label>Hora do Abastecimento</label>
+                <label for="ab_hora">Hora do Abastecimento</label>
                 <input type="time" id="ab_hora">
             </div>
             <div class="form-group">
-                <label>KM de Abastecimento</label>
-                <input type="number" id="ab_km" placeholder="Ex: 45320">
+                <label for="ab_km">KM de Abastecimento</label>
+                <input type="number" id="ab_km" min="0" placeholder="Ex: 45320">
             </div>
         </div>
         <div class="row">
             <div class="form-group">
-                <label>Litros Abastecidos</label>
-                <input type="number" step="0.01" id="ab_litros" placeholder="Ex: 42.5">
+                <label for="ab_litros">Litros Abastecidos</label>
+                <input type="number" step="0.01" min="0" id="ab_litros" placeholder="Ex: 42.5">
             </div>
             <div class="form-group">
-                <label>Nível Após Abastecer</label>
+                <label for="ab_nivel">Nível Após Abastecer</label>
                 <select id="ab_nivel">
                     <option value="Cheio (4/4)">Cheio (4/4)</option>
                     <option value="3/4">3/4</option>
@@ -99,23 +100,23 @@
                 </select>
             </div>
         </div>
-        <button class="btn btn-primary" onclick="salvarAbastecimento()">Salvar Abastecimento</button>
-        <button class="btn btn-whatsapp" onclick="enviarAbastecimentoZap()">📤 Enviar no WhatsApp</button>
+        <button type="button" class="btn btn-primary" onclick="salvarAbastecimento()">Salvar Abastecimento</button>
+        <button type="button" class="btn btn-whatsapp" onclick="enviarAbastecimentoZap()">📤 Enviar no WhatsApp</button>
     </div>
 
     <!-- ABA 3: BAIXAR VIATURA -->
     <div id="baixar" class="card" style="display:none;">
         <div class="form-group">
-            <label>Viatura Ativa</label>
+            <label for="bx_info">Viatura Ativa</label>
             <input type="text" id="bx_info" readonly placeholder="Nenhuma viatura levantada">
         </div>
         <div class="row">
             <div class="form-group">
-                <label>KM Final</label>
-                <input type="number" id="bx_km_final" placeholder="Ex: 45410">
+                <label for="bx_km_final">KM Final</label>
+                <input type="number" id="bx_km_final" min="0" placeholder="Ex: 45410">
             </div>
             <div class="form-group">
-                <label>Nível de Combustível Final</label>
+                <label for="bx_comb_final">Nível de Combustível Final</label>
                 <select id="bx_comb_final">
                     <option value="Cheio (4/4)">Cheio (4/4)</option>
                     <option value="3/4">3/4</option>
@@ -125,15 +126,20 @@
                 </select>
             </div>
         </div>
-        <button class="btn btn-danger" onclick="salvarBaixa()">Confirmar Baixa da Viatura</button>
-        <button class="btn btn-whatsapp" onclick="enviarBaixaZap()">📤 Enviar Relatório de Baixa no WhatsApp</button>
+        <button type="button" class="btn btn-danger" onclick="salvarBaixa()">Confirmar Baixa da Viatura</button>
+        <button type="button" class="btn btn-whatsapp" onclick="enviarBaixaZap()">📤 Enviar Relatório de Baixa no WhatsApp</button>
     </div>
 </div>
 
 <script src="../config.js"></script>
 <script>
-    let vtrAtiva = JSON.parse(localStorage.getItem('auxiliar_vtr_ativa') || 'null');
-    let ultimaBaixaMsg = '';
+    let vtrAtiva = null;
+    try {
+        vtrAtiva = JSON.parse(localStorage.getItem('auxiliar_vtr_ativa') || 'null');
+    } catch {
+        localStorage.removeItem('auxiliar_vtr_ativa');
+    }
+    let ultimaBaixaMsg = localStorage.getItem('auxiliar_ultima_baixa_msg') || '';
 
     function trocarAba(id, btn) {
         ['levantar', 'abastecer', 'baixar'].forEach(t => document.getElementById(t).style.display = 'none');
@@ -163,8 +169,10 @@
 
     function preencherDadosVtrAtiva() {
         if (vtrAtiva) {
-            document.getElementById('ab_prefixo').value = vtrAtiva.prefixo;
-            document.getElementById('bx_info').value = `${vtrAtiva.prefixo} | Mot: ${vtrAtiva.motorista} | KM Ini: ${vtrAtiva.km_inicial}`;
+            const abPref = document.getElementById('ab_prefixo');
+            if (!abPref.value) abPref.value = vtrAtiva.prefixo || '';
+            document.getElementById('bx_info').value =
+                `${vtrAtiva.prefixo} | Mot: ${vtrAtiva.motorista} | KM Ini: ${vtrAtiva.km_inicial}`;
         }
         const now = new Date();
         if (!document.getElementById('ab_hora').value) {
@@ -173,25 +181,28 @@
     }
 
     async function salvarLevantamento() {
+        const kmInicial = Number(document.getElementById('lev_km').value);
         const payload = {
             prefixo: document.getElementById('lev_prefixo').value.trim(),
-            km_inicial: Number(document.getElementById('lev_km').value),
+            km_inicial: kmInicial,
             combustivel_inicial: document.getElementById('lev_comb').value,
             motorista: document.getElementById('lev_mot').value.trim(),
             comandante: document.getElementById('lev_cmt').value.trim(),
             patrulheiros: getPatrulheiros(),
             status: 'ativa'
         };
-        if (!payload.prefixo || !payload.km_inicial || !payload.motorista || !payload.comandante) {
-            return alert('Preencha prefixo, KM inicial, motorista e comandante.');
+
+        if (!payload.prefixo || !Number.isFinite(kmInicial) || kmInicial < 0 || !payload.motorista || !payload.comandante) {
+            return alert('Preencha prefixo, KM inicial válido, motorista e comandante.');
         }
 
         try {
-            const [saved] = await supabaseFetch('viaturas', {
+            const res = await supabaseFetch('viaturas', {
                 method: 'POST',
                 body: JSON.stringify(payload)
             });
-            vtrAtiva = saved;
+            const saved = Array.isArray(res) ? res[0] : (res || payload);
+            vtrAtiva = { ...payload, ...saved };
             localStorage.setItem('auxiliar_vtr_ativa', JSON.stringify(vtrAtiva));
             preencherDadosVtrAtiva();
             alert('Viatura levantada e salva no Supabase!');
@@ -202,12 +213,14 @@
 
     function enviarLevantamentoZap() {
         const prefixo = document.getElementById('lev_prefixo').value.trim() || (vtrAtiva?.prefixo || '');
-        const km = document.getElementById('lev_km').value || (vtrAtiva?.km_inicial || '');
+        const km = document.getElementById('lev_km').value || (vtrAtiva?.km_inicial ?? '');
         const comb = document.getElementById('lev_comb').value;
         const mot = document.getElementById('lev_mot').value.trim() || (vtrAtiva?.motorista || '');
         const cmt = document.getElementById('lev_cmt').value.trim() || (vtrAtiva?.comandante || '');
         const pats = getPatrulheiros();
-        const patsTexto = pats.length ? pats.map(p => `${p.cargo}: ${p.nome}`).join('\n') : 'Sem patrulheiros adicionais';
+        const patsTexto = pats.length
+            ? pats.map(p => `• ${p.cargo}: ${p.nome}`).join('\n')
+            : '• Sem patrulheiros adicionais';
 
         const msg = `*🚓 LEVANTAMENTO DE VIATURA*
 📅 ${agoraBR()}
@@ -227,7 +240,7 @@ ${patsTexto}`;
             viatura_prefixo: document.getElementById('ab_prefixo').value.trim(),
             endereco_posto: document.getElementById('ab_posto').value.trim(),
             hora_abastecimento: document.getElementById('ab_hora').value,
-            km_abastecimento: Number(document.getElementById('ab_km').value),
+            km_abastecimento: Number(document.getElementById('ab_km').value) || 0,
             litros: Number(document.getElementById('ab_litros').value),
             nivel_combustivel: document.getElementById('ab_nivel').value
         };
@@ -261,20 +274,23 @@ ${patsTexto}`;
         if (!vtrAtiva) return alert('Nenhuma viatura ativa encontrada.');
         const kmFinal = Number(document.getElementById('bx_km_final').value);
         const combFinal = document.getElementById('bx_comb_final').value;
-        if (!kmFinal || kmFinal < vtrAtiva.km_inicial) {
+        if (!Number.isFinite(kmFinal) || kmFinal < Number(vtrAtiva.km_inicial)) {
             return alert('KM final inválido (precisa ser maior ou igual ao KM inicial).');
         }
-        const rodados = kmFinal - vtrAtiva.km_inicial;
+        const rodados = kmFinal - Number(vtrAtiva.km_inicial);
+
         try {
-            await supabaseFetch(`viaturas?id=eq.${vtrAtiva.id}`, {
-                method: 'PATCH',
-                body: JSON.stringify({
-                    km_final: kmFinal,
-                    combustivel_final: combFinal,
-                    status: 'baixada',
-                    data_baixa: new Date().toISOString()
-                })
-            });
+            if (vtrAtiva.id) {
+                await supabaseFetch(`viaturas?id=eq.${encodeURIComponent(vtrAtiva.id)}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({
+                        km_final: kmFinal,
+                        combustivel_final: combFinal,
+                        status: 'baixada',
+                        data_baixa: new Date().toISOString()
+                    })
+                });
+            }
             ultimaBaixaMsg = `*🏁 BAIXA DE VIATURA*
 📅 ${agoraBR()}
 *Viatura:* ${vtrAtiva.prefixo}
@@ -283,6 +299,7 @@ ${patsTexto}`;
 *KM Final:* ${kmFinal}
 *KMs Rodados:* ${rodados} km
 *Combustível Final:* ${combFinal}`;
+            localStorage.setItem('auxiliar_ultima_baixa_msg', ultimaBaixaMsg);
             localStorage.removeItem('auxiliar_vtr_ativa');
             vtrAtiva = null;
             document.getElementById('bx_info').value = 'Viatura baixada com sucesso!';
@@ -297,7 +314,7 @@ ${patsTexto}`;
             abrirWhatsApp(ultimaBaixaMsg);
         } else if (vtrAtiva) {
             const kmFinal = Number(document.getElementById('bx_km_final').value) || 0;
-            const rodados = kmFinal ? (kmFinal - vtrAtiva.km_inicial) : 0;
+            const rodados = kmFinal ? (kmFinal - Number(vtrAtiva.km_inicial)) : 0;
             const msg = `*🏁 BAIXA DE VIATURA*
 📅 ${agoraBR()}
 *Viatura:* ${vtrAtiva.prefixo}

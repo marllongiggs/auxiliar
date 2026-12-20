@@ -28,6 +28,47 @@ function setAuthSession(session) {
     localStorage.setItem('auxiliar_session', JSON.stringify(session));
 }
 
+// Renova automaticamente o access_token usando o refresh_token quando estiver perto de vencer
+async function renovarSessaoSePreciso() {
+    const sessao = getAuthSession();
+    if (!sessao?.refresh_token) return sessao;
+
+    const agoraSeg = Math.floor(Date.now() / 1000);
+    const expiraEm = Number(sessao.expires_at || 0);
+    if (expiraEm && expiraEm - agoraSeg > 120) {
+        return sessao;
+    }
+
+    const baseUrl = getSupabaseRootUrl();
+    const res = await fetch(`${baseUrl}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: {
+            'apikey': CONFIG.SUPABASE_KEY,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ refresh_token: sessao.refresh_token })
+    });
+
+    if (!res.ok) {
+        setAuthSession(null);
+        return null;
+    }
+
+    const dados = await res.json().catch(() => null);
+    if (!dados?.access_token) {
+        setAuthSession(null);
+        return null;
+    }
+
+    const novaSessao = {
+        ...sessao,
+        ...dados,
+        refresh_token: dados.refresh_token || sessao.refresh_token
+    };
+    setAuthSession(novaSessao);
+    return novaSessao;
+}
+
 // Requisição genérica para o Supabase REST API
 async function supabaseFetch(endpoint, options = {}) {
     const cleanEndpoint = String(endpoint || '').replace(/^\/+/, '');
@@ -38,7 +79,7 @@ async function supabaseFetch(endpoint, options = {}) {
         ...(options.headers || {})
     };
 
-    const sessao = getAuthSession();
+    const sessao = await renovarSessaoSePreciso();
     if (!headers.Authorization && sessao?.access_token) {
         headers.Authorization = `Bearer ${sessao.access_token}`;
     } else if (!headers.Authorization && CONFIG.SUPABASE_KEY.startsWith('eyJ')) {

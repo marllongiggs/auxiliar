@@ -30,6 +30,10 @@
             flex-wrap: wrap;
             margin-top: 10px;
         }
+        .input-readonly {
+            opacity: 0.85;
+            cursor: not-allowed;
+        }
         .list-item.clickable {
             cursor: pointer;
             transition: border-color 0.15s ease, transform 0.12s ease;
@@ -158,8 +162,8 @@
             </div>
 
             <div class="form-group">
-                <label for="ab_operador">Operador (último registro) *</label>
-                <input type="text" id="ab_operador" required placeholder="Ex.: M.Costa">
+                <label for="ab_operador">Operador (conta conectada)</label>
+                <input type="text" id="ab_operador" class="input-readonly" readonly aria-readonly="true" placeholder="Carregando conta...">
             </div>
 
             <div class="form-group">
@@ -204,12 +208,12 @@
 <script>
     const sessao = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
     const BUCKET_FOTOS = 'abordagens_fotos';
-    const STORAGE_OPERADOR_KEY = 'auxiliar_ultimo_operador';
     const FOTO_MAX_DIM = 1280;
     const FOTO_QUALIDADE = 0.78;
     let historicoCache = [];
     let ultimoGPS = null;
     let fotoPreparadaCache = null;
+    let operadorContaAtual = '';
     const signedUrlCache = new Map();
 
     function formatarKB(bytes) {
@@ -237,18 +241,23 @@
             .replace(/'/g, '&#39;');
     }
 
-    function obterOperadorPadrao() {
-        const salvo = localStorage.getItem(STORAGE_OPERADOR_KEY);
-        if (salvo && salvo.trim()) return salvo.trim();
-        const meta = sessao?.user?.user_metadata || {};
-        return meta.nome || meta.full_name || 'M.Costa';
+    function extrairOperadorDaSessao(s) {
+        const user = s?.user || {};
+        const meta = user.user_metadata || {};
+        const nome = meta.nome || meta.full_name || meta.name || meta.operador || '';
+        const email = user.email || '';
+        if (nome && email) return `${nome} (${email})`;
+        return nome || email || 'Conta autenticada';
     }
 
-    function restaurarOperador() {
+    async function sincronizarOperadorConta() {
+        const sessaoAtual = await obterSessaoValida();
+        operadorContaAtual = extrairOperadorDaSessao(sessaoAtual || sessao);
         const el = document.getElementById('ab_operador');
-        if (el && !el.value.trim()) {
-            el.value = obterOperadorPadrao();
+        if (el) {
+            el.value = operadorContaAtual;
         }
+        return operadorContaAtual;
     }
 
     function definirDataAtual() {
@@ -695,7 +704,7 @@
         e.preventDefault();
         const btn = document.getElementById('btn_salvar_ab');
         const file = document.getElementById('foto_input').files?.[0] || null;
-        const operador = document.getElementById('ab_operador').value.trim();
+        const operador = await sincronizarOperadorConta();
         const dataLocal = document.getElementById('ab_data').value;
         const dataISO = dataLocal ? new Date(dataLocal).toISOString() : new Date().toISOString();
         const localTexto = document.getElementById('ab_local').value.trim();
@@ -705,13 +714,12 @@
             return;
         }
         if (!operador) {
-            alert('Informe o nome do operador que está salvando o registro.');
+            alert('Sessão do operador não encontrada. Faça login novamente.');
             return;
         }
 
         btn.disabled = true;
         try {
-            localStorage.setItem(STORAGE_OPERADOR_KEY, operador);
             const fotoPath = await uploadFotoStorage(file);
             const cpfLimpo = normalizarCPF(document.getElementById('ab_cpf').value) || null;
             const nomeTexto = document.getElementById('ab_nome').value.trim();
@@ -764,7 +772,7 @@
             document.getElementById('status_gps').textContent = '';
             ultimoGPS = null;
             definirDataAtual();
-            restaurarOperador();
+            await sincronizarOperadorConta();
             await carregarAbordagens();
         } catch (err) {
             alert(err.message);
@@ -774,7 +782,7 @@
     });
 
     definirDataAtual();
-    restaurarOperador();
+    sincronizarOperadorConta();
     carregarAbordagens();
 </script>
 </body>

@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f1115">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Admin (M.Costa) — Auxiliar Operacional</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        .admin-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            background: rgba(245, 158, 11, 0.18);
+            color: var(--accent, #f59e0b);
+            margin-left: 6px;
+        }
+        .toolbar-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .toolbar-row input {
+            flex: 1 1 220px;
+        }
+        .item-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.78);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            z-index: 9999;
+        }
+        .modal-backdrop.open {
+            display: flex;
+        }
+        .modal-card {
+            width: 100%;
+            max-width: 560px;
+            max-height: 90vh;
+            overflow-y: auto;
+            background: var(--card, #171a21);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            padding: 16px;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .btn-danger {
+            background: #991b1b;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>🛡️ Admin <span class="admin-badge">M.Costa</span></h1>
+        <a href="../" class="btn-voltar">⬅ Voltar</a>
+    </header>
+
+    <div id="acesso_negado" class="card" style="display:none;">
+        <label>Acesso Restrito</label>
+        <p style="margin:6px 0 0; color:var(--muted);">
+            Esta janela é exclusiva da conta <strong>marllon.giggs@gmail.com</strong> (M.Costa).
+        </p>
+    </div>
+
+    <div id="painel_admin" style="display:none;">
+        <!-- 1. BACKUP COMPLETO -->
+        <div class="card">
+            <label>1. Backup Geral do Sistema</label>
+            <small style="display:block; color:var(--muted); margin-bottom:10px;">
+                Exporta todas as abordagens, históricos de locais e lista de operadores autorizados.
+            </small>
+            <div class="toolbar-row">
+                <button type="button" class="btn btn-primary btn-small" onclick="baixarBackupJSON()">💾 Backup JSON Completo</button>
+                <button type="button" class="btn btn-secondary btn-small" onclick="baixarBackupCSV()">📊 Backup CSV (Abordagens)</button>
+                <button type="button" class="btn btn-secondary btn-small" onclick="carregarTudo()">🔄 Recarregar Tudo</button>
+            </div>
+            <small id="status_backup" style="display:block; margin-top:8px; color:var(--muted);"></small>
+        </div>
+
+        <!-- 2. OPERADORES AUTORIZADOS -->
+        <div class="card">
+            <label>2. Operadores Autorizados (<span id="total_ops">0</span>)</label>
+            <form id="form_operador" style="margin-top:8px;">
+                <div class="row">
+                    <div class="form-group">
+                        <label for="op_email">E-mail do Operador *</label>
+                        <input type="email" id="op_email" required placeholder="agente@exemplo.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="op_assinatura">Assinatura / Matrícula *</label>
+                        <input type="text" id="op_assinatura" required placeholder="Ex.: GCM R. Sena">
+                    </div>
+                </div>
+                <button type="submit" id="btn_add_op" class="btn btn-accent btn-small">➕ Adicionar / Atualizar Operador</button>
+            </form>
+            <small id="status_ops" style="display:block; margin-top:8px; color:var(--muted);"></small>
+            <div id="lista_operadores" style="margin-top:10px;"></div>
+        </div>
+
+        <!-- 3. GERENCIAR ABORDAGENS SALVAS -->
+        <div class="card">
+            <label>3. Dados Salvos — Editar / Remover (<span id="total_regs">0</span>)</label>
+            <div class="toolbar-row" style="margin-top:8px;">
+                <input type="text" id="filtro_regs" placeholder="Filtrar por nome, mãe, CPF, vulgo ou local..." oninput="renderRegistros()">
+                <button type="button" class="btn btn-secondary btn-small" onclick="document.getElementById('filtro_regs').value=''; renderRegistros();">Limpar</button>
+            </div>
+            <div id="lista_registros" style="margin-top:10px;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DE EDIÇÃO -->
+<div id="modal_editar" class="modal-backdrop" onclick="fecharModalBackdrop(event)">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2 style="margin:0; font-size:1.1rem;">Editar Abordagem</h2>
+            <button type="button" class="btn btn-secondary btn-small" onclick="fecharModal()">✕ Fechar</button>
+        </div>
+        <form id="form_editar">
+            <input type="hidden" id="edit_id">
+            <div class="form-group">
+                <label for="edit_nome">Nome Completo *</label>
+                <input type="text" id="edit_nome" required>
+            </div>
+            <div class="row">
+                <div class="form-group">
+                    <label for="edit_mae">Nome da Mãe</label>
+                    <input type="text" id="edit_mae">
+                </div>
+                <div class="form-group">
+                    <label for="edit_cpf">CPF</label>
+                    <input type="text" id="edit_cpf" inputmode="numeric">
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group">
+                    <label for="edit_vulgo">Vulgo</label>
+                    <input type="text" id="edit_vulgo">
+                </div>
+                <div class="form-group">
+                    <label for="edit_data">Data e Hora *</label>
+                    <input type="datetime-local" id="edit_data" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="edit_local">Local da Abordagem *</label>
+                <input type="text" id="edit_local" required>
+            </div>
+            <div class="form-group">
+                <label for="edit_obs">Observações</label>
+                <textarea id="edit_obs"></textarea>
+            </div>
+            <div class="item-actions">
+                <button type="submit" id="btn_salvar_edit" class="btn btn-primary btn-small">💾 Salvar Alterações</button>
+                <button type="button" class="btn btn-secondary btn-small" onclick="fecharModal()">Cancelar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="../config.js"></script>
+<script src="../auth.js"></script>
+<script>
+    const ADMIN_EMAIL = 'marllon.giggs@gmail.com';
+    const ASSINATURA_ADMIN = 'M.Costa';
+    const sessao = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
+
+    let operadoresCache = [];
+    let registrosCache = [];
+
+    function escapeHTML(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function normalizarTexto(v) {
+        return String(v || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+    }
+
+    function normalizarCPF(v) {
+        return String(v || '').replace(/\D/g, '');
+    }
+
+    async function obterSessaoValida() {
+        if (typeof renovarSessaoSePreciso === 'function') {
+            return await renovarSessaoSePreciso();
+        }
+        if (typeof getAuthSession === 'function') {
+            return getAuthSession();
+        }
+        return sessao;
+    }
+
+    function ehAdmin(s) {
+        const email = String(s?.user?.email || '').trim().toLowerCase();
+        return email === ADMIN_EMAIL.toLowerCase();
+    }
+
+    function toInputDatetime(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return '';
+        d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+        return d.toISOString().slice(0, 16);
+    }
+
+    function baixarArquivo(nome, conteudo, mime) {
+        const blob = new Blob([conteudo], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = nome;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    function baixarBackupJSON() {
+        const carimbo = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+        const payload = {
+            exportado_em: new Date().toISOString(),
+            admin: ASSINATURA_ADMIN,
+            conta: ADMIN_EMAIL,
+            total_abordagens: registrosCache.length,
+            total_operadores: operadoresCache.length,
+            operadores_autorizados: operadoresCache,
+            abordagens: registrosCache
+        };
+        baixarArquivo(`backup-auxiliar-${carimbo}.json`, JSON.stringify(payload, null, 2), 'application/json');
+        document.getElementById('status_backup').textContent = `Backup JSON gerado (${registrosCache.length} abordagens, ${operadoresCache.length} operadores).`;
+    }
+
+    function baixarBackupCSV() {
+        const carimbo = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+        const cols = ['id', 'nome', 'nome_mae', 'cpf', 'vulgo', 'data_abordagem', 'local_abordagem', 'ultimo_operador', 'observacoes', 'foto_path'];
+        const linhas = [
+            cols.join(';'),
+            ...registrosCache.map((r) => cols.map((c) => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(';'))
+        ];
+        baixarArquivo(`backup-abordagens-${carimbo}.csv`, linhas.join('\n'), 'text/csv;charset=utf-8;');
+        document.getElementById('status_backup').textContent = `Backup CSV gerado (${registrosCache.length} abordagens).`;
+    }
+
+    async function carregarOperadores() {
+        const status = document.getElementById('status_ops');
+        try {
+            const dados = await supabaseFetch('operadores_autorizados?order=criado_em.desc');
+            operadoresCache = Array.isArray(dados) ? dados : [];
+            status.textContent = '';
+        } catch (err) {
+            operadoresCache = [];
+            status.textContent = `Tabela operadores_autorizados indisponível ou sem permissão: ${err.message}`;
+        }
+        renderOperadores();
+    }
+
+    function renderOperadores() {
+        document.getElementById('total_ops').textContent = operadoresCache.length;
+        const box = document.getElementById('lista_operadores');
+        if (!operadoresCache.length) {
+            box.innerHTML = '<small style="color:var(--muted);">Nenhum operador cadastrado.</small>';
+            return;
+        }
+        box.innerHTML = operadoresCache.map((op) => {
+            const protegido = String(op.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase();
+            return `
+                <div class="list-item">
+                    <strong>${escapeHTML(op.nome_assinatura || 'Operador')}</strong>
+                    <span class="badge" style="margin-left:6px;">${op.ativo === false ? 'Inativo' : 'Ativo'}</span>
+                    <small style="display:block; color:var(--muted); margin-top:4px;">${escapeHTML(op.email)}</small>
+                    <div class="item-actions">
+                        <button type="button" class="btn btn-secondary btn-small" onclick="alternarStatusOperador('${escapeHTML(op.id)}', ${op.ativo === false})">
+                            ${op.ativo === false ? 'Ativar' : 'Desativar'}
+                        </button>
+                        ${protegido ? '' : `
+                            <button type="button" class="btn btn-danger btn-small" onclick="removerOperador('${escapeHTML(op.id)}', '${escapeHTML(op.email)}')">
+                                Remover
+                            </button>
+                        `}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function alternarStatusOperador(id, novoStatus) {
+        try {
+            await supabaseFetch(`operadores_autorizados?id=eq.${encodeURIComponent(id)}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ ativo: Boolean(novoStatus) })
+            });
+            await carregarOperadores();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    async function removerOperador(id, email) {
+        if (String(email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+            alert('A conta principal M.Costa não pode ser removida.');
+            return;
+        }
+        if (!confirm(`Remover o operador ${email} da lista autorizada?`)) return;
+        try {
+            await supabaseFetch(`operadores_autorizados?id=eq.${encodeURIComponent(id)}`, {
+                method: 'DELETE'
+            });
+            await carregarOperadores();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    document.getElementById('form_operador').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btn_add_op');
+        const email = document.getElementById('op_email').value.trim().toLowerCase();
+        const assinatura = document.getElementById('op_assinatura').value.trim();
+
+        btn.disabled = true;
+        try {
+            await supabaseFetch('operadores_autorizados?on_conflict=email', {
+                method: 'POST',
+                headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' },
+                body: JSON.stringify({
+                    email,
+                    nome_assinatura: assinatura,
+                    ativo: true
+                })
+            });
+            e.target.reset();
+            await carregarOperadores();
+        } catch (err) {
+            alert(err.message);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    async function carregarRegistros() {
+        try {
+            const dados = await supabaseFetch('abordagens?order=data_abordagem.desc');
+            registrosCache = Array.isArray(dados) ? dados : [];
+            renderRegistros();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    function renderRegistros() {
+        const termo = normalizarTexto(document.getElementById('filtro_regs').value);
+        const cpfTermo = normalizarCPF(document.getElementById('filtro_regs').value);
+
+        const filtrados = registrosCache.filter((r) => {
+            if (!termo && !cpfTermo) return true;
+            return (
+                (termo && normalizarTexto(r.nome).includes(termo)) ||
+                (termo && normalizarTexto(r.nome_mae).includes(termo)) ||
+                (termo && normalizarTexto(r.vulgo).includes(termo)) ||
+                (termo && normalizarTexto(r.local_abordagem).includes(termo)) ||
+                (cpfTermo.length >= 3 && normalizarCPF(r.cpf).includes(cpfTermo))
+            );
+        });
+
+        document.getElementById('total_regs').textContent = filtrados.length;
+        const box = document.getElementById('lista_registros');
+        if (!filtrados.length) {
+            box.innerHTML = '<small style="color:var(--muted);">Nenhum registro encontrado.</small>';
+            return;
+        }
+
+        box.innerHTML = filtrados.map((r) => `
+            <div class="list-item">
+                <strong>${escapeHTML(r.nome || 'Sem nome')}</strong>
+                ${r.vulgo ? `<span class="badge" style="margin-left:6px;">${escapeHTML(r.vulgo)}</span>` : ''}
+                <small style="display:block; color:var(--muted); margin-top:4px;">
+                    ${r.nome_mae ? `Mãe: ${escapeHTML(r.nome_mae)} | ` : ''}CPF: ${escapeHTML(r.cpf || 'não informado')} | 🕒 ${escapeHTML(new Date(r.data_abordagem).toLocaleString('pt-BR'))}
+                </small>
+                <small style="display:block; color:var(--muted);">📍 ${escapeHTML(r.local_abordagem || 'não informado')}</small>
+                <small style="display:block; color:var(--accent);">Assinatura: ${escapeHTML(r.ultimo_operador || 'não informado')}</small>
+                <div class="item-actions">
+                    <button type="button" class="btn btn-accent btn-small" onclick="abrirEdicao('${escapeHTML(r.id)}')">✏️ Editar</button>
+                    <button type="button" class="btn btn-danger btn-small" onclick="removerRegistro('${escapeHTML(r.id)}', '${escapeHTML(r.nome || '')}')">🗑️ Remover</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function abrirEdicao(id) {
+        const r = registrosCache.find((item) => String(item.id) === String(id));
+        if (!r) return;
+        document.getElementById('edit_id').value = r.id;
+        document.getElementById('edit_nome').value = r.nome || '';
+        document.getElementById('edit_mae').value = r.nome_mae || '';
+        document.getElementById('edit_cpf').value = r.cpf || '';
+        document.getElementById('edit_vulgo').value = r.vulgo || '';
+        document.getElementById('edit_data').value = toInputDatetime(r.data_abordagem);
+        document.getElementById('edit_local').value = r.local_abordagem || '';
+        document.getElementById('edit_obs').value = r.observacoes || '';
+        document.getElementById('modal_editar').classList.add('open');
+    }
+
+    function fecharModal() {
+        document.getElementById('modal_editar').classList.remove('open');
+    }
+
+    function fecharModalBackdrop(e) {
+        if (e.target.id === 'modal_editar') fecharModal();
+    }
+
+    document.getElementById('form_editar').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btn_salvar_edit');
+        const id = document.getElementById('edit_id').value;
+        const dataLocal = document.getElementById('edit_data').value;
+        const dataISO = dataLocal ? new Date(dataLocal).toISOString() : new Date().toISOString();
+        const localTexto = document.getElementById('edit_local').value.trim();
+
+        const atual = registrosCache.find((item) => String(item.id) === String(id));
+        const locaisAnteriores = Array.isArray(atual?.historico_locais) ? atual.historico_locais : [];
+        const historicoLocais = [
+            { data_hora: dataISO, local: localTexto, operador: ASSINATURA_ADMIN },
+            ...locaisAnteriores
+        ];
+
+        const payload = {
+            nome: document.getElementById('edit_nome').value.trim(),
+            nome_mae: document.getElementById('edit_mae').value.trim() || null,
+            cpf: normalizarCPF(document.getElementById('edit_cpf').value) || null,
+            vulgo: document.getElementById('edit_vulgo').value.trim() || null,
+            data_abordagem: dataISO,
+            local_abordagem: localTexto,
+            observacoes: document.getElementById('edit_obs').value.trim() || null,
+            historico_locais: historicoLocais,
+            ultimo_operador: ASSINATURA_ADMIN
+        };
+
+        btn.disabled = true;
+        try {
+            await supabaseFetch(`abordagens?id=eq.${encodeURIComponent(id)}`, {
+                method: 'PATCH',
+                body: JSON.stringify(payload)
+            });
+            fecharModal();
+            await carregarRegistros();
+        } catch (err) {
+            alert(err.message);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    async function removerRegistro(id, nome) {
+        if (!confirm(`Remover permanentemente a abordagem de "${nome || 'registro'}"?`)) return;
+        try {
+            await supabaseFetch(`abordagens?id=eq.${encodeURIComponent(id)}`, {
+                method: 'DELETE'
+            });
+            await carregarRegistros();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    async function carregarTudo() {
+        await Promise.all([carregarOperadores(), carregarRegistros()]);
+    }
+
+    (async function init() {
+        const s = await obterSessaoValida();
+        if (!ehAdmin(s || sessao)) {
+            document.getElementById('acesso_negado').style.display = 'block';
+            return;
+        }
+        document.getElementById('painel_admin').style.display = 'block';
+        await carregarTudo();
+    })();
+</script>
+</body>
+</html>

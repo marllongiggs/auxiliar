@@ -364,7 +364,8 @@
                 eventos.push({
                     data_hora: r.data_abordagem || r.created_at || new Date().toISOString(),
                     local: r.local_abordagem || 'não informado',
-                    operador: r.ultimo_operador || ''
+                    operador: r.ultimo_operador || '',
+                    observacoes: r.observacoes || ''
                 });
             }
             const extras = Array.isArray(r.historico_locais) ? r.historico_locais : [];
@@ -373,7 +374,8 @@
                     eventos.push({
                         data_hora: ev.data_hora || r.data_abordagem || new Date().toISOString(),
                         local: ev.local || 'não informado',
-                        operador: ev.operador || r.ultimo_operador || ''
+                        operador: ev.operador || r.ultimo_operador || '',
+                        observacoes: ev.observacoes || r.observacoes || ''
                     });
                 }
             }
@@ -605,7 +607,6 @@
             <div><strong>CPF:</strong> ${escapeHTML(item.cpf || 'não informado')}</div>
             <div><strong>Data/Hora:</strong> ${escapeHTML(new Date(item.data_abordagem).toLocaleString('pt-BR'))}</div>
             <div><strong>Local:</strong> ${escapeHTML(item.local_abordagem || 'não informado')}</div>
-            <div><strong>Observações:</strong> ${escapeHTML(item.observacoes || 'sem observações adicionais')}</div>
         `;
 
         const locaisConsolidados = montarHistoricoLocaisConsolidado(item);
@@ -617,6 +618,7 @@
                 <div class="historico-pessoa-item">
                     <strong>🕒 ${escapeHTML(new Date(ev.data_hora).toLocaleString('pt-BR'))}</strong>
                     <small style="display:block; color:var(--muted); margin-top:4px;">📍 ${escapeHTML(ev.local)}</small>
+                    ${ev.observacoes ? `<small style="display:block; color:var(--text, #e5e7eb); margin-top:4px;">📝 Obs.: ${escapeHTML(ev.observacoes)}</small>` : ''}
                     ${ev.operador ? `<small style="display:block; color:var(--accent); margin-top:4px;">✍️ Assinatura: ${escapeHTML(ev.operador)}</small>` : ''}
                 </div>
             `).join('')
@@ -699,6 +701,7 @@
         const dataLocal = document.getElementById('ab_data').value;
         const dataISO = dataLocal ? new Date(dataLocal).toISOString() : new Date().toISOString();
         const localTexto = document.getElementById('ab_local').value.trim();
+        const obsTexto = document.getElementById('ab_obs').value.trim() || null;
 
         if (!file) {
             alert('A foto do abordado é obrigatória para catalogar.');
@@ -724,7 +727,12 @@
             const locaisAnteriores = Array.isArray(registroAnterior?.historico_locais)
                 ? registroAnterior.historico_locais
                 : [];
-            const entradaAtual = { data_hora: dataISO, local: localTexto, operador };
+            const entradaAtual = {
+                data_hora: dataISO,
+                local: localTexto,
+                operador,
+                observacoes: obsTexto || ''
+            };
             const chaveAtual = chaveEventoLocal(entradaAtual);
             const locaisAnterioresFiltrados = locaisAnteriores.filter(
                 (ev) => chaveEventoLocal(ev) !== chaveAtual
@@ -738,7 +746,7 @@
                 vulgo: vulgoTexto,
                 data_abordagem: dataISO,
                 local_abordagem: localTexto,
-                observacoes: document.getElementById('ab_obs').value.trim() || null,
+                observacoes: obsTexto,
                 foto_path: fotoPath,
                 historico_locais: historicoLocaisAtualizado,
                 ultimo_operador: operador

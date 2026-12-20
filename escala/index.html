@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f1115">
     <title>Escala de Plantão</title>
     <link rel="stylesheet" href="../style.css">
 </head>
@@ -16,16 +17,16 @@
     <div class="card">
         <div class="row">
             <div class="form-group">
-                <label>Data do 1º Plantão</label>
+                <label for="data_inicio">Data do 1º Plantão</label>
                 <input type="date" id="data_inicio">
             </div>
             <div class="form-group">
-                <label>Horário de Início</label>
+                <label for="hora_inicio">Horário de Início</label>
                 <input type="time" id="hora_inicio" value="07:00">
             </div>
         </div>
         <div class="form-group">
-            <label>Regime de Escala</label>
+            <label for="tipo_escala">Regime de Escala</label>
             <select id="tipo_escala">
                 <option value="24,72">24/72 (24h serviço / 72h folga)</option>
                 <option value="12,36">12/36 (12h serviço / 36h folga)</option>
@@ -33,16 +34,16 @@
             </select>
         </div>
         <div class="form-group">
-            <label>Quantos próximos plantões calcular?</label>
+            <label for="qtd_plantoes">Quantos próximos plantões calcular?</label>
             <input type="number" id="qtd_plantoes" value="10" min="1" max="60">
         </div>
-        <button class="btn btn-primary" onclick="calcularEscala()">Calcular e Classificar</button>
+        <button type="button" class="btn btn-primary" onclick="calcularEscala()">Calcular e Classificar</button>
     </div>
 
     <div class="card" id="resultado_card" style="display:none;">
         <label>Próximos Dias de Plantão</label>
         <div id="lista_plantoes" class="output-box"></div>
-        <button class="btn btn-whatsapp" onclick="enviarEscalaZap()">📤 Enviar Escala no WhatsApp</button>
+        <button type="button" class="btn btn-whatsapp" onclick="enviarEscalaZap()">📤 Enviar Escala no WhatsApp</button>
     </div>
 </div>
 
@@ -50,30 +51,53 @@
 <script>
     let textoEscalaGerado = '';
 
-    // Carregar última escala salva
-    const salvo = JSON.parse(localStorage.getItem('auxiliar_escala') || 'null');
-    if (salvo) {
-        document.getElementById('data_inicio').value = salvo.data;
-        document.getElementById('hora_inicio').value = salvo.hora;
-        document.getElementById('tipo_escala').value = salvo.tipo;
+    // Carregar última escala salva com segurança
+    try {
+        const salvo = JSON.parse(localStorage.getItem('auxiliar_escala') || 'null');
+        if (salvo && salvo.data) {
+            document.getElementById('data_inicio').value = salvo.data;
+            if (salvo.hora) document.getElementById('hora_inicio').value = salvo.hora;
+            if (salvo.tipo) document.getElementById('tipo_escala').value = salvo.tipo;
+        }
+    } catch {
+        localStorage.removeItem('auxiliar_escala');
+    }
+
+    function classificarDia(dateObj) {
+        const dia = dateObj.getDay();
+        if (dia === 0 || dia === 6) return 'Fim de semana';
+        return 'Dia útil';
+    }
+
+    function classificarTurno(horaStr) {
+        const horaNum = Number((horaStr || '07:00').split(':')[0]);
+        return (horaNum >= 6 && horaNum < 18) ? 'Diurno' : 'Noturno';
     }
 
     function calcularEscala() {
         const data = document.getElementById('data_inicio').value;
         const hora = document.getElementById('hora_inicio').value;
         const tipo = document.getElementById('tipo_escala').value;
-        const qtd = parseInt(document.getElementById('qtd_plantoes').value) || 10;
+        const qtdBruta = parseInt(document.getElementById('qtd_plantoes').value, 10);
+        const qtd = Number.isFinite(qtdBruta) ? Math.min(Math.max(qtdBruta, 1), 60) : 10;
 
         if (!data || !hora) return alert('Informe a data e o horário de início.');
+
+        const inicio = new Date(`${data}T${hora}:00`);
+        if (Number.isNaN(inicio.getTime())) return alert('Data ou horário inválido.');
 
         localStorage.setItem('auxiliar_escala', JSON.stringify({ data, hora, tipo }));
 
         const [trab, folga] = tipo.split(',').map(Number);
         const cicloHoras = trab + folga;
-        let inicio = new Date(`${data}T${hora}:00`);
-
         const diasSemana = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-        let linhas = [`*📅 ESCALA DE PLANTÃO (${trab}/${folga})*`, `Início base: ${inicio.toLocaleDateString('pt-BR')} às ${hora}`, ''];
+        const agora = new Date();
+
+        const linhas = [
+            `*📅 ESCALA DE PLANTÃO (${trab}/${folga})*`,
+            `Início base: ${inicio.toLocaleDateString('pt-BR')} às ${hora}`,
+            ''
+        ];
 
         for (let i = 0; i < qtd; i++) {
             const pInicio = new Date(inicio.getTime() + (i * cicloHoras * 3600000));
@@ -83,7 +107,11 @@
             const hIni = pInicio.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
             const hFim = pFim.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-            linhas.push(`• *${i + 1}º Plantão:* ${dataStr} (${diaSem}) | ${hIni} às ${hFim}`);
+            const tipoDia = classificarDia(pInicio);
+            const turno = classificarTurno(hIni);
+            const statusTempo = pFim < agora ? 'Concluído' : (pInicio <= agora ? 'Em andamento' : 'Futuro');
+
+            linhas.push(`• *${i + 1}º Plantão:* ${dataStr} (${diaSem}) | ${hIni} às ${hFim} — ${tipoDia} / ${turno} [${statusTempo}]`);
         }
 
         textoEscalaGerado = linhas.join('\n');
@@ -92,8 +120,12 @@
     }
 
     function enviarEscalaZap() {
-        if (!textoEscalaGerado) return;
-        abrirWhatsApp(textoEscalaGerado);
+        if (!textoEscalaGerado) return alert('Calcule a escala primeiro.');
+        if (typeof abrirWhatsApp === 'function') {
+            abrirWhatsApp(textoEscalaGerado);
+        } else {
+            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(textoEscalaGerado)}`, '_blank', 'noopener,noreferrer');
+        }
     }
 </script>
 </body>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f1115">
+    <title>Assistente de Relato (IA)</title>
+    <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>🤖 Relato (I.A.)</h1>
+        <a href="../" class="btn-voltar">⬅ Voltar</a>
+    </header>
+
+    <div class="card">
+        <div class="row">
+            <div class="form-group">
+                <label for="r_natureza">Natureza da Ocorrência *</label>
+                <input type="text" id="r_natureza" placeholder="Ex: Perturbação, Furto, Apoio">
+            </div>
+            <div class="form-group">
+                <label for="r_hora">Hora de Chegada da VTR *</label>
+                <input type="time" id="r_hora">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="r_local">Logradouro / Local Exato *</label>
+            <input type="text" id="r_local" placeholder="Rua, nº, bairro, ponto de referência">
+        </div>
+
+        <div class="form-group">
+            <label for="r_autor">Dados do Autor (nome, qualificação, características)</label>
+            <textarea id="r_autor" placeholder="Opcional / Se houver"></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="r_vitima">Dados da Vítima</label>
+            <textarea id="r_vitima" placeholder="Opcional / Se houver"></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="r_testemunha">Dados da Testemunha</label>
+            <textarea id="r_testemunha" placeholder="Opcional / Se houver"></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="r_dinamica">Dinâmica dos Fatos (O que aconteceu, como encontrou) *</label>
+            <textarea id="r_dinamica" placeholder="Descreva objetivamente os fatos..."></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="r_providencias">Providências Adotadas</label>
+            <textarea id="r_providencias" placeholder="Ex: Encaminhado à DEPAC, orientação às partes..."></textarea>
+        </div>
+
+        <button type="button" id="btn_gerar_ia" class="btn btn-accent" onclick="gerarRelatoIA()">✨ Gerar Relato com I.A. (Gemini)</button>
+        <button type="button" class="btn btn-secondary" onclick="copiarPromptExterno()">📋 Copiar Dados + Prompt (IA Externa)</button>
+        <button type="button" id="btn_salvar_oco" class="btn btn-primary" onclick="salvarOcorrencia()">💾 Salvar Ocorrência no Supabase</button>
+    </div>
+
+    <div class="card" id="box_resultado" style="display:none;">
+        <label for="r_resultado_ia">Relato Gerado pela I.A.</label>
+        <textarea id="r_resultado_ia" style="min-height: 180px;"></textarea>
+        <button type="button" class="btn btn-whatsapp" onclick="enviarRelatoZap()">📤 Enviar Relato no WhatsApp</button>
+    </div>
+</div>
+
+<script src="../config.js"></script>
+<script>
+    function montarDadosFormulario() {
+        return {
+            natureza: document.getElementById('r_natureza').value.trim(),
+            hora_chegada: document.getElementById('r_hora').value,
+            logradouro: document.getElementById('r_local').value.trim(),
+            autor_dados: document.getElementById('r_autor').value.trim(),
+            vitima_dados: document.getElementById('r_vitima').value.trim(),
+            testemunha_dados: document.getElementById('r_testemunha').value.trim(),
+            dinamica_fatos: document.getElementById('r_dinamica').value.trim(),
+            providencias: document.getElementById('r_providencias').value.trim()
+        };
+    }
+
+    function montarPrompt(d) {
+        return `Atue como um redator jurídico-operacional da Guarda Civil Metropolitana.
+Com base EXCLUSIVAMENTE nos dados abaixo, elabore APENAS o RELATO DA OCORRÊNCIA (não faça cabeçalho, não faça relatório gerencial, não invente fatos).
+Use linguagem técnica, formal, impessoal, em terceira pessoa, clara, objetiva e à prova de erros.
+
+- Natureza: ${d.natureza || 'Não informada'}
+- Hora da chegada da viatura: ${d.hora_chegada || 'Não informada'}
+- Logradouro: ${d.logradouro || 'Não informado'}
+- Autor: ${d.autor_dados || 'Não informado/Não houve'}
+- Vítima: ${d.vitima_dados || 'Não informada/Não houve'}
+- Testemunha: ${d.testemunha_dados || 'Não informada/Não houve'}
+- Dinâmica dos fatos: ${d.dinamica_fatos}
+- Providências adotadas: ${d.providencias || 'Não informadas'}`;
+    }
+
+    async function gerarRelatoIA() {
+        const d = montarDadosFormulario();
+        if (!d.natureza || !d.logradouro || !d.dinamica_fatos) {
+            return alert('Preencha pelo menos Natureza, Logradouro e Dinâmica dos Fatos.');
+        }
+
+        const apiKey = typeof getGeminiKey === 'function' ? getGeminiKey() : '';
+        if (!apiKey) {
+            return alert('Configure sua chave da API Google na tela inicial primeiro!');
+        }
+
+        const btn = document.getElementById('btn_gerar_ia');
+        const box = document.getElementById('box_resultado');
+        const out = document.getElementById('r_resultado_ia');
+        btn.disabled = true;
+        box.style.display = 'block';
+        out.value = 'Gerando relato com Gemini...';
+
+        try {
+            const res = await fetch(CONFIG.GEMINI_ENDPOINT, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': apiKey
+                },
+                body: JSON.stringify({
+                    model: CONFIG.GEMINI_MODEL,
+                    input: montarPrompt(d)
+                })
+            });
+
+            if (!res.ok) {
+                const err = await res.text();
+                throw new Error(`Erro Gemini (${res.status}): ${err}`);
+            }
+
+            const data = await res.json();
+            const texto =
+                data?.outputs?.[0]?.text ||
+                data?.output_text ||
+                data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+                JSON.stringify(data, null, 2);
+
+            out.value = texto;
+        } catch (e) {
+            out.value = '';
+            alert(e.message);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function copiarPromptExterno() {
+        const d = montarDadosFormulario();
+        const textoPrompt = montarPrompt(d);
+        try {
+            await navigator.clipboard.writeText(textoPrompt);
+            alert('Dados + Prompt copiados! Agora é só colar na IA externa.');
+        } catch {
+            window.prompt('Copie manualmente:', textoPrompt);
+        }
+    }
+
+    async function salvarOcorrencia() {
+        const d = montarDadosFormulario();
+        if (!d.natureza || !d.logradouro || !d.dinamica_fatos) {
+            return alert('Preencha os campos obrigatórios antes de salvar.');
+        }
+        d.relato_ia = document.getElementById('r_resultado_ia').value.trim();
+
+        const btn = document.getElementById('btn_salvar_oco');
+        btn.disabled = true;
+        try {
+            await supabaseFetch('ocorrencias', {
+                method: 'POST',
+                body: JSON.stringify(d)
+            });
+            alert('Ocorrência salva com sucesso no Supabase!');
+        } catch (e) {
+            alert(e.message);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function enviarRelatoZap() {
+        const relato = document.getElementById('r_resultado_ia').value.trim();
+        if (!relato) return alert('Gere ou escreva o relato antes de enviar.');
+        abrirWhatsApp(`*📄 RELATO DE OCORRÊNCIA*\n\n${relato}`);
+    }
+</script>
+</body>
+</html>

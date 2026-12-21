@@ -48,6 +48,27 @@
             color: var(--accent, #f59e0b);
             margin-left: 6px;
         }
+        .admin-tabs {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+        .tab-btn {
+            background: #0b0d12;
+            color: #d1d5db;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 10px;
+            padding: 9px 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .tab-btn.active {
+            background: rgba(245, 158, 11, 0.18);
+            color: #fbbf24;
+            border-color: #f59e0b;
+            box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25);
+        }
         .toolbar-row {
             display: flex;
             gap: 8px;
@@ -182,6 +203,9 @@
             background: #07080b;
             border: 1px dashed rgba(255, 255, 255, 0.18);
         }
+        .section-highlight {
+            border-color: rgba(245, 158, 11, 0.55) !important;
+        }
     </style>
 </head>
 <body>
@@ -199,55 +223,26 @@
     </div>
 
     <div id="painel_admin" style="display:none;">
-        <!-- 0. RESUMO GERAL -->
-        <div class="card">
-            <label>Panorama Geral (Todas as Contas)</label>
-            <div class="stats-grid">
-                <div class="stat-box">
-                    <strong id="kpi_ocorrencias">0</strong>
-                    <small>Ocorrências registradas</small>
-                </div>
-                <div class="stat-box">
-                    <strong id="kpi_contas">0</strong>
-                    <small>Contas autorizadas (GCM)</small>
-                </div>
-                <div class="stat-box">
-                    <strong id="kpi_pendentes_auth">0</strong>
-                    <small>Bloqueadas / Pendentes</small>
-                </div>
-                <div class="stat-box">
-                    <strong id="kpi_viaturas">0</strong>
-                    <small>Movimentações de VTR</small>
-                </div>
-                <div class="stat-box">
-                    <strong id="kpi_abordagens">0</strong>
-                    <small>Abordagens catalogadas</small>
-                </div>
-            </div>
-        </div>
+        <nav class="admin-tabs" aria-label="Seções do painel">
+            <button type="button" id="tab_usuarios" class="tab-btn active" onclick="selecionarAba('usuarios')">
+                👥 Usuários (<span id="tab_badge_usuarios">0</span>)
+            </button>
+            <button type="button" id="tab_operacional" class="tab-btn" onclick="selecionarAba('operacional')">
+                📊 Operacional &amp; Dados
+            </button>
+            <button type="button" id="tab_todas" class="tab-btn" onclick="selecionarAba('todas')">
+                🗂️ Tudo
+            </button>
+        </nav>
 
-        <!-- 1. BACKUP COMPLETO -->
-        <div class="card">
-            <label>1. Backup Geral do Sistema</label>
-            <small style="display:block; color:var(--muted); margin-bottom:10px;">
-                Exporta abordagens, ocorrências, histórico de viaturas e relação de contas.
-            </small>
-            <div class="toolbar-row">
-                <button type="button" class="btn btn-primary btn-small" onclick="baixarBackupJSON()">💾 Backup JSON Completo</button>
-                <button type="button" class="btn btn-secondary btn-small" onclick="baixarBackupCSV()">📊 Backup CSV (Abordagens)</button>
-                <button type="button" class="btn btn-secondary btn-small" onclick="carregarTudo()">🔄 Recarregar Tudo</button>
-            </div>
-            <small id="status_backup" style="display:block; margin-top:8px; color:var(--muted);"></small>
-        </div>
-
-        <!-- 2. AUTORIZAÇÃO DE ACESSO GCM + RELAÇÃO DE CONTAS -->
-        <div class="card">
-            <label>2. Autorização de Acesso (GCM) e Contas Cadastradas (<span id="total_contas_rel">0</span>)</label>
+        <!-- ABA USUÁRIOS -->
+        <div id="secao_usuarios" class="card section-highlight">
+            <label>Usuários Cadastrados &amp; Autorização GCM (<span id="total_contas_rel">0</span>)</label>
             <small style="display:block; color:var(--muted); margin-top:4px;">
-                Exibe contas do Supabase Auth (via RPC), da whitelist e de registros. Apenas e-mails ativos passam no RLS.
+                Lista consolidada de contas do Supabase Auth (RPC), whitelist e registros. Apenas e-mails ativos passam no RLS.
             </small>
 
-            <form id="form_operador" style="margin-top:8px;">
+            <form id="form_operador" style="margin-top:10px;">
                 <div class="row">
                     <div class="form-group">
                         <label for="op_email">E-mail do Operador *</label>
@@ -261,6 +256,7 @@
                 <div class="item-actions">
                     <button type="submit" id="btn_add_op" class="btn btn-success btn-small">✅ Autorizar / Salvar Operador</button>
                     <button type="button" class="btn btn-secondary btn-small" onclick="toggleLoteAutorizacao()">📋 Autorização em Lote</button>
+                    <button type="button" class="btn btn-secondary btn-small" onclick="carregarTudo()">🔄 Atualizar Lista</button>
                 </div>
             </form>
 
@@ -274,7 +270,7 @@
 
             <div class="toolbar-row" style="margin-top:12px;">
                 <input type="text" id="filtro_contas" placeholder="Buscar por e-mail ou assinatura..." oninput="renderOperadores()">
-                <select id="filtro_auth_status" onchange="renderOperadores()" style="max-width:190px;">
+                <select id="filtro_auth_status" onchange="renderOperadores()" style="max-width:210px;">
                     <option value="todas">Todas as contas</option>
                     <option value="autorizados">Autorizados (Ativos)</option>
                     <option value="nao_autorizados">Bloqueados / Pendentes</option>
@@ -285,60 +281,98 @@
             <div id="lista_operadores" style="margin-top:10px;"></div>
         </div>
 
-        <!-- 3. HISTÓRICO DE VIATURAS LEVANTADAS E BAIXADAS -->
-        <div class="card">
-            <label>3. Histórico de Viaturas Levantadas e Baixadas (<span id="total_viaturas">0</span>)</label>
-            <div class="toolbar-row" style="margin-top:8px;">
-                <input type="text" id="filtro_viaturas" placeholder="Filtrar por prefixo, operador ou tipo..." oninput="renderViaturas()">
-                <select id="filtro_vtr_tipo" onchange="renderViaturas()" style="max-width:170px;">
-                    <option value="todas">Todas</option>
-                    <option value="levantada">Levantadas</option>
-                    <option value="baixada">Baixadas</option>
-                </select>
-                <button type="button" class="btn btn-danger btn-small" onclick="limparTodasViaturas()">🗑️ Apagar Todo Histórico VTR</button>
+        <!-- ABA OPERACIONAL -->
+        <div id="secao_operacional" style="display:none;">
+            <div class="card">
+                <label>Panorama Geral (Todas as Contas)</label>
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <strong id="kpi_ocorrencias">0</strong>
+                        <small>Ocorrências registradas</small>
+                    </div>
+                    <div class="stat-box">
+                        <strong id="kpi_contas">0</strong>
+                        <small>Contas autorizadas (GCM)</small>
+                    </div>
+                    <div class="stat-box">
+                        <strong id="kpi_pendentes_auth">0</strong>
+                        <small>Bloqueadas / Pendentes</small>
+                    </div>
+                    <div class="stat-box">
+                        <strong id="kpi_viaturas">0</strong>
+                        <small>Movimentações de VTR</small>
+                    </div>
+                    <div class="stat-box">
+                        <strong id="kpi_abordagens">0</strong>
+                        <small>Abordagens catalogadas</small>
+                    </div>
+                </div>
             </div>
-            <small id="status_viaturas" style="display:block; margin-top:8px; color:var(--muted);"></small>
-            <div id="lista_viaturas" style="margin-top:10px;"></div>
-        </div>
 
-        <!-- 4. GERENCIAR ABORDAGENS SALVAS -->
-        <div class="card">
-            <label>4. Abordagens Salvas — Editar / Remover (<span id="total_regs">0</span>)</label>
-            <div class="toolbar-row" style="margin-top:8px;">
-                <input type="text" id="filtro_regs" placeholder="Filtrar por nome, mãe, CPF, vulgo ou local..." oninput="renderRegistros()">
-                <button type="button" class="btn btn-secondary btn-small" onclick="document.getElementById('filtro_regs').value=''; renderRegistros();">Limpar</button>
-                <button type="button" class="btn btn-danger btn-small" onclick="limparTodasAbordagens()">🗑️ Apagar Todas Abordagens</button>
+            <div class="card">
+                <label>1. Backup Geral do Sistema</label>
+                <small style="display:block; color:var(--muted); margin-bottom:10px;">
+                    Exporta abordagens, ocorrências, histórico de viaturas e relação de contas.
+                </small>
+                <div class="toolbar-row">
+                    <button type="button" class="btn btn-primary btn-small" onclick="baixarBackupJSON()">💾 Backup JSON Completo</button>
+                    <button type="button" class="btn btn-secondary btn-small" onclick="baixarBackupCSV()">📊 Backup CSV (Abordagens)</button>
+                    <button type="button" class="btn btn-secondary btn-small" onclick="carregarTudo()">🔄 Recarregar Tudo</button>
+                </div>
+                <small id="status_backup" style="display:block; margin-top:8px; color:var(--muted);"></small>
             </div>
-            <div id="lista_registros" style="margin-top:10px;"></div>
-        </div>
 
-        <!-- 5. GERENCIAR OCORRÊNCIAS SALVAS -->
-        <div class="card">
-            <label>5. Ocorrências Salvas — Remover (<span id="total_ocorrencias">0</span>)</label>
-            <div class="toolbar-row" style="margin-top:8px;">
-                <input type="text" id="filtro_ocorrencias" placeholder="Filtrar por natureza, local, autor, vítima ou ID..." oninput="renderOcorrencias()">
-                <select id="filtro_ocorrencia_status" onchange="renderOcorrencias()" style="max-width:170px;">
-                    <option value="todas">Todas</option>
-                    <option value="finalizado">Finalizadas</option>
-                    <option value="em_andamento">Em andamento</option>
-                </select>
-                <button type="button" class="btn btn-secondary btn-small" onclick="limparFiltroOcorrencias()">Limpar</button>
-                <button type="button" class="btn btn-danger btn-small" onclick="limparOcorrenciasFiltradas()">🗑️ Apagar Filtradas</button>
-                <button type="button" class="btn btn-danger-strong btn-small" onclick="limparTodasOcorrencias()">☢️ Apagar Todas</button>
+            <div class="card">
+                <label>3. Histórico de Viaturas Levantadas e Baixadas (<span id="total_viaturas">0</span>)</label>
+                <div class="toolbar-row" style="margin-top:8px;">
+                    <input type="text" id="filtro_viaturas" placeholder="Filtrar por prefixo, operador ou tipo..." oninput="renderViaturas()">
+                    <select id="filtro_vtr_tipo" onchange="renderViaturas()" style="max-width:170px;">
+                        <option value="todas">Todas</option>
+                        <option value="levantada">Levantadas</option>
+                        <option value="baixada">Baixadas</option>
+                    </select>
+                    <button type="button" class="btn btn-danger btn-small" onclick="limparTodasViaturas()">🗑️ Apagar Todo Histórico VTR</button>
+                </div>
+                <small id="status_viaturas" style="display:block; margin-top:8px; color:var(--muted);"></small>
+                <div id="lista_viaturas" style="margin-top:10px;"></div>
             </div>
-            <small id="status_ocorrencias" style="display:block; margin-top:8px; color:var(--muted);"></small>
-            <div id="lista_ocorrencias" style="margin-top:10px;"></div>
-        </div>
 
-        <!-- 6. ZONA CRÍTICA DE EXCLUSÃO -->
-        <div class="card danger-zone">
-            <label style="color:#fca5a5;">6. Zona Crítica — Reset Operacional de Dados</label>
-            <small style="display:block; color:#fecaca; margin-bottom:10px;">
-                Remove permanentemente todas as ocorrências, abordagens e movimentações de viaturas do banco.
-            </small>
-            <button type="button" class="btn btn-danger-strong btn-small" onclick="resetarTodosDadosSistema()">
-                ☢️ Apagar Todos os Dados Operacionais
-            </button>
+            <div class="card">
+                <label>4. Abordagens Salvas — Editar / Remover (<span id="total_regs">0</span>)</label>
+                <div class="toolbar-row" style="margin-top:8px;">
+                    <input type="text" id="filtro_regs" placeholder="Filtrar por nome, mãe, CPF, vulgo ou local..." oninput="renderRegistros()">
+                    <button type="button" class="btn btn-secondary btn-small" onclick="document.getElementById('filtro_regs').value=''; renderRegistros();">Limpar</button>
+                    <button type="button" class="btn btn-danger btn-small" onclick="limparTodasAbordagens()">🗑️ Apagar Todas Abordagens</button>
+                </div>
+                <div id="lista_registros" style="margin-top:10px;"></div>
+            </div>
+
+            <div class="card">
+                <label>5. Ocorrências Salvas — Remover (<span id="total_ocorrencias">0</span>)</label>
+                <div class="toolbar-row" style="margin-top:8px;">
+                    <input type="text" id="filtro_ocorrencias" placeholder="Filtrar por natureza, local, autor, vítima ou ID..." oninput="renderOcorrencias()">
+                    <select id="filtro_ocorrencia_status" onchange="renderOcorrencias()" style="max-width:170px;">
+                        <option value="todas">Todas</option>
+                        <option value="finalizado">Finalizadas</option>
+                        <option value="em_andamento">Em andamento</option>
+                    </select>
+                    <button type="button" class="btn btn-secondary btn-small" onclick="limparFiltroOcorrencias()">Limpar</button>
+                    <button type="button" class="btn btn-danger btn-small" onclick="limparOcorrenciasFiltradas()">🗑️ Apagar Filtradas</button>
+                    <button type="button" class="btn btn-danger-strong btn-small" onclick="limparTodasOcorrencias()">☢️ Apagar Todas</button>
+                </div>
+                <small id="status_ocorrencias" style="display:block; margin-top:8px; color:var(--muted);"></small>
+                <div id="lista_ocorrencias" style="margin-top:10px;"></div>
+            </div>
+
+            <div class="card danger-zone">
+                <label style="color:#fca5a5;">6. Zona Crítica — Reset Operacional de Dados</label>
+                <small style="display:block; color:#fecaca; margin-bottom:10px;">
+                    Remove permanentemente todas as ocorrências, abordagens e movimentações de viaturas do banco.
+                </small>
+                <button type="button" class="btn btn-danger-strong btn-small" onclick="resetarTodosDadosSistema()">
+                    ☢️ Apagar Todos os Dados Operacionais
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -405,6 +439,30 @@
     let ocorrenciasCache = [];
     let viaturasCache = [];
     let tabelaViaturasAtiva = 'viaturas_historico';
+
+    function selecionarAba(aba) {
+        const secUsuarios = document.getElementById('secao_usuarios');
+        const secOperacional = document.getElementById('secao_operacional');
+        const btnU = document.getElementById('tab_usuarios');
+        const btnO = document.getElementById('tab_operacional');
+        const btnT = document.getElementById('tab_todas');
+
+        [btnU, btnO, btnT].forEach((b) => b.classList.remove('active'));
+
+        if (aba === 'operacional') {
+            secUsuarios.style.display = 'none';
+            secOperacional.style.display = 'block';
+            btnO.classList.add('active');
+        } else if (aba === 'todas') {
+            secUsuarios.style.display = 'block';
+            secOperacional.style.display = 'block';
+            btnT.classList.add('active');
+        } else {
+            secUsuarios.style.display = 'block';
+            secOperacional.style.display = 'none';
+            btnU.classList.add('active');
+        }
+    }
 
     function escapeHTML(str) {
         return String(str ?? '')
@@ -609,6 +667,7 @@
         const autorizadas = contas.filter((c) => c.ativo).length;
         const bloqueadas = contas.filter((c) => !c.ativo).length;
 
+        document.getElementById('tab_badge_usuarios').textContent = contas.length;
         document.getElementById('kpi_ocorrencias').textContent = ocorrenciasCache.length;
         document.getElementById('kpi_contas').textContent = autorizadas;
         document.getElementById('kpi_pendentes_auth').textContent = bloqueadas;
@@ -687,6 +746,7 @@
     async function carregarOperadores() {
         const status = document.getElementById('status_ops');
         let rpcOk = false;
+        let rpcErro = '';
 
         try {
             const rpcDados = await supabaseRpc('admin_listar_contas');
@@ -694,8 +754,9 @@
                 contasRpcCache = rpcDados;
                 rpcOk = true;
             }
-        } catch {
+        } catch (err) {
             contasRpcCache = [];
+            rpcErro = err.message;
         }
 
         const endpoints = [
@@ -704,6 +765,7 @@
             'operadores_autorizados'
         ];
 
+        let ultimoErro = '';
         for (const ep of endpoints) {
             try {
                 const dados = await supabaseFetch(ep);
@@ -711,19 +773,21 @@
                     operadoresCache = dados;
                     status.textContent = rpcOk
                         ? 'Contas sincronizadas com Auth (RPC) + whitelist.'
-                        : 'Exibindo whitelist (crie a RPC admin_listar_contas no SQL Editor para ver também contas Auth sem registro).';
+                        : 'Exibindo whitelist (rode a RPC admin_listar_contas no SQL Editor para incluir contas Auth sem registro).';
                     renderOperadores();
                     return;
                 }
-            } catch (_) {
-                // tenta próximo fallback
+            } catch (err) {
+                ultimoErro = err.message;
             }
         }
 
         operadoresCache = [];
-        status.textContent = rpcOk
-            ? 'Contas carregadas via RPC.'
-            : 'Tabela operadores_autorizados indisponível ou sem permissão RLS.';
+        if (rpcOk) {
+            status.textContent = 'Contas carregadas via RPC (sem leitura direta em operadores_autorizados).';
+        } else {
+            status.textContent = `Sem acesso a operadores_autorizados (${ultimoErro || 'RLS'}) e RPC indisponível (${rpcErro || 'não criada'}).`;
+        }
         renderOperadores();
     }
 
@@ -740,6 +804,7 @@
         });
 
         document.getElementById('total_contas_rel').textContent = todas.length;
+        document.getElementById('tab_badge_usuarios').textContent = todas.length;
 
         const box = document.getElementById('lista_operadores');
         if (!filtradas.length) {
@@ -756,6 +821,8 @@
             if (op.ultimo_login) metaParts.push(`Último login: ${new Date(op.ultimo_login).toLocaleDateString('pt-BR')}`);
             if (op.autorizado_em) metaParts.push(`Atualizado: ${new Date(op.autorizado_em).toLocaleDateString('pt-BR')}${op.autorizado_por ? ` (${op.autorizado_por})` : ''}`);
 
+            const temRegistro = Boolean(op.cadastrado && (op.id || op.email));
+
             return `
                 <div class="list-item">
                     <strong>${escapeHTML(op.nome_assinatura)}</strong>
@@ -764,12 +831,12 @@
                     <small style="display:block; color:var(--muted); margin-top:4px;">${escapeHTML(op.email)}</small>
                     ${metaParts.length ? `<small style="display:block; color:var(--muted);">${escapeHTML(metaParts.join(' • '))}</small>` : ''}
                     <div class="item-actions">
-                        ${op.cadastrado && op.id ? `
-                            <button type="button" class="btn ${op.ativo ? 'btn-secondary' : 'btn-success'} btn-small" onclick="alternarStatusOperador('${escapeHTML(op.id)}', '${escapeHTML(op.email)}', ${!op.ativo})">
-                                ${op.ativo ? '🚫 Revogar Acesso' : '✅ Autorizar Acesso'}
+                        ${temRegistro ? `
+                            <button type="button" class="btn ${op.ativo ? 'btn-secondary' : 'btn-success'} btn-small" onclick="alternarStatusOperador('${escapeHTML(op.id || '')}', '${escapeHTML(op.email)}', ${!op.ativo})">
+                                ${op.ativo ? '🚫 Revogar / Suspender' : '✅ Autorizar Acesso'}
                             </button>
                             ${protegido ? '' : `
-                                <button type="button" class="btn btn-danger btn-small" onclick="removerOperador('${escapeHTML(op.id)}', '${escapeHTML(op.email)}')">
+                                <button type="button" class="btn btn-danger btn-small" onclick="removerOperador('${escapeHTML(op.id || '')}', '${escapeHTML(op.email)}')">
                                     Remover
                                 </button>
                             `}
@@ -800,18 +867,21 @@
             return;
         }
         try {
+            const filtro = id
+                ? `id=eq.${encodeURIComponent(id)}`
+                : `email=eq.${encodeURIComponent(String(email || '').toLowerCase())}`;
             const payload = {
                 ativo: Boolean(novoStatus),
                 autorizado_por: ASSINATURA_ADMIN,
                 autorizado_em: new Date().toISOString()
             };
             try {
-                await supabaseFetch(`operadores_autorizados?id=eq.${encodeURIComponent(id)}`, {
+                await supabaseFetch(`operadores_autorizados?${filtro}`, {
                     method: 'PATCH',
                     body: JSON.stringify(payload)
                 });
             } catch {
-                await supabaseFetch(`operadores_autorizados?id=eq.${encodeURIComponent(id)}`, {
+                await supabaseFetch(`operadores_autorizados?${filtro}`, {
                     method: 'PATCH',
                     body: JSON.stringify({ ativo: Boolean(novoStatus) })
                 });
@@ -830,7 +900,10 @@
         }
         if (!confirm(`Remover o operador ${email} da lista autorizada?`)) return;
         try {
-            await supabaseFetch(`operadores_autorizados?id=eq.${encodeURIComponent(id)}`, {
+            const filtro = id
+                ? `id=eq.${encodeURIComponent(id)}`
+                : `email=eq.${encodeURIComponent(String(email || '').toLowerCase())}`;
+            await supabaseFetch(`operadores_autorizados?${filtro}`, {
                 method: 'DELETE'
             });
             await carregarOperadores();
@@ -1276,6 +1349,7 @@
             return;
         }
         document.getElementById('painel_admin').style.display = 'block';
+        selecionarAba('usuarios');
         await carregarTudo();
     })();
 </script>

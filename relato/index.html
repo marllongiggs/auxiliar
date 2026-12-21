@@ -50,6 +50,24 @@
             border-radius: 8px;
             margin-bottom: 16px;
         }
+        .vtr-lock-box {
+            border: 1px solid rgba(251, 192, 45, 0.35);
+            background: rgba(251, 192, 45, 0.06);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+        }
+        .vtr-lock-box.sem-vtr {
+            border-color: rgba(239, 68, 68, 0.55);
+            background: rgba(127, 29, 29, 0.16);
+        }
+        .vtr-locked-input {
+            background: rgba(255, 255, 255, 0.05) !important;
+            color: var(--accent, #fbc02d) !important;
+            font-weight: 700;
+            cursor: not-allowed;
+            opacity: 0.95;
+        }
         .status-ba-banner {
             display: flex;
             justify-content: space-between;
@@ -112,6 +130,18 @@
         <div class="status-ba-banner">
             <span id="ba_status_badge">🟡 Novo B.A. (Rascunho não salvo)</span>
             <small id="ba_sync_info" style="color:var(--muted);"></small>
+        </div>
+
+        <!-- VÍNCULO OBRIGATÓRIO E BLOQUEADO COM A VIATURA ATIVA DO OPERADOR -->
+        <div id="vtr_lock_card" class="vtr-lock-box sem-vtr">
+            <div class="section-header-inline" style="margin-bottom:6px;">
+                <label for="r_vtr_prefixo" style="margin:0;">🔒 Prefixo da Viatura do Operador (Bloqueado)</label>
+                <a href="../viatura/" class="btn btn-accent btn-small" style="text-decoration:none;">🚓 Gerenciar Viatura</a>
+            </div>
+            <input type="text" id="r_vtr_prefixo" class="vtr-locked-input" readonly aria-readonly="true" tabindex="-1" placeholder="Nenhuma viatura levantada">
+            <small id="status_vtr_vinculo" style="display:block; margin-top:6px; color:var(--muted);">
+                Para alterar o prefixo, acesse a aba de Viaturas, baixe a viatura atual e levante outra.
+            </small>
         </div>
 
         <div class="row">
@@ -367,7 +397,58 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
     let statusAtualBA = 'em_andamento';
     let fotosSalvasPaths = [];
     let fotosNovasPendentes = [];
+    let vtrAtivaOperador = null;
+    let vtrSalvaNoBA = null;
     const signedUrlCache = new Map();
+
+    function lerViaturaAtivaStorage() {
+        try {
+            const raw = localStorage.getItem('auxiliar_vtr_ativa');
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || !String(parsed.prefixo || '').trim()) return null;
+            if (parsed.status && String(parsed.status).toLowerCase() === 'baixada') return null;
+            return parsed;
+        } catch {
+            return null;
+        }
+    }
+
+    function obterPrefixoBloqueado() {
+        const ativa = lerViaturaAtivaStorage();
+        if (ativa?.prefixo) return String(ativa.prefixo).trim();
+        if (ocorrenciaIdAtual && vtrSalvaNoBA?.prefixo) return String(vtrSalvaNoBA.prefixo).trim();
+        return '';
+    }
+
+    function sincronizarVinculoViatura() {
+        vtrAtivaOperador = lerViaturaAtivaStorage();
+        const card = document.getElementById('vtr_lock_card');
+        const input = document.getElementById('r_vtr_prefixo');
+        const status = document.getElementById('status_vtr_vinculo');
+
+        const prefixoAtivo = vtrAtivaOperador?.prefixo ? String(vtrAtivaOperador.prefixo).trim() : '';
+        const prefixoEfetivo = obterPrefixoBloqueado();
+
+        input.value = prefixoEfetivo;
+        input.readOnly = true;
+        input.setAttribute('readonly', 'readonly');
+
+        if (prefixoAtivo) {
+            card.classList.remove('sem-vtr');
+            const eq = [
+                vtrAtivaOperador.motorista ? `Mot: ${vtrAtivaOperador.motorista}` : null,
+                vtrAtivaOperador.comandante ? `Cmt: ${vtrAtivaOperador.comandante}` : null
+            ].filter(Boolean).join(' | ');
+            status.textContent = `Viatura ativa vinculada${eq ? ` (${eq})` : ''}. Não editável aqui — para trocar, baixe na aba Viaturas e levante outra.`;
+        } else if (ocorrenciaIdAtual && prefixoEfetivo) {
+            card.classList.add('sem-vtr');
+            status.textContent = `Nenhuma VTR aberta no momento; exibindo prefixo histórico deste B.A. (${prefixoEfetivo}). Levante uma VTR na aba Viaturas para salvar ou enviar.`;
+        } else {
+            card.classList.add('sem-vtr');
+            status.textContent = 'Nenhuma viatura levantada. Acesse Viaturas para levantar uma VTR antes de gerar o relato ou salvar.';
+        }
+    }
 
     function gerarIdUnico() {
         if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -856,7 +937,15 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
     }
 
     function montarDadosFormulario() {
+        sincronizarVinculoViatura();
+        const vtrPrefixo = vtrAtivaOperador?.prefixo
+            ? String(vtrAtivaOperador.prefixo).trim()
+            : (ocorrenciaIdAtual && vtrSalvaNoBA?.prefixo ? String(vtrSalvaNoBA.prefixo).trim() : '');
+
         return {
+            viatura_prefixo: vtrPrefixo,
+            viatura_id: vtrAtivaOperador?.id || vtrSalvaNoBA?.id || null,
+            viatura_ativa: Boolean(vtrAtivaOperador?.prefixo),
             natureza: document.getElementById('r_natureza').value.trim(),
             hora_chegada: document.getElementById('r_hora').value.trim(),
             logradouro: document.getElementById('r_local').value.trim(),
@@ -871,6 +960,10 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
     }
 
     function validarObrigatorios(d, isRascunho = false) {
+        if (!d.viatura_ativa) {
+            alert('Nenhuma viatura ativa encontrada. Vá na aba de Viaturas, levante uma VTR e retorne ao relato.');
+            return false;
+        }
         if (isRascunho) {
             if (!d.natureza && !d.logradouro && !d.dinamica_fatos && !obterTextoRelatoAtual()) {
                 alert('Preencha ao menos Natureza, Logradouro, Dinâmica ou Relato para salvar o rascunho.');
@@ -890,6 +983,7 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
             INSTRUCAO_IA_EXTERNA,
             '',
             'DADOS FORNECIDOS:',
+            d.viatura_prefixo ? `Prefixo da VTR do operador: ${d.viatura_prefixo}` : null,
             d.natureza ? `Natureza: ${d.natureza}` : null,
             d.hora_chegada ? `Hora de chegada da VTR: ${d.hora_chegada}` : null,
             d.logradouro ? `Local: ${d.logradouro}` : null,
@@ -969,7 +1063,15 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
                 d.viaturas_apoio.length ? `Viatura(s) de apoio: ${formatarApoios(d.viaturas_apoio)}` : ''
             ].filter(Boolean).join('\n\n');
 
+            const viaturaVinculo = {
+                id: d.viatura_id,
+                prefixo: d.viatura_prefixo,
+                motorista: vtrAtivaOperador?.motorista || vtrSalvaNoBA?.motorista || null,
+                comandante: vtrAtivaOperador?.comandante || vtrSalvaNoBA?.comandante || null
+            };
+
             const dadosExtras = {
+                viatura_operador: viaturaVinculo,
                 autores: d.autores,
                 vitimas: d.vitimas,
                 testemunhas: d.testemunhas,
@@ -980,6 +1082,7 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
             const relatoFinal = obterTextoRelatoAtual();
 
             const payload = {
+                viatura_prefixo: d.viatura_prefixo,
                 natureza: d.natureza || 'Em andamento',
                 hora_chegada: d.hora_chegada || null,
                 logradouro: d.logradouro || null,
@@ -1047,8 +1150,10 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
                 }
             }
 
+            vtrSalvaNoBA = viaturaVinculo;
             statusAtualBA = statusDesejado;
-            atualizarBannerStatus(`Salvo às ${new Date().toLocaleTimeString('pt-BR')}`);
+            sincronizarVinculoViatura();
+            atualizarBannerStatus(`Salvo às ${new Date().toLocaleTimeString('pt-BR')} • VTR ${d.viatura_prefixo}`);
             alert(statusDesejado === 'finalizado'
                 ? 'B.A. finalizado e salvo com sucesso!'
                 : 'Ocorrência salva previamente (Em andamento). Você pode continuar editando ou buscar em Consultas.');
@@ -1071,6 +1176,7 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
             const item = Array.isArray(dados) ? dados[0] : null;
             if (!item) {
                 atualizarBannerStatus('B.A. não encontrado.');
+                sincronizarVinculoViatura();
                 return;
             }
 
@@ -1078,6 +1184,16 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
             statusAtualBA = item.status || 'em_andamento';
 
             const extras = item.dados_extras || {};
+            if (extras.viatura_operador?.prefixo || item.viatura_prefixo) {
+                vtrSalvaNoBA = {
+                    id: extras.viatura_operador?.id || null,
+                    prefixo: extras.viatura_operador?.prefixo || item.viatura_prefixo,
+                    motorista: extras.viatura_operador?.motorista || null,
+                    comandante: extras.viatura_operador?.comandante || null
+                };
+            }
+            sincronizarVinculoViatura();
+
             const temExtrasEstruturados =
                 Array.isArray(extras.veiculos) || Array.isArray(extras.viaturas_apoio);
 
@@ -1140,9 +1256,20 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
     function enviarRelatoZap() {
         const relato = obterTextoRelatoAtual();
         if (!relato) return alert('Cole ou escreva o relato antes de enviar.');
-        abrirWhatsApp(`*📄 RELATO DE OCORRÊNCIA*\n\n${relato}`);
+        const prefixo = obterPrefixoBloqueado();
+        const cabecalho = prefixo ? `*📄 RELATO DE OCORRÊNCIA — ${prefixo}*` : '*📄 RELATO DE OCORRÊNCIA*';
+        abrirWhatsApp(`${cabecalho}\n\n${relato}`);
     }
 
+    window.addEventListener('storage', (e) => {
+        if (!e.key || e.key === 'auxiliar_vtr_ativa') sincronizarVinculoViatura();
+    });
+    window.addEventListener('focus', sincronizarVinculoViatura);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) sincronizarVinculoViatura();
+    });
+
+    sincronizarVinculoViatura();
     if (ocorrenciaIdAtual) {
         carregarOcorrenciaParaEdicao(ocorrenciaIdAtual);
     } else {

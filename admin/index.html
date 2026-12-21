@@ -91,6 +91,11 @@
             color: #fecaca;
             border: 1px solid #ef4444;
         }
+        .btn-success {
+            background: #166534;
+            color: #dcfce7;
+            border: 1px solid #22c55e;
+        }
         .vtr-pill {
             display: inline-block;
             padding: 2px 8px;
@@ -119,6 +124,11 @@
             color: #fbbf24;
             border: 1px solid rgba(245, 158, 11, 0.35);
         }
+        .status-pill-blocked {
+            background: rgba(239, 68, 68, 0.18);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.4);
+        }
         .relato-preview {
             margin-top: 6px;
             padding: 8px 10px;
@@ -131,6 +141,13 @@
         .danger-zone {
             border: 1px solid rgba(239, 68, 68, 0.45);
             background: rgba(127, 29, 29, 0.16);
+        }
+        .auth-lote-box {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px dashed rgba(255, 255, 255, 0.16);
         }
     </style>
 </head>
@@ -159,7 +176,11 @@
                 </div>
                 <div class="stat-box">
                     <strong id="kpi_contas">0</strong>
-                    <small>Contas / Operadores</small>
+                    <small>Contas autorizadas (GCM)</small>
+                </div>
+                <div class="stat-box">
+                    <strong id="kpi_pendentes_auth">0</strong>
+                    <small>Bloqueadas / Pendentes</small>
                 </div>
                 <div class="stat-box">
                     <strong id="kpi_viaturas">0</strong>
@@ -186,9 +207,13 @@
             <small id="status_backup" style="display:block; margin-top:8px; color:var(--muted);"></small>
         </div>
 
-        <!-- 2. RELAÇÃO DE CONTAS + OCORRÊNCIAS POR CONTA -->
+        <!-- 2. AUTORIZAÇÃO DE ACESSO GCM + RELAÇÃO DE CONTAS -->
         <div class="card">
-            <label>2. Relação de Contas e Ocorrências por Conta (<span id="total_contas_rel">0</span>)</label>
+            <label>2. Autorização de Acesso (GCM) e Ocorrências por Conta (<span id="total_contas_rel">0</span>)</label>
+            <small style="display:block; color:var(--muted); margin-top:4px;">
+                Apenas e-mails autorizados/ativos entram no sistema e passam no RLS do Supabase.
+            </small>
+
             <form id="form_operador" style="margin-top:8px;">
                 <div class="row">
                     <div class="form-group">
@@ -200,8 +225,29 @@
                         <input type="text" id="op_assinatura" required placeholder="Ex.: GCM R. Sena">
                     </div>
                 </div>
-                <button type="submit" id="btn_add_op" class="btn btn-accent btn-small">➕ Adicionar / Atualizar Operador</button>
+                <div class="item-actions">
+                    <button type="submit" id="btn_add_op" class="btn btn-success btn-small">✅ Autorizar / Salvar Operador</button>
+                    <button type="button" class="btn btn-secondary btn-small" onclick="toggleLoteAutorizacao()">📋 Autorização em Lote</button>
+                </div>
             </form>
+
+            <div id="box_lote_auth" class="auth-lote-box" style="display:none;">
+                <label for="lote_auth_texto" style="font-size:0.85rem;">Autorizar vários e-mails de uma vez (um por linha: <code>email; assinatura</code>)</label>
+                <textarea id="lote_auth_texto" style="min-height:90px; margin-top:6px;" placeholder="gcm.silva@dominio.com; GCM Silva&#10;gcm.souza@dominio.com; GCM Souza"></textarea>
+                <div class="item-actions">
+                    <button type="button" id="btn_aplicar_lote" class="btn btn-accent btn-small" onclick="autorizarEmLote()">🚀 Autorizar Lista</button>
+                </div>
+            </div>
+
+            <div class="toolbar-row" style="margin-top:12px;">
+                <input type="text" id="filtro_contas" placeholder="Buscar por e-mail ou assinatura..." oninput="renderOperadores()">
+                <select id="filtro_auth_status" onchange="renderOperadores()" style="max-width:190px;">
+                    <option value="todas">Todas as contas</option>
+                    <option value="autorizados">Autorizados (Ativos)</option>
+                    <option value="nao_autorizados">Bloqueados / Pendentes</option>
+                </select>
+            </div>
+
             <small id="status_ops" style="display:block; margin-top:8px; color:var(--muted);"></small>
             <div id="lista_operadores" style="margin-top:10px;"></div>
         </div>
@@ -427,17 +473,130 @@
         return String(raw).trim().toLowerCase();
     }
 
-    function atualizarKPIs() {
-        const contasSet = new Set(operadoresCache.map((op) => String(op.email || '').trim().toLowerCase()).filter(Boolean));
-        ocorrenciasCache.forEach((o) => {
-            const k = extrairChaveContaOcorrencia(o);
-            if (k && k !== 'sem_identificacao') contasSet.add(k);
+    function montarMapaContas() {
+        const contagemPorConta = new Map();
+        for (const o of ocorrenciasCache) {
+            const chave = extrairChaveContaOcorrencia(o);
+            if (chave && chave !== 'sem_identificacao') {
+                contagemPorConta.set(chave, (contagemPorConta.get(chave) || 0) + 1);
+            }
+        }
+
+        const contasMapa = new Map();
+        for (const op of operadoresCache) {
+            const email = String(op.email || '').trim().toLowerCase();
+            if (!email) continue;
+            contasMapa.set(email, {
+                id: op.id,
+                email,
+                nome_assinatura: op.nome_assinatura || 'Operador',
+                ativo: op.ativo !== false,
+                cadastrado: true,
+                autorizado_em: op.autorizado_em || op.criado_em || null,
+                autorizado_por: op.autorizado_por || null,
+                ocorrencias: contagemPorConta.get(email) || 0
+            });
+        }
+
+        for (const [chave, qtd] of contagemPorConta.entries()) {
+            if (!contasMapa.has(chave)) {
+                contasMapa.set(chave, {
+                    id: null,
+                    email: chave,
+                    nome_assinatura: 'Pendente de autorização',
+                    ativo: false,
+                    cadastrado: false,
+                    autorizado_em: null,
+                    autorizado_por: null,
+                    ocorrencias: qtd
+                });
+            }
+        }
+
+        return Array.from(contasMapa.values()).sort((a, b) => {
+            if (a.ativo !== b.ativo) return a.ativo ? 1 : -1;
+            return b.ocorrencias - a.ocorrencias;
         });
+    }
+
+    function atualizarKPIs() {
+        const contas = montarMapaContas();
+        const autorizadas = contas.filter((c) => c.ativo).length;
+        const bloqueadas = contas.filter((c) => !c.ativo).length;
 
         document.getElementById('kpi_ocorrencias').textContent = ocorrenciasCache.length;
-        document.getElementById('kpi_contas').textContent = contasSet.size || operadoresCache.length;
+        document.getElementById('kpi_contas').textContent = autorizadas;
+        document.getElementById('kpi_pendentes_auth').textContent = bloqueadas;
         document.getElementById('kpi_viaturas').textContent = viaturasCache.length;
         document.getElementById('kpi_abordagens').textContent = registrosCache.length;
+    }
+
+    async function upsertOperadorAutorizado(email, assinatura, ativo = true) {
+        const emailNorm = String(email || '').trim().toLowerCase();
+        const assinaturaNorm = String(assinatura || emailNorm.split('@')[0] || 'Operador').trim();
+        const payloadCompleto = {
+            email: emailNorm,
+            nome_assinatura: assinaturaNorm,
+            ativo: Boolean(ativo),
+            autorizado_por: ASSINATURA_ADMIN,
+            autorizado_em: new Date().toISOString()
+        };
+
+        try {
+            await supabaseFetch('operadores_autorizados?on_conflict=email', {
+                method: 'POST',
+                headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' },
+                body: JSON.stringify(payloadCompleto)
+            });
+        } catch {
+            const { autorizado_por, autorizado_em, ...payloadBase } = payloadCompleto;
+            await supabaseFetch('operadores_autorizados?on_conflict=email', {
+                method: 'POST',
+                headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' },
+                body: JSON.stringify(payloadBase)
+            });
+        }
+    }
+
+    function toggleLoteAutorizacao() {
+        const box = document.getElementById('box_lote_auth');
+        box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    }
+
+    async function autorizarEmLote() {
+        const raw = document.getElementById('lote_auth_texto').value || '';
+        const linhas = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        if (!linhas.length) return alert('Informe ao menos um e-mail para autorizar.');
+
+        const btn = document.getElementById('btn_aplicar_lote');
+        btn.disabled = true;
+        let ok = 0;
+        let falhas = 0;
+
+        try {
+            for (const linha of linhas) {
+                const partes = linha.split(/[;,|\t]/).map((p) => p.trim());
+                const email = (partes[0] || '').toLowerCase();
+                const assinatura = partes[1] || email.split('@')[0] || 'Operador GCM';
+                if (!email.includes('@')) {
+                    falhas += 1;
+                    continue;
+                }
+                try {
+                    await upsertOperadorAutorizado(email, assinatura, true);
+                    ok += 1;
+                } catch {
+                    falhas += 1;
+                }
+            }
+
+            document.getElementById('lote_auth_texto').value = '';
+            await carregarOperadores();
+            atualizarKPIs();
+            alert(`Autorização em lote concluída: ${ok} autorizado(s)${falhas ? `, ${falhas} falha(s)` : ''}.`);
+        } finally {
+            btn.disabled = false;
+        }
     }
 
     async function carregarOperadores() {
@@ -454,89 +613,92 @@
     }
 
     function renderOperadores() {
-        const contagemPorConta = new Map();
-        let semIdentificacao = 0;
+        const termo = normalizarTexto(document.getElementById('filtro_contas')?.value || '');
+        const filtroStatus = document.getElementById('filtro_auth_status')?.value || 'todas';
 
-        for (const o of ocorrenciasCache) {
-            const chave = extrairChaveContaOcorrencia(o);
-            if (chave === 'sem_identificacao') {
-                semIdentificacao += 1;
-            } else {
-                contagemPorConta.set(chave, (contagemPorConta.get(chave) || 0) + 1);
-            }
-        }
+        const todas = montarMapaContas();
+        const filtradas = todas.filter((op) => {
+            if (filtroStatus === 'autorizados' && !op.ativo) return false;
+            if (filtroStatus === 'nao_autorizados' && op.ativo) return false;
+            if (!termo) return true;
+            return normalizarTexto(`${op.email} ${op.nome_assinatura}`).includes(termo);
+        });
 
-        const contasMapa = new Map();
-        for (const op of operadoresCache) {
-            const email = String(op.email || '').trim().toLowerCase();
-            if (!email) continue;
-            contasMapa.set(email, {
-                id: op.id,
-                email,
-                nome_assinatura: op.nome_assinatura || 'Operador',
-                ativo: op.ativo !== false,
-                cadastrado: true,
-                ocorrencias: contagemPorConta.get(email) || 0
-            });
-        }
-
-        for (const [chave, qtd] of contagemPorConta.entries()) {
-            if (!contasMapa.has(chave)) {
-                contasMapa.set(chave, {
-                    id: null,
-                    email: chave,
-                    nome_assinatura: 'Conta nos registros',
-                    ativo: true,
-                    cadastrado: false,
-                    ocorrencias: qtd
-                });
-            }
-        }
-
-        const lista = Array.from(contasMapa.values()).sort((a, b) => b.ocorrencias - a.ocorrencias);
-        document.getElementById('total_contas_rel').textContent = lista.length;
+        document.getElementById('total_contas_rel').textContent = todas.length;
 
         const box = document.getElementById('lista_operadores');
-        if (!lista.length) {
-            box.innerHTML = '<small style="color:var(--muted);">Nenhuma conta encontrada.</small>';
+        if (!filtradas.length) {
+            box.innerHTML = '<small style="color:var(--muted);">Nenhuma conta encontrada para o filtro selecionado.</small>';
             return;
         }
 
-        const avisoSemId = semIdentificacao > 0
-            ? `<small style="display:block; color:var(--muted); margin-bottom:8px;">Observação: ${semIdentificacao} ocorrência(s) sem coluna de e-mail/operador vinculada (contabilizadas no total geral acima).</small>`
-            : '';
-
-        box.innerHTML = avisoSemId + lista.map((op) => {
+        box.innerHTML = filtradas.map((op) => {
             const protegido = op.email === ADMIN_EMAIL.toLowerCase();
+            const statusClasse = op.ativo ? 'status-pill-ok' : 'status-pill-blocked';
+            const statusTexto = op.ativo ? 'Autorizado (GCM)' : (op.cadastrado ? 'Bloqueado' : 'Pendente');
+            const authInfo = op.autorizado_em
+                ? ` • Atualizado: ${new Date(op.autorizado_em).toLocaleDateString('pt-BR')}${op.autorizado_por ? ` por ${op.autorizado_por}` : ''}`
+                : '';
+
             return `
                 <div class="list-item">
                     <strong>${escapeHTML(op.nome_assinatura)}</strong>
-                    <span class="badge" style="margin-left:6px;">${op.ativo ? 'Ativo' : 'Inativo'}</span>
+                    <span class="vtr-pill ${statusClasse}">${statusTexto}</span>
                     <span class="badge" style="margin-left:6px;">${op.ocorrencias} ocorrência(s)</span>
-                    <small style="display:block; color:var(--muted); margin-top:4px;">${escapeHTML(op.email)}</small>
-                    ${op.cadastrado ? `
-                        <div class="item-actions">
-                            <button type="button" class="btn btn-secondary btn-small" onclick="alternarStatusOperador('${escapeHTML(op.id)}', ${!op.ativo})">
-                                ${op.ativo ? 'Desativar' : 'Ativar'}
+                    <small style="display:block; color:var(--muted); margin-top:4px;">${escapeHTML(op.email)}${escapeHTML(authInfo)}</small>
+                    <div class="item-actions">
+                        ${op.cadastrado ? `
+                            <button type="button" class="btn ${op.ativo ? 'btn-secondary' : 'btn-success'} btn-small" onclick="alternarStatusOperador('${escapeHTML(op.id)}', '${escapeHTML(op.email)}', ${!op.ativo})">
+                                ${op.ativo ? '🚫 Revogar Acesso' : '✅ Autorizar Acesso'}
                             </button>
                             ${protegido ? '' : `
                                 <button type="button" class="btn btn-danger btn-small" onclick="removerOperador('${escapeHTML(op.id)}', '${escapeHTML(op.email)}')">
                                     Remover
                                 </button>
                             `}
-                        </div>
-                    ` : ''}
+                        ` : `
+                            <button type="button" class="btn btn-success btn-small" onclick="autorizarContaPendente('${escapeHTML(op.email)}')">
+                                ✅ Autorizar Agora
+                            </button>
+                        `}
+                    </div>
                 </div>
             `;
         }).join('');
     }
 
-    async function alternarStatusOperador(id, novoStatus) {
+    async function autorizarContaPendente(email) {
         try {
-            await supabaseFetch(`operadores_autorizados?id=eq.${encodeURIComponent(id)}`, {
-                method: 'PATCH',
-                body: JSON.stringify({ ativo: Boolean(novoStatus) })
-            });
+            await upsertOperadorAutorizado(email, email.split('@')[0] || 'Operador GCM', true);
+            await carregarOperadores();
+            atualizarKPIs();
+        } catch (err) {
+            alert(err.message);
+        }
+    }
+
+    async function alternarStatusOperador(id, email, novoStatus) {
+        if (String(email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase() && !novoStatus) {
+            alert('A conta principal M.Costa não pode ser bloqueada.');
+            return;
+        }
+        try {
+            const payload = {
+                ativo: Boolean(novoStatus),
+                autorizado_por: ASSINATURA_ADMIN,
+                autorizado_em: new Date().toISOString()
+            };
+            try {
+                await supabaseFetch(`operadores_autorizados?id=eq.${encodeURIComponent(id)}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify(payload)
+                });
+            } catch {
+                await supabaseFetch(`operadores_autorizados?id=eq.${encodeURIComponent(id)}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ ativo: Boolean(novoStatus) })
+                });
+            }
             await carregarOperadores();
             atualizarKPIs();
         } catch (err) {
@@ -569,18 +731,11 @@
 
         btn.disabled = true;
         try {
-            await supabaseFetch('operadores_autorizados?on_conflict=email', {
-                method: 'POST',
-                headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' },
-                body: JSON.stringify({
-                    email,
-                    nome_assinatura: assinatura,
-                    ativo: true
-                })
-            });
+            await upsertOperadorAutorizado(email, assinatura, true);
             e.target.reset();
             await carregarOperadores();
             atualizarKPIs();
+            alert(`Operador ${email} autorizado com sucesso!`);
         } catch (err) {
             alert(err.message);
         } finally {

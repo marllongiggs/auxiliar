@@ -3,11 +3,42 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0f1115">
+    <meta name="theme-color" content="#050608">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Admin (M.Costa) — Auxiliar Operacional</title>
     <link rel="stylesheet" href="../style.css">
     <style>
+        :root {
+            --bg: #050608;
+            --card: #0e1015;
+            --card-2: #141820;
+            --text: #f3f4f6;
+            --muted: #9ca3af;
+            --accent: #f59e0b;
+            --border: rgba(255, 255, 255, 0.11);
+        }
+        html, body {
+            background: #050608 !important;
+            color: var(--text);
+        }
+        .container {
+            background: transparent;
+        }
+        .card, .list-item {
+            background: #0e1015 !important;
+            border: 1px solid var(--border);
+        }
+        .list-item {
+            background: #090b0f !important;
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 8px;
+        }
+        input, select, textarea {
+            background: #07080b !important;
+            color: #f9fafb !important;
+            border: 1px solid rgba(255, 255, 255, 0.16) !important;
+        }
         .admin-badge {
             display: inline-block;
             padding: 3px 8px;
@@ -35,8 +66,8 @@
         .stat-box {
             padding: 12px;
             border-radius: 10px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: #07080b;
+            border: 1px solid rgba(255, 255, 255, 0.09);
         }
         .stat-box strong {
             display: block;
@@ -55,7 +86,7 @@
         .modal-backdrop {
             position: fixed;
             inset: 0;
-            background: rgba(0, 0, 0, 0.78);
+            background: rgba(0, 0, 0, 0.86);
             display: none;
             align-items: center;
             justify-content: center;
@@ -70,8 +101,8 @@
             max-width: 560px;
             max-height: 90vh;
             overflow-y: auto;
-            background: var(--card, #171a21);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: #0b0d12;
+            border: 1px solid rgba(255, 255, 255, 0.14);
             border-radius: 12px;
             padding: 16px;
         }
@@ -83,16 +114,17 @@
             margin-bottom: 12px;
         }
         .btn-danger {
-            background: #991b1b;
-            color: #fff;
+            background: #7f1d1d;
+            color: #fee2e2;
+            border: 1px solid rgba(248, 113, 113, 0.4);
         }
         .btn-danger-strong {
-            background: #7f1d1d;
+            background: #450a0a;
             color: #fecaca;
             border: 1px solid #ef4444;
         }
         .btn-success {
-            background: #166534;
+            background: #14532d;
             color: #dcfce7;
             border: 1px solid #22c55e;
         }
@@ -133,21 +165,22 @@
             margin-top: 6px;
             padding: 8px 10px;
             border-radius: 8px;
-            background: rgba(0, 0, 0, 0.25);
+            background: #050608;
+            border: 1px solid rgba(255, 255, 255, 0.08);
             font-size: 0.85rem;
             white-space: pre-wrap;
             overflow-wrap: anywhere;
         }
         .danger-zone {
-            border: 1px solid rgba(239, 68, 68, 0.45);
-            background: rgba(127, 29, 29, 0.16);
+            border: 1px solid rgba(239, 68, 68, 0.45) !important;
+            background: #140709 !important;
         }
         .auth-lote-box {
             margin-top: 10px;
             padding: 10px;
             border-radius: 10px;
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px dashed rgba(255, 255, 255, 0.16);
+            background: #07080b;
+            border: 1px dashed rgba(255, 255, 255, 0.18);
         }
     </style>
 </head>
@@ -209,9 +242,9 @@
 
         <!-- 2. AUTORIZAÇÃO DE ACESSO GCM + RELAÇÃO DE CONTAS -->
         <div class="card">
-            <label>2. Autorização de Acesso (GCM) e Ocorrências por Conta (<span id="total_contas_rel">0</span>)</label>
+            <label>2. Autorização de Acesso (GCM) e Contas Cadastradas (<span id="total_contas_rel">0</span>)</label>
             <small style="display:block; color:var(--muted); margin-top:4px;">
-                Apenas e-mails autorizados/ativos entram no sistema e passam no RLS do Supabase.
+                Exibe contas do Supabase Auth (via RPC), da whitelist e de registros. Apenas e-mails ativos passam no RLS.
             </small>
 
             <form id="form_operador" style="margin-top:8px;">
@@ -367,6 +400,7 @@
     const sessao = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
 
     let operadoresCache = [];
+    let contasRpcCache = [];
     let registrosCache = [];
     let ocorrenciasCache = [];
     let viaturasCache = [];
@@ -428,6 +462,32 @@
         URL.revokeObjectURL(url);
     }
 
+    async function supabaseRpc(fnName, params = {}) {
+        const session = await obterSessaoValida();
+        if (!session?.access_token) {
+            throw new Error('Sessão inválida ou expirada.');
+        }
+        const root = typeof getSupabaseRootUrl === 'function'
+            ? getSupabaseRootUrl()
+            : String(CONFIG.SUPABASE_URL || '').replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+
+        const res = await fetch(`${root}/rest/v1/rpc/${encodeURIComponent(fnName)}`, {
+            method: 'POST',
+            headers: {
+                'apikey': CONFIG.SUPABASE_KEY,
+                'Authorization': `Bearer ${session.access_token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(params)
+        });
+
+        if (!res.ok) {
+            const txt = await res.text().catch(() => '');
+            throw new Error(txt || `RPC ${fnName} HTTP ${res.status}`);
+        }
+        return await res.json();
+    }
+
     function baixarBackupJSON() {
         const carimbo = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
         const payload = {
@@ -439,6 +499,7 @@
             total_viaturas: viaturasCache.length,
             total_operadores: operadoresCache.length,
             operadores_autorizados: operadoresCache,
+            contas_auth_rpc: contasRpcCache,
             abordagens: registrosCache,
             ocorrencias: ocorrenciasCache,
             viaturas_historico: viaturasCache
@@ -483,17 +544,38 @@
         }
 
         const contasMapa = new Map();
+
+        for (const c of contasRpcCache) {
+            const email = String(c.email || '').trim().toLowerCase();
+            if (!email) continue;
+            contasMapa.set(email, {
+                id: null,
+                email,
+                nome_assinatura: c.nome_assinatura || (c.na_whitelist ? 'Operador' : 'Conta Auth (sem whitelist)'),
+                ativo: Boolean(c.ativo),
+                cadastrado: Boolean(c.na_whitelist),
+                no_auth: Boolean(c.auth_user_id),
+                email_confirmado: Boolean(c.email_confirmado),
+                ultimo_login: c.ultimo_login || null,
+                autorizado_em: c.autorizado_em || null,
+                autorizado_por: c.autorizado_por || null,
+                ocorrencias: contagemPorConta.get(email) || 0
+            });
+        }
+
         for (const op of operadoresCache) {
             const email = String(op.email || '').trim().toLowerCase();
             if (!email) continue;
+            const prev = contasMapa.get(email) || {};
             contasMapa.set(email, {
-                id: op.id,
+                ...prev,
+                id: op.id ?? prev.id ?? null,
                 email,
-                nome_assinatura: op.nome_assinatura || 'Operador',
+                nome_assinatura: op.nome_assinatura || prev.nome_assinatura || 'Operador',
                 ativo: op.ativo !== false,
                 cadastrado: true,
-                autorizado_em: op.autorizado_em || op.criado_em || null,
-                autorizado_por: op.autorizado_por || null,
+                autorizado_em: op.autorizado_em || op.criado_em || prev.autorizado_em || null,
+                autorizado_por: op.autorizado_por || prev.autorizado_por || null,
                 ocorrencias: contagemPorConta.get(email) || 0
             });
         }
@@ -506,6 +588,9 @@
                     nome_assinatura: 'Pendente de autorização',
                     ativo: false,
                     cadastrado: false,
+                    no_auth: false,
+                    email_confirmado: false,
+                    ultimo_login: null,
                     autorizado_em: null,
                     autorizado_por: null,
                     ocorrencias: qtd
@@ -601,14 +686,44 @@
 
     async function carregarOperadores() {
         const status = document.getElementById('status_ops');
+        let rpcOk = false;
+
         try {
-            const dados = await supabaseFetch('operadores_autorizados?order=criado_em.desc');
-            operadoresCache = Array.isArray(dados) ? dados : [];
-            status.textContent = '';
-        } catch (err) {
-            operadoresCache = [];
-            status.textContent = `Tabela operadores_autorizados indisponível ou sem permissão: ${err.message}`;
+            const rpcDados = await supabaseRpc('admin_listar_contas');
+            if (Array.isArray(rpcDados)) {
+                contasRpcCache = rpcDados;
+                rpcOk = true;
+            }
+        } catch {
+            contasRpcCache = [];
         }
+
+        const endpoints = [
+            'operadores_autorizados?order=criado_em.desc',
+            'operadores_autorizados?order=created_at.desc',
+            'operadores_autorizados'
+        ];
+
+        for (const ep of endpoints) {
+            try {
+                const dados = await supabaseFetch(ep);
+                if (Array.isArray(dados)) {
+                    operadoresCache = dados;
+                    status.textContent = rpcOk
+                        ? 'Contas sincronizadas com Auth (RPC) + whitelist.'
+                        : 'Exibindo whitelist (crie a RPC admin_listar_contas no SQL Editor para ver também contas Auth sem registro).';
+                    renderOperadores();
+                    return;
+                }
+            } catch (_) {
+                // tenta próximo fallback
+            }
+        }
+
+        operadoresCache = [];
+        status.textContent = rpcOk
+            ? 'Contas carregadas via RPC.'
+            : 'Tabela operadores_autorizados indisponível ou sem permissão RLS.';
         renderOperadores();
     }
 
@@ -636,18 +751,20 @@
             const protegido = op.email === ADMIN_EMAIL.toLowerCase();
             const statusClasse = op.ativo ? 'status-pill-ok' : 'status-pill-blocked';
             const statusTexto = op.ativo ? 'Autorizado (GCM)' : (op.cadastrado ? 'Bloqueado' : 'Pendente');
-            const authInfo = op.autorizado_em
-                ? ` • Atualizado: ${new Date(op.autorizado_em).toLocaleDateString('pt-BR')}${op.autorizado_por ? ` por ${op.autorizado_por}` : ''}`
-                : '';
+            const metaParts = [];
+            if (op.no_auth) metaParts.push(op.email_confirmado ? 'Auth confirmado' : 'Auth pendente');
+            if (op.ultimo_login) metaParts.push(`Último login: ${new Date(op.ultimo_login).toLocaleDateString('pt-BR')}`);
+            if (op.autorizado_em) metaParts.push(`Atualizado: ${new Date(op.autorizado_em).toLocaleDateString('pt-BR')}${op.autorizado_por ? ` (${op.autorizado_por})` : ''}`);
 
             return `
                 <div class="list-item">
                     <strong>${escapeHTML(op.nome_assinatura)}</strong>
                     <span class="vtr-pill ${statusClasse}">${statusTexto}</span>
                     <span class="badge" style="margin-left:6px;">${op.ocorrencias} ocorrência(s)</span>
-                    <small style="display:block; color:var(--muted); margin-top:4px;">${escapeHTML(op.email)}${escapeHTML(authInfo)}</small>
+                    <small style="display:block; color:var(--muted); margin-top:4px;">${escapeHTML(op.email)}</small>
+                    ${metaParts.length ? `<small style="display:block; color:var(--muted);">${escapeHTML(metaParts.join(' • '))}</small>` : ''}
                     <div class="item-actions">
-                        ${op.cadastrado ? `
+                        ${op.cadastrado && op.id ? `
                             <button type="button" class="btn ${op.ativo ? 'btn-secondary' : 'btn-success'} btn-small" onclick="alternarStatusOperador('${escapeHTML(op.id)}', '${escapeHTML(op.email)}', ${!op.ativo})">
                                 ${op.ativo ? '🚫 Revogar Acesso' : '✅ Autorizar Acesso'}
                             </button>

@@ -41,12 +41,21 @@ function salvarAuthSession(session) {
     }));
 }
 
+function setAuthSession(session) {
+    salvarAuthSession(session);
+}
+
 function limparSessaoLocal() {
     localStorage.removeItem(AUTH_STORAGE_KEY);
 }
 
 function isEmailAdmin(email) {
     return ADMIN_EMAILS.includes(String(email || '').trim().toLowerCase());
+}
+
+function isCurrentUserAdmin() {
+    const session = getAuthSession();
+    return isEmailAdmin(session?.user?.email);
 }
 
 async function fazerLogout(redirectUrl = '../login/', mensagem = '') {

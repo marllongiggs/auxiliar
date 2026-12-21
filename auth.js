@@ -58,6 +58,62 @@ function isCurrentUserAdmin() {
     return isEmailAdmin(session?.user?.email);
 }
 
+async function loginUsuario(email, password) {
+    const emailNorm = String(email || '').trim().toLowerCase();
+    const senha = String(password || '');
+    if (!emailNorm || !senha) {
+        throw new Error('Informe e-mail e senha.');
+    }
+
+    const res = await fetch(`${getSupabaseRootUrl()}/auth/v1/token?grant_type=password`, {
+        method: 'POST',
+        headers: {
+            'apikey': CONFIG.SUPABASE_KEY,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email: emailNorm, password: senha })
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.access_token) {
+        throw new Error(data?.error_description || data?.msg || data?.message || 'E-mail ou senha inválidos.');
+    }
+
+    // Valida whitelist antes de liberar o acesso
+    const autorizado = await verificarOperadorAutorizado(data);
+    if (!autorizado) {
+        limparSessaoLocal();
+        throw new Error('Acesso restrito a operadores autorizados da GCM. Sua conta não está ativa na lista de acesso.');
+    }
+
+    salvarAuthSession(data);
+    return getAuthSession();
+}
+
+async function cadastrarUsuario(email, password) {
+    const emailNorm = String(email || '').trim().toLowerCase();
+    const senha = String(password || '');
+    if (!emailNorm || !senha) {
+        throw new Error('Informe e-mail e senha.');
+    }
+
+    const res = await fetch(`${getSupabaseRootUrl()}/auth/v1/signup`, {
+        method: 'POST',
+        headers: {
+            'apikey': CONFIG.SUPABASE_KEY,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email: emailNorm, password: senha })
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        throw new Error(data?.error_description || data?.msg || data?.message || 'Não foi possível criar a conta.');
+    }
+
+    return data;
+}
+
 async function fazerLogout(redirectUrl = '../login/', mensagem = '') {
     const session = getAuthSession();
     try {

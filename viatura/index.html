@@ -6,6 +6,90 @@
     <meta name="theme-color" content="#0f1115">
     <title>Controle de Viatura</title>
     <link rel="stylesheet" href="../style.css">
+    <style>
+        .situacional-card {
+            border-left: 4px solid var(--accent, #fbc02d);
+            background: rgba(18, 20, 26, 0.94);
+        }
+        .situacional-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .status-ativa {
+            background: rgba(46, 125, 50, 0.25);
+            color: #81c784;
+            border: 1px solid rgba(129, 199, 132, 0.45);
+        }
+        .status-inativa {
+            background: rgba(154, 160, 173, 0.16);
+            color: #cbd5e1;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+        }
+        .situacional-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .situacional-box {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border, #2c313c);
+            border-radius: 8px;
+            padding: 9px 10px;
+        }
+        .situacional-box small {
+            display: block;
+            color: var(--muted);
+            font-size: 0.74rem;
+            text-transform: uppercase;
+        }
+        .situacional-box strong {
+            display: block;
+            margin-top: 2px;
+            font-size: 0.94rem;
+            color: var(--text);
+            overflow-wrap: anywhere;
+        }
+        .abast-mini-list {
+            display: grid;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .abast-mini-item {
+            background: rgba(251, 192, 45, 0.08);
+            border: 1px solid rgba(251, 192, 45, 0.28);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 0.84rem;
+        }
+        .historico-op-item {
+            background: rgba(18, 20, 26, 0.92);
+            border: 1px solid var(--border, #2c313c);
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            font-size: 0.86rem;
+        }
+        @media (max-width: 480px) {
+            .situacional-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
 </head>
 <body>
 <div class="container">
@@ -13,6 +97,17 @@
         <h1>🚓 Viatura</h1>
         <a href="../" class="btn-voltar">⬅ Voltar</a>
     </header>
+
+    <!-- PAINEL SITUACIONAL DA VIATURA ATIVA -->
+    <div class="card situacional-card" id="painel_situacional">
+        <div class="situacional-top">
+            <label style="margin:0;">📡 Painel Situacional da Viatura</label>
+            <span id="sit_badge" class="status-pill status-inativa">Sem VTR Ativa</span>
+        </div>
+        <div id="sit_conteudo">
+            <small style="color:var(--muted);">Nenhuma viatura levantada no momento. Utilize a aba <strong>Levantar</strong> para iniciar o ciclo.</small>
+        </div>
+    </div>
 
     <div class="tabs">
         <button type="button" class="tab-btn active" onclick="trocarAba('levantar', this)">Levantar</button>
@@ -129,17 +224,67 @@
         <button type="button" class="btn btn-danger" onclick="salvarBaixa()">Confirmar Baixa da Viatura</button>
         <button type="button" class="btn btn-whatsapp" onclick="enviarBaixaZap()">📤 Enviar Relatório de Baixa no WhatsApp</button>
     </div>
+
+    <!-- HISTÓRICO CONSOLIDADO DO OPERADOR -->
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+            <label style="margin:0;">🗂️ Histórico de Baixas do Operador</label>
+            <button type="button" class="btn btn-secondary btn-small" onclick="enviarUltimaBaixaZap()">📤 Última Baixa (Zap)</button>
+        </div>
+        <div id="historico_operador_lista">
+            <small style="color:var(--muted);">Nenhuma baixa registrada ainda.</small>
+        </div>
+    </div>
 </div>
 
 <script src="../config.js"></script>
+<script src="../auth.js"></script>
 <script>
+    const sessaoVtr = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
+
     let vtrAtiva = null;
+    let abastecimentosTurno = [];
+    let historicoOperador = [];
+    let ultimaBaixaMsg = localStorage.getItem('auxiliar_ultima_baixa_msg') || '';
+
     try {
         vtrAtiva = JSON.parse(localStorage.getItem('auxiliar_vtr_ativa') || 'null');
     } catch {
         localStorage.removeItem('auxiliar_vtr_ativa');
     }
-    let ultimaBaixaMsg = localStorage.getItem('auxiliar_ultima_baixa_msg') || '';
+
+    try {
+        abastecimentosTurno = JSON.parse(localStorage.getItem('auxiliar_vtr_abastecimentos') || '[]');
+        if (!Array.isArray(abastecimentosTurno)) abastecimentosTurno = [];
+    } catch {
+        abastecimentosTurno = [];
+    }
+
+    try {
+        historicoOperador = JSON.parse(localStorage.getItem('auxiliar_vtr_historico_operador') || '[]');
+        if (!Array.isArray(historicoOperador)) historicoOperador = [];
+    } catch {
+        historicoOperador = [];
+    }
+
+    function escapeHTML(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    async function obterSessaoOperador() {
+        if (typeof renovarSessaoSePreciso === 'function') {
+            return await renovarSessaoSePreciso();
+        }
+        if (typeof getAuthSession === 'function') {
+            return getAuthSession();
+        }
+        return sessaoVtr;
+    }
 
     function trocarAba(id, btn) {
         ['levantar', 'abastecer', 'baixar'].forEach(t => document.getElementById(t).style.display = 'none');
@@ -149,13 +294,13 @@
         preencherDadosVtrAtiva();
     }
 
-    function addPatrulheiro() {
+    function addPatrulheiro(nomeInicial = '') {
         const container = document.getElementById('patrulheiros_container');
         const idx = container.children.length + 1;
         const div = document.createElement('div');
         div.className = 'patrulheiro-item';
         div.innerHTML = `
-            <input type="text" class="pat-input" placeholder="P${idx} - Nome de guerra">
+            <input type="text" class="pat-input" placeholder="P${idx} - Nome de guerra" value="${escapeHTML(nomeInicial)}">
             <button class="btn btn-danger btn-small" type="button" onclick="this.parentElement.remove()">X</button>
         `;
         container.appendChild(div);
@@ -167,20 +312,124 @@
             .filter(p => p.nome !== '');
     }
 
+    function formatarEquipagem(vtr) {
+        if (!vtr) return 'Não informada';
+        const partes = [];
+        if (vtr.motorista) partes.push(`Mot: ${vtr.motorista}`);
+        if (vtr.comandante) partes.push(`Cmt: ${vtr.comandante}`);
+        if (Array.isArray(vtr.patrulheiros) && vtr.patrulheiros.length) {
+            partes.push(vtr.patrulheiros.map(p => `${p.cargo}: ${p.nome}`).join(', '));
+        }
+        return partes.join(' | ') || 'Não informada';
+    }
+
+    function persistirEstadoLocal() {
+        if (vtrAtiva) {
+            localStorage.setItem('auxiliar_vtr_ativa', JSON.stringify(vtrAtiva));
+        } else {
+            localStorage.removeItem('auxiliar_vtr_ativa');
+        }
+        localStorage.setItem('auxiliar_vtr_abastecimentos', JSON.stringify(abastecimentosTurno));
+        localStorage.setItem('auxiliar_vtr_historico_operador', JSON.stringify(historicoOperador));
+    }
+
+    function renderPainelSituacional() {
+        const badge = document.getElementById('sit_badge');
+        const conteudo = document.getElementById('sit_conteudo');
+
+        if (!vtrAtiva) {
+            badge.className = 'status-pill status-inativa';
+            badge.textContent = 'Sem VTR Ativa';
+            conteudo.innerHTML = '<small style="color:var(--muted);">Nenhuma viatura levantada no momento. Utilize a aba <strong>Levantar</strong> para iniciar o ciclo.</small>';
+            return;
+        }
+
+        const totalLitros = abastecimentosTurno.reduce((acc, a) => acc + (Number(a.litros) || 0), 0);
+        const nivelAtual = abastecimentosTurno.length
+            ? abastecimentosTurno[abastecimentosTurno.length - 1].nivel_combustivel
+            : vtrAtiva.combustivel_inicial;
+
+        badge.className = 'status-pill status-ativa';
+        badge.textContent = `Ativa • ${vtrAtiva.prefixo}`;
+
+        const abastHtml = abastecimentosTurno.length
+            ? `
+                <div class="abast-mini-list">
+                    ${abastecimentosTurno.map((a, idx) => `
+                        <div class="abast-mini-item">
+                            <strong>Abastecimento #${idx + 1}</strong> — ${escapeHTML(a.litros)} L • KM ${escapeHTML(a.km_abastecimento)} • ${escapeHTML(a.hora_abastecimento || '--:--')} • ${escapeHTML(a.endereco_posto)} (Nível: ${escapeHTML(a.nivel_combustivel)})
+                        </div>
+                    `).join('')}
+                </div>
+            `
+            : '<small style="display:block; margin-top:6px; color:var(--muted);">Nenhum abastecimento registrado neste turno.</small>';
+
+        conteudo.innerHTML = `
+            <div class="situacional-grid">
+                <div class="situacional-box">
+                    <small>Prefixo</small>
+                    <strong>${escapeHTML(vtrAtiva.prefixo)}</strong>
+                </div>
+                <div class="situacional-box">
+                    <small>KM Inicial / Combustível</small>
+                    <strong>${escapeHTML(vtrAtiva.km_inicial)} km • ${escapeHTML(nivelAtual)}</strong>
+                </div>
+                <div class="situacional-box">
+                    <small>Guarnição / Componentes</small>
+                    <strong>${escapeHTML(formatarEquipagem(vtrAtiva))}</strong>
+                </div>
+                <div class="situacional-box">
+                    <small>Abastecimentos no Turno</small>
+                    <strong>${abastecimentosTurno.length} registro(s) • ${totalLitros.toFixed(2)} L</strong>
+                </div>
+            </div>
+            ${abastHtml}
+        `;
+    }
+
+    function renderHistoricoOperador() {
+        const box = document.getElementById('historico_operador_lista');
+        if (!historicoOperador.length) {
+            box.innerHTML = '<small style="color:var(--muted);">Nenhuma baixa registrada ainda.</small>';
+            return;
+        }
+
+        box.innerHTML = historicoOperador.slice(0, 10).map((item) => {
+            const qtdAbast = Array.isArray(item.abastecimentos) ? item.abastecimentos.length : 0;
+            const litrosAbast = Number(item.total_litros_abastecidos || 0);
+            return `
+                <div class="historico-op-item">
+                    <strong>${escapeHTML(item.prefixo)}</strong> • Rodados: <strong>${escapeHTML(item.km_rodados)} km</strong> (${escapeHTML(item.km_inicial)} → ${escapeHTML(item.km_final)})
+                    <small style="display:block; color:var(--muted); margin-top:3px;">
+                        🕒 ${escapeHTML(item.data_baixa_br || '')} | Comb. Final: ${escapeHTML(item.combustivel_final)} | Operador: ${escapeHTML(item.operador_email || 'Local')}
+                    </small>
+                    <small style="display:block; color:var(--accent);">
+                        Equipagem: ${escapeHTML(formatarEquipagem(item))} | Abastecimentos: ${qtdAbast} (${litrosAbast.toFixed(2)} L)
+                    </small>
+                </div>
+            `;
+        }).join('');
+    }
+
     function preencherDadosVtrAtiva() {
         if (vtrAtiva) {
             const abPref = document.getElementById('ab_prefixo');
             if (!abPref.value) abPref.value = vtrAtiva.prefixo || '';
             document.getElementById('bx_info').value =
-                `${vtrAtiva.prefixo} | Mot: ${vtrAtiva.motorista} | KM Ini: ${vtrAtiva.km_inicial}`;
+                `${vtrAtiva.prefixo} | ${formatarEquipagem(vtrAtiva)} | KM Ini: ${vtrAtiva.km_inicial}`;
+        } else {
+            document.getElementById('bx_info').value = '';
         }
         const now = new Date();
         if (!document.getElementById('ab_hora').value) {
             document.getElementById('ab_hora').value = now.toTimeString().slice(0, 5);
         }
+        renderPainelSituacional();
+        renderHistoricoOperador();
     }
 
     async function salvarLevantamento() {
+        const s = await obterSessaoOperador();
         const kmInicial = Number(document.getElementById('lev_km').value);
         const payload = {
             prefixo: document.getElementById('lev_prefixo').value.trim(),
@@ -189,6 +438,7 @@
             motorista: document.getElementById('lev_mot').value.trim(),
             comandante: document.getElementById('lev_cmt').value.trim(),
             patrulheiros: getPatrulheiros(),
+            operador_email: s?.user?.email || null,
             status: 'ativa'
         };
 
@@ -197,13 +447,30 @@
         }
 
         try {
-            const res = await supabaseFetch('viaturas', {
-                method: 'POST',
-                body: JSON.stringify(payload)
-            });
-            const saved = Array.isArray(res) ? res[0] : (res || payload);
-            vtrAtiva = { ...payload, ...saved };
-            localStorage.setItem('auxiliar_vtr_ativa', JSON.stringify(vtrAtiva));
+            let saved = payload;
+            try {
+                const res = await supabaseFetch('viaturas', {
+                    method: 'POST',
+                    headers: { 'Prefer': 'return=representation' },
+                    body: JSON.stringify(payload)
+                });
+                const row = Array.isArray(res) ? res[0] : res;
+                if (row) saved = { ...payload, ...row };
+            } catch {
+                const { operador_email, ...payloadBase } = payload;
+                const res = await supabaseFetch('viaturas', {
+                    method: 'POST',
+                    headers: { 'Prefer': 'return=representation' },
+                    body: JSON.stringify(payloadBase)
+                });
+                const row = Array.isArray(res) ? res[0] : res;
+                if (row) saved = { ...payload, ...row };
+            }
+
+            vtrAtiva = saved;
+            abastecimentosTurno = [];
+            persistirEstadoLocal();
+            document.getElementById('ab_prefixo').value = vtrAtiva.prefixo;
             preencherDadosVtrAtiva();
             alert('Viatura levantada e salva no Supabase!');
         } catch (e) {
@@ -217,7 +484,7 @@
         const comb = document.getElementById('lev_comb').value;
         const mot = document.getElementById('lev_mot').value.trim() || (vtrAtiva?.motorista || '');
         const cmt = document.getElementById('lev_cmt').value.trim() || (vtrAtiva?.comandante || '');
-        const pats = getPatrulheiros();
+        const pats = getPatrulheiros().length ? getPatrulheiros() : (vtrAtiva?.patrulheiros || []);
         const patsTexto = pats.length
             ? pats.map(p => `• ${p.cargo}: ${p.nome}`).join('\n')
             : '• Sem patrulheiros adicionais';
@@ -236,8 +503,10 @@ ${patsTexto}`;
     }
 
     async function salvarAbastecimento() {
+        const prefixo = document.getElementById('ab_prefixo').value.trim() || (vtrAtiva?.prefixo || '');
         const payload = {
-            viatura_prefixo: document.getElementById('ab_prefixo').value.trim(),
+            viatura_id: vtrAtiva?.id || null,
+            viatura_prefixo: prefixo,
             endereco_posto: document.getElementById('ab_posto').value.trim(),
             hora_abastecimento: document.getElementById('ab_hora').value,
             km_abastecimento: Number(document.getElementById('ab_km').value) || 0,
@@ -248,11 +517,26 @@ ${patsTexto}`;
             return alert('Preencha viatura, posto e litros abastecidos.');
         }
         try {
-            await supabaseFetch('abastecimentos', {
-                method: 'POST',
-                body: JSON.stringify(payload)
+            try {
+                await supabaseFetch('abastecimentos', {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+            } catch {
+                const { viatura_id, ...payloadBase } = payload;
+                await supabaseFetch('abastecimentos', {
+                    method: 'POST',
+                    body: JSON.stringify(payloadBase)
+                });
+            }
+
+            abastecimentosTurno.push({
+                ...payload,
+                registrado_em: new Date().toISOString()
             });
-            alert('Abastecimento registrado no Supabase!');
+            persistirEstadoLocal();
+            renderPainelSituacional();
+            alert('Abastecimento registrado no painel situacional e no Supabase!');
         } catch (e) {
             alert(e.message);
         }
@@ -270,6 +554,13 @@ ${patsTexto}`;
         abrirWhatsApp(msg);
     }
 
+    function montarResumoAbastecimentosTexto(lista) {
+        if (!Array.isArray(lista) || !lista.length) return 'Sem abastecimentos no turno';
+        return lista
+            .map((a, i) => `${i + 1}) ${a.litros} L em ${a.endereco_posto} (KM ${a.km_abastecimento}, ${a.hora_abastecimento || '--:--'})`)
+            .join(' | ');
+    }
+
     async function salvarBaixa() {
         if (!vtrAtiva) return alert('Nenhuma viatura ativa encontrada.');
         const kmFinal = Number(document.getElementById('bx_km_final').value);
@@ -278,55 +569,130 @@ ${patsTexto}`;
             return alert('KM final inválido (precisa ser maior ou igual ao KM inicial).');
         }
         const rodados = kmFinal - Number(vtrAtiva.km_inicial);
+        const s = await obterSessaoOperador();
+        const dataBaixaISO = new Date().toISOString();
+        const dataBaixaBR = agoraBR();
+        const totalLitros = abastecimentosTurno.reduce((acc, a) => acc + (Number(a.litros) || 0), 0);
+
+        const registroOperador = {
+            viatura_id: vtrAtiva.id || null,
+            prefixo: vtrAtiva.prefixo,
+            motorista: vtrAtiva.motorista,
+            comandante: vtrAtiva.comandante,
+            patrulheiros: vtrAtiva.patrulheiros || [],
+            km_inicial: Number(vtrAtiva.km_inicial),
+            km_final: kmFinal,
+            km_rodados: rodados,
+            combustivel_inicial: vtrAtiva.combustivel_inicial,
+            combustivel_final: combFinal,
+            abastecimentos: abastecimentosTurno,
+            total_litros_abastecidos: totalLitros,
+            operador_email: s?.user?.email || null,
+            operador_id: s?.user?.id || null,
+            data_baixa: dataBaixaISO,
+            data_baixa_br: dataBaixaBR
+        };
 
         try {
             if (vtrAtiva.id) {
+                const patchPayload = {
+                    km_final: kmFinal,
+                    combustivel_final: combFinal,
+                    status: 'baixada',
+                    data_baixa: dataBaixaISO
+                };
                 await supabaseFetch(`viaturas?id=eq.${encodeURIComponent(vtrAtiva.id)}`, {
                     method: 'PATCH',
-                    body: JSON.stringify({
-                        km_final: kmFinal,
-                        combustivel_final: combFinal,
-                        status: 'baixada',
-                        data_baixa: new Date().toISOString()
-                    })
+                    body: JSON.stringify(patchPayload)
                 });
             }
+
+            try {
+                await supabaseFetch('viaturas_historico', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        viatura_id: vtrAtiva.id || null,
+                        prefixo: vtrAtiva.prefixo,
+                        tipo: 'baixada',
+                        km: kmFinal,
+                        km_inicial: Number(vtrAtiva.km_inicial),
+                        km_final: kmFinal,
+                        km_rodados: rodados,
+                        combustivel_final: combFinal,
+                        motorista: vtrAtiva.motorista,
+                        comandante: vtrAtiva.comandante,
+                        patrulheiros: vtrAtiva.patrulheiros || [],
+                        abastecimentos: abastecimentosTurno,
+                        total_litros_abastecidos: totalLitros,
+                        operador: s?.user?.email || vtrAtiva.motorista,
+                        operador_email: s?.user?.email || null,
+                        observacoes: montarResumoAbastecimentosTexto(abastecimentosTurno),
+                        criado_em: dataBaixaISO
+                    })
+                });
+            } catch {
+                // histórico opcional no banco; registro local do operador segue garantido
+            }
+
+            const abastZap = abastecimentosTurno.length
+                ? '\n\n*ABASTECIMENTOS NO TURNO*\n' + abastecimentosTurno.map(a => `• ${a.litros} L — ${a.endereco_posto} (KM ${a.km_abastecimento}, ${a.hora_abastecimento || '--:--'})`).join('\n')
+                : '';
+
+            const patsZap = Array.isArray(vtrAtiva.patrulheiros) && vtrAtiva.patrulheiros.length
+                ? '\n' + vtrAtiva.patrulheiros.map(p => `• ${p.cargo}: ${p.nome}`).join('\n')
+                : '';
+
             ultimaBaixaMsg = `*🏁 BAIXA DE VIATURA*
-📅 ${agoraBR()}
+📅 ${dataBaixaBR}
 *Viatura:* ${vtrAtiva.prefixo}
-*Motorista:* ${vtrAtiva.motorista}
+*Equipagem:* Mot: ${vtrAtiva.motorista} | Cmt: ${vtrAtiva.comandante}${patsZap}
 *KM Inicial:* ${vtrAtiva.km_inicial}
 *KM Final:* ${kmFinal}
 *KMs Rodados:* ${rodados} km
-*Combustível Final:* ${combFinal}`;
-            localStorage.setItem('auxiliar_ultima_baixa_msg', ultimaBaixaMsg);
-            localStorage.removeItem('auxiliar_vtr_ativa');
+*Combustível Final:* ${combFinal}${abastZap}`;
+
+            historicoOperador.unshift(registroOperador);
             vtrAtiva = null;
-            document.getElementById('bx_info').value = 'Viatura baixada com sucesso!';
-            alert('Baixa confirmada no Supabase!');
+            abastecimentosTurno = [];
+            persistirEstadoLocal();
+            localStorage.setItem('auxiliar_ultima_baixa_msg', ultimaBaixaMsg);
+
+            document.getElementById('ab_prefixo').value = '';
+            document.getElementById('bx_km_final').value = '';
+            document.getElementById('bx_info').value = 'Viatura baixada e salva no histórico do operador!';
+            preencherDadosVtrAtiva();
+            alert('Baixa confirmada e armazenada nos dados do operador!');
         } catch (e) {
             alert(e.message);
         }
     }
 
     function enviarBaixaZap() {
-        if (ultimaBaixaMsg) {
+        if (ultimaBaixaMsg && !vtrAtiva) {
             abrirWhatsApp(ultimaBaixaMsg);
         } else if (vtrAtiva) {
             const kmFinal = Number(document.getElementById('bx_km_final').value) || 0;
             const rodados = kmFinal ? (kmFinal - Number(vtrAtiva.km_inicial)) : 0;
+            const abastZap = abastecimentosTurno.length
+                ? '\n\n*ABASTECIMENTOS NO TURNO*\n' + abastecimentosTurno.map(a => `• ${a.litros} L — ${a.endereco_posto} (KM ${a.km_abastecimento}, ${a.hora_abastecimento || '--:--'})`).join('\n')
+                : '';
             const msg = `*🏁 BAIXA DE VIATURA*
 📅 ${agoraBR()}
 *Viatura:* ${vtrAtiva.prefixo}
-*Motorista:* ${vtrAtiva.motorista}
+*Equipagem:* ${formatarEquipagem(vtrAtiva)}
 *KM Inicial:* ${vtrAtiva.km_inicial}
 *KM Final:* ${kmFinal}
 *KMs Rodados:* ${rodados} km
-*Combustível Final:* ${document.getElementById('bx_comb_final').value}`;
+*Combustível Final:* ${document.getElementById('bx_comb_final').value}${abastZap}`;
             abrirWhatsApp(msg);
         } else {
             alert('Nenhuma baixa para enviar.');
         }
+    }
+
+    function enviarUltimaBaixaZap() {
+        if (!ultimaBaixaMsg) return alert('Nenhuma baixa concluída para reenviar.');
+        abrirWhatsApp(ultimaBaixaMsg);
     }
 
     preencherDadosVtrAtiva();

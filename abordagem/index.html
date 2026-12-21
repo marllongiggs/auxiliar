@@ -37,6 +37,15 @@
         .toolbar-row input {
             flex: 1 1 220px;
         }
+        .gps-input-row {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+        }
+        .gps-input-row input {
+            flex: 1;
+            min-width: 0;
+        }
         .catalogo-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -210,7 +219,11 @@
                 </div>
                 <div class="form-group">
                     <label for="ab_local">Local da Abordagem *</label>
-                    <input type="text" id="ab_local" required placeholder="Rua, nº, bairro">
+                    <div class="gps-input-row">
+                        <input type="text" id="ab_local" required placeholder="Rua, nº, bairro">
+                        <button type="button" id="btn_gps_ab" class="btn btn-accent btn-small" style="white-space:nowrap;" onclick="preencherEnderecoGPS('ab_local', 'status_gps_ab', 'btn_gps_ab')" title="Preencher endereço via GPS" aria-label="Preencher endereço via GPS">📍 GPS</button>
+                    </div>
+                    <small id="status_gps_ab" style="display:block; margin-top:4px; color:var(--muted);"></small>
                 </div>
             </div>
 
@@ -272,7 +285,11 @@
             <div class="row" style="margin-top:8px;">
                 <div class="form-group">
                     <label for="anexo_local">Local da Nova Informação *</label>
-                    <input type="text" id="anexo_local" required placeholder="Ex: Av. Bandeirantes, 1200">
+                    <div class="gps-input-row">
+                        <input type="text" id="anexo_local" required placeholder="Ex: Av. Bandeirantes, 1200">
+                        <button type="button" id="btn_gps_anexo" class="btn btn-accent btn-small" style="white-space:nowrap;" onclick="preencherEnderecoGPS('anexo_local', 'status_gps_anexo', 'btn_gps_anexo')" title="Preencher endereço via GPS" aria-label="Preencher endereço via GPS">📍 GPS</button>
+                    </div>
+                    <small id="status_gps_anexo" style="display:block; margin-top:4px; color:var(--muted);"></small>
                 </div>
                 <div class="form-group">
                     <label for="anexo_data">Data e Hora *</label>
@@ -324,6 +341,76 @@
         const d = new Date();
         d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
         return d.toISOString().slice(0, 16);
+    }
+
+    function preencherEnderecoGPS(inputId, statusId, btnId) {
+        const input = document.getElementById(inputId);
+        const status = document.getElementById(statusId);
+        const btn = document.getElementById(btnId);
+        if (!input) return;
+
+        if (!navigator.geolocation) {
+            if (status) status.textContent = '❌ Seu navegador não suporta geolocalização.';
+            return;
+        }
+
+        const textoOriginalBtn = btn ? btn.textContent : '📍 GPS';
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = '⏳';
+        }
+        if (status) status.textContent = 'Obtendo sinal de GPS...';
+
+        navigator.geolocation.getCurrentPosition(
+            async (pos) => {
+                const { latitude, longitude, accuracy } = pos.coords;
+                const precisao = Math.round(accuracy || 0);
+                const coordsTexto = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+
+                try {
+                    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1&accept-language=pt-BR`;
+                    const res = await fetch(url);
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                    const data = await res.json();
+                    const a = data.address || {};
+
+                    const rua = a.road || a.pedestrian || a.residential || a.footway || '';
+                    const numero = a.house_number ? `, nº ${a.house_number}` : '';
+                    const bairro = a.suburb || a.neighbourhood || a.quarter || a.city_district || '';
+                    const cidade = a.city || a.town || a.village || a.municipality || '';
+                    const uf = a.state || '';
+
+                    const partes = [];
+                    if (rua) partes.push(`${rua}${numero}`);
+                    if (bairro) partes.push(bairro);
+                    if (cidade) partes.push(uf ? `${cidade}/${uf}` : cidade);
+
+                    input.value = partes.length ? partes.join(' - ') : (data.display_name || coordsTexto);
+                    if (status) status.textContent = `✅ GPS (±${precisao} m) | ${coordsTexto}`;
+                } catch {
+                    input.value = `GPS: ${coordsTexto}`;
+                    if (status) status.textContent = `⚠️ Coordenadas preenchidas (±${precisao} m).`;
+                } finally {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.textContent = textoOriginalBtn;
+                    }
+                }
+            },
+            (err) => {
+                let msg = 'Não foi possível obter a localização.';
+                if (err.code === err.PERMISSION_DENIED) msg = 'Permissão de GPS negada.';
+                else if (err.code === err.POSITION_UNAVAILABLE) msg = 'Sinal de GPS indisponível.';
+                else if (err.code === err.TIMEOUT) msg = 'Tempo esgotado ao buscar GPS.';
+                if (status) status.textContent = `❌ ${msg}`;
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = textoOriginalBtn;
+                }
+            },
+            { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+        );
     }
 
     function alternarAbaPrincipal(aba, recarregar = true) {
@@ -541,6 +628,7 @@
             e.target.reset();
             document.getElementById('ab_data').value = agoraLocalInput();
             document.getElementById('status_foto_ab').textContent = '';
+            document.getElementById('status_gps_ab').textContent = '';
             alert('Abordagem salva e catalogada no InfoDados!');
             await carregarCatalogo();
         } catch (err) {
@@ -646,6 +734,7 @@
         document.getElementById('anexo_local').value = prefillAnexo?.local || '';
         document.getElementById('anexo_data').value = prefillAnexo?.data || agoraLocalInput();
         document.getElementById('anexo_texto').value = prefillAnexo?.texto || '';
+        document.getElementById('status_gps_anexo').textContent = '';
         document.getElementById('modal_dossie').classList.add('open');
 
         if (prefillAnexo) {
@@ -699,6 +788,7 @@
             });
 
             e.target.reset();
+            document.getElementById('status_gps_anexo').textContent = '';
             await carregarCatalogo();
             await abrirDossie(ind.chave);
             alert('Informação adicional anexada ao InfoDados!');

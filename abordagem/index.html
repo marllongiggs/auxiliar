@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0f1115">
-    <title>Abordagens & InfoDados</title>
+    <title>Abordagens &amp; InfoDados</title>
     <link rel="stylesheet" href="../style.css">
     <style>
         .main-tabs {
@@ -326,13 +326,13 @@
         return d.toISOString().slice(0, 16);
     }
 
-    function alternarAbaPrincipal(aba) {
+    function alternarAbaPrincipal(aba, recarregar = true) {
         const isCadastro = aba === 'cadastro';
         document.getElementById('aba_cadastro').style.display = isCadastro ? 'block' : 'none';
         document.getElementById('aba_catalogo').style.display = isCadastro ? 'none' : 'block';
         document.getElementById('tab_btn_cadastro').classList.toggle('active', isCadastro);
         document.getElementById('tab_btn_catalogo').classList.toggle('active', !isCadastro);
-        if (!isCadastro) carregarCatalogo();
+        if (!isCadastro && recarregar) return carregarCatalogo();
     }
 
     function chaveIndividuo(r) {
@@ -381,6 +381,31 @@
         }
 
         return Array.from(mapa.values()).sort((a, b) => b.registros.length - a.registros.length);
+    }
+
+    async function buscarDuplicidadePorCPF(cpfLimpo) {
+        if (cpfLimpo.length !== 11) return null;
+
+        const localMatch = individuosAgrupados.find((ind) => ind.cpf === cpfLimpo);
+        if (localMatch) return localMatch;
+
+        try {
+            const rows = await supabaseFetch(`abordagens?cpf=eq.${encodeURIComponent(cpfLimpo)}&limit=1`);
+            if (Array.isArray(rows) && rows.length) {
+                const chave = chaveIndividuo(rows[0]);
+                const existente = individuosAgrupados.find((ind) => ind.chave === chave);
+                if (existente) return existente;
+                return {
+                    chave,
+                    principal: rows[0],
+                    nome: rows[0].nome || 'Sem nome',
+                    cpf: cpfLimpo
+                };
+            }
+        } catch (_) {
+            // fallback para cache local já verificado
+        }
+        return null;
     }
 
     async function obterSessaoValida() {
@@ -460,6 +485,7 @@
         const sessao = await obterSessaoValida();
         const operador = sessao?.user?.email || 'Operador';
 
+        const cpfLimpo = normalizarCPF(document.getElementById('ab_cpf').value);
         const dataLocal = document.getElementById('ab_data').value;
         const dataISO = dataLocal ? new Date(dataLocal).toISOString() : new Date().toISOString();
         const localTexto = document.getElementById('ab_local').value.trim();
@@ -468,6 +494,26 @@
 
         btn.disabled = true;
         try {
+            if (cpfLimpo.length === 11) {
+                if (!individuosAgrupados.length) {
+                    await carregarCatalogo();
+                }
+                const duplicado = await buscarDuplicidadePorCPF(cpfLimpo);
+                if (duplicado) {
+                    alert(
+                        `AVISO: O CPF ${cpfLimpo} já está cadastrado no InfoDados em nome de "${duplicado.nome}".\n\n` +
+                        `Não é permitido cadastrar em duplicidade. Ao clicar em OK, você será direcionado à ficha do indivíduo para anexar as informações adicionais.`
+                    );
+                    alternarAbaPrincipal('catalogo', false);
+                    await abrirDossie(duplicado.chave, {
+                        local: localTexto,
+                        data: dataLocal || agoraLocalInput(),
+                        texto: obsTexto
+                    });
+                    return;
+                }
+            }
+
             let fotoPath = null;
             if (fotoFile) {
                 document.getElementById('status_foto_ab').textContent = 'Enviando foto...';
@@ -478,7 +524,7 @@
                 nome: document.getElementById('ab_nome').value.trim(),
                 vulgo: document.getElementById('ab_vulgo').value.trim() || null,
                 nome_mae: document.getElementById('ab_mae').value.trim() || null,
-                cpf: normalizarCPF(document.getElementById('ab_cpf').value) || null,
+                cpf: cpfLimpo || null,
                 data_abordagem: dataISO,
                 local_abordagem: localTexto,
                 observacoes: obsTexto || null,
@@ -562,7 +608,7 @@
         }).join('');
     }
 
-    async function abrirDossie(chave) {
+    async function abrirDossie(chave, prefillAnexo = null) {
         const ind = individuosAgrupados.find((i) => i.chave === chave);
         if (!ind) return;
         individuoSelecionadoChave = chave;
@@ -597,8 +643,14 @@
             `;
         }).join('');
 
-        document.getElementById('anexo_data').value = agoraLocalInput();
+        document.getElementById('anexo_local').value = prefillAnexo?.local || '';
+        document.getElementById('anexo_data').value = prefillAnexo?.data || agoraLocalInput();
+        document.getElementById('anexo_texto').value = prefillAnexo?.texto || '';
         document.getElementById('modal_dossie').classList.add('open');
+
+        if (prefillAnexo) {
+            setTimeout(() => document.getElementById('anexo_texto')?.focus(), 50);
+        }
     }
 
     function fecharModal() {

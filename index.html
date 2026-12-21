@@ -3,10 +3,73 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0f1115">
+    <meta name="theme-color" content="#050608">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Auxiliar Operacional</title>
     <link rel="stylesheet" href="style.css">
+    <style>
+        html, body {
+            background: #050608 !important;
+            color: #f3f4f6;
+        }
+        .home-tabs {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+        .home-tab-btn {
+            background: #0b0d12;
+            color: #d1d5db;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 10px;
+            padding: 9px 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .home-tab-btn.active {
+            background: rgba(245, 158, 11, 0.18);
+            color: #fbbf24;
+            border-color: #f59e0b;
+        }
+        .card-esp {
+            background: #0e1015;
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            border-radius: 12px;
+            padding: 16px;
+            margin-top: 12px;
+        }
+        .card-esp input,
+        .card-esp select,
+        .card-esp textarea {
+            background: #07080b;
+            color: #f9fafb;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+        }
+        .prompt-box {
+            min-height: 230px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.85rem;
+            line-height: 1.45;
+            white-space: pre-wrap;
+        }
+        .esp-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+        .esp-warn {
+            display: inline-block;
+            padding: 4px 9px;
+            border-radius: 8px;
+            font-size: 0.78rem;
+            background: rgba(245, 158, 11, 0.16);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            margin-bottom: 10px;
+        }
+    </style>
 </head>
 <body>
 <div class="container">
@@ -18,7 +81,16 @@
         </div>
     </header>
 
-    <div class="grid-menu">
+    <nav class="home-tabs" aria-label="Navegação principal">
+        <button type="button" id="tab_modulos" class="home-tab-btn active" onclick="selecionarAbaIndex('modulos')">
+            🗂️ Módulos
+        </button>
+        <button type="button" id="tab_especialista" class="home-tab-btn" onclick="selecionarAbaIndex('especialista')">
+            ⚖️ Consulte o Especialista
+        </button>
+    </nav>
+
+    <div id="secao_modulos" class="grid-menu">
         <a href="escala/" class="menu-card">
             <span class="icon">📅</span>
             <strong>Escala</strong>
@@ -49,11 +121,67 @@
             <strong>Ponto Base (P.B.)</strong>
             <small>Modelos + WhatsApp</small>
         </a>
+        <button type="button" class="menu-card" onclick="selecionarAbaIndex('especialista')" style="text-align:left; cursor:pointer;">
+            <span class="icon">⚖️</span>
+            <strong>Consulte o Especialista</strong>
+            <small>Prompt jurídico + atalho IA</small>
+        </button>
         <a href="admin/" id="menu_admin" class="menu-card" style="display:none;">
             <span class="icon">🛡️</span>
             <strong>Admin</strong>
             <small>Operadores, dados e backup</small>
         </a>
+    </div>
+
+    <div id="secao_especialista" class="card-esp" style="display:none;">
+        <label>⚖️ Consulte o Especialista (Orientação em Ocorrência)</label>
+        <span class="esp-warn">🔒 Evite colar CPF, RG, placas ou fotos pessoais sem necessidade.</span>
+
+        <div class="row">
+            <div class="form-group">
+                <label for="esp_eixo">Eixo / Situação</label>
+                <select id="esp_eixo" onchange="gerarPromptEspecialista()">
+                    <option value="Flagrante / Competência">Flagrante e competência (GCM / PM / PC)</option>
+                    <option value="Violência Doméstica / MPU">Violência doméstica e medida protetiva</option>
+                    <option value="Abordagem / Busca">Abordagem, busca pessoal ou veicular</option>
+                    <option value="Menor / Conselho Tutelar">Criança ou adolescente em ocorrência</option>
+                    <option value="Saúde / Surto">Surto psiquiátrico / apoio ao SAMU</option>
+                    <option value="Trânsito / Fiscalização">Trânsito, sinistro ou patrimônio público</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="esp_uf">Localidade / Contexto</label>
+                <input type="text" id="esp_uf" value="Campo Grande - MS (GCM)" oninput="gerarPromptEspecialista()">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="esp_fato">O que está acontecendo agora? *</label>
+            <textarea id="esp_fato" style="min-height:110px;" placeholder="Descreva os fatos objetivos, quem está no local, risco imediato, arma/droga, resistência..." oninput="gerarPromptEspecialista()"></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="esp_duvida">Qual é a dúvida exata da guarnição?</label>
+            <input type="text" id="esp_duvida" placeholder="Ex.: Cabe condução à delegacia agora ou lavratura de termo / apoio?" oninput="gerarPromptEspecialista()">
+        </div>
+
+        <div class="esp-actions">
+            <button type="button" class="btn btn-primary btn-small" onclick="gerarPromptEspecialista()">⚡ Gerar Prompt</button>
+            <button type="button" class="btn btn-secondary btn-small" onclick="anonimizarRascunhoEspecialista()">🧼 Mascarar CPF e Placa</button>
+            <button type="button" class="btn btn-secondary btn-small" onclick="limparEspecialista()">🧹 Limpar</button>
+        </div>
+
+        <div class="form-group" style="margin-top:12px;">
+            <label for="esp_saida">Prompt Comando (Copiar e Colar)</label>
+            <textarea id="esp_saida" class="prompt-box" readonly></textarea>
+        </div>
+
+        <div class="esp-actions">
+            <button type="button" class="btn btn-primary btn-small" onclick="copiarPromptEspecialista()">📋 Copiar Prompt</button>
+            <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-small" onclick="copiarPromptSilencioso()">✨ Abrir Gemini</a>
+            <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-small" onclick="copiarPromptSilencioso()">🤖 Abrir ChatGPT</a>
+        </div>
+        <small id="status_esp" style="display:block; margin-top:8px; color:#9ca3af;"></small>
     </div>
 </div>
 
@@ -62,6 +190,20 @@
 <script>
     const ADMIN_EMAIL = 'marllon.giggs@gmail.com';
     const sessaoAtiva = typeof exigirLogin === 'function' ? exigirLogin('login/') : null;
+
+    function selecionarAbaIndex(aba) {
+        const secModulos = document.getElementById('secao_modulos');
+        const secEsp = document.getElementById('secao_especialista');
+        const btnMod = document.getElementById('tab_modulos');
+        const btnEsp = document.getElementById('tab_especialista');
+
+        const mostrarEsp = aba === 'especialista';
+        if (secModulos) secModulos.style.display = mostrarEsp ? 'none' : '';
+        if (secEsp) secEsp.style.display = mostrarEsp ? 'block' : 'none';
+        if (btnMod) btnMod.classList.toggle('active', !mostrarEsp);
+        if (btnEsp) btnEsp.classList.toggle('active', mostrarEsp);
+        if (mostrarEsp) gerarPromptEspecialista();
+    }
 
     async function obterSessaoAtual() {
         if (typeof renovarSessaoSePreciso === 'function') {
@@ -94,15 +236,90 @@
         }
     }
 
-    function logoutApp() {
+    async function logoutApp() {
+        if (typeof fazerLogout === 'function') {
+            await fazerLogout('login/');
+            return;
+        }
         if (typeof sairUsuario === 'function') {
             sairUsuario();
+        } else if (typeof limparSessaoLocal === 'function') {
+            limparSessaoLocal();
         } else if (typeof setAuthSession === 'function') {
             setAuthSession(null);
         }
         window.location.replace('login/');
     }
 
+    function gerarPromptEspecialista() {
+        const saida = document.getElementById('esp_saida');
+        if (!saida) return;
+
+        const eixo = document.getElementById('esp_eixo')?.value || 'Flagrante / Competência';
+        const local = (document.getElementById('esp_uf')?.value || 'Brasil').trim() || 'Brasil';
+        const fato = (document.getElementById('esp_fato')?.value || '').trim() || '[DESCREVER A OCORRÊNCIA]';
+        const duvida = (document.getElementById('esp_duvida')?.value || '').trim() || 'Qual a conduta legalmente adequada e os próximos passos imediatos?';
+
+        saida.value = [
+            'ATUE COMO ESPECIALISTA EM DIREITO PENAL, PROCESSUAL PENAL, SEGURANÇA PÚBLICA E PROCEDIMENTO OPERACIONAL (BRASIL).',
+            `CONTEXTO: ${local} | EIXO: ${eixo}.`,
+            '',
+            'SITUAÇÃO ATUAL:',
+            fato,
+            '',
+            'DÚVIDA DA GUARNIÇÃO:',
+            duvida,
+            '',
+            'RESPONDA DE FORMA OBJETIVA, EM TÓPICOS, COM:',
+            '1. Diagnóstico rápido (risco imediato e prioridade de preservação de vida/provas).',
+            '2. Enquadramento legal e competência (Lei 13.022/2014, CF/88, CPP, CP, ECA/Maria da Penha quando aplicável — sinalize se exigir confirmação fática).',
+            '3. Decisão recomendada (condução, qualificação/orientação, acionamento de rede/órgão ou recuo tático).',
+            '4. Próximos passos numerados (do agora até o encerramento/registro).',
+            '5. Pontos de atenção para não gerar nulidade, abuso ou ilegalidade (cadeia de custódia, direitos constitucionais, uso proporcional da força).'
+        ].join('\n');
+    }
+
+    function anonimizarRascunhoEspecialista() {
+        const el = document.getElementById('esp_fato');
+        if (!el) return;
+        el.value = el.value
+            .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '[CPF]')
+            .replace(/\b[A-Z]{3}-?\d[A-Z0-9]\d{2}\b/gi, '[PLACA]');
+        gerarPromptEspecialista();
+        const st = document.getElementById('status_esp');
+        if (st) st.textContent = 'Padrões de CPF e placa mascarados no rascunho.';
+    }
+
+    function limparEspecialista() {
+        const fato = document.getElementById('esp_fato');
+        const duvida = document.getElementById('esp_duvida');
+        const st = document.getElementById('status_esp');
+        if (fato) fato.value = '';
+        if (duvida) duvida.value = '';
+        if (st) st.textContent = '';
+        gerarPromptEspecialista();
+    }
+
+    async function copiarPromptSilencioso() {
+        const texto = document.getElementById('esp_saida')?.value || '';
+        try {
+            await navigator.clipboard.writeText(texto);
+        } catch {
+            const ta = document.getElementById('esp_saida');
+            if (ta) {
+                ta.select();
+                document.execCommand('copy');
+            }
+        }
+    }
+
+    async function copiarPromptEspecialista() {
+        await copiarPromptSilencioso();
+        const st = document.getElementById('status_esp');
+        if (st) st.textContent = 'Prompt copiado para a área de transferência.';
+    }
+
+    gerarPromptEspecialista();
     renderizarUsuario();
 </script>
 </body>

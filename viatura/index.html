@@ -172,8 +172,8 @@
         </div>
         <div class="row">
             <div class="form-group">
-                <label for="ab_hora">Hora do Abastecimento</label>
-                <input type="time" id="ab_hora">
+                <label for="ab_hora">Horário do Abastecimento *</label>
+                <input type="time" id="ab_hora" required>
             </div>
             <div class="form-group">
                 <label for="ab_km">KM de Abastecimento</label>
@@ -276,6 +276,18 @@
             .replace(/'/g, '&#39;');
     }
 
+    function horaAtualHHMM() {
+        return new Date().toTimeString().slice(0, 5);
+    }
+
+    function normalizarHoraHHMM(valor) {
+        const limpo = String(valor || '').trim();
+        if (/^\d{2}:\d{2}(:\d{2})?$/.test(limpo)) {
+            return limpo.slice(0, 5);
+        }
+        return '';
+    }
+
     async function obterSessaoOperador() {
         if (typeof renovarSessaoSePreciso === 'function') {
             return await renovarSessaoSePreciso();
@@ -357,7 +369,7 @@
                 <div class="abast-mini-list">
                     ${abastecimentosTurno.map((a, idx) => `
                         <div class="abast-mini-item">
-                            <strong>Abastecimento #${idx + 1}</strong> — ${escapeHTML(a.litros)} L • KM ${escapeHTML(a.km_abastecimento)} • ${escapeHTML(a.hora_abastecimento || '--:--')} • ${escapeHTML(a.endereco_posto)} (Nível: ${escapeHTML(a.nivel_combustivel)})
+                            <strong>Abastecimento #${idx + 1}</strong> — 🕒 <strong>${escapeHTML(normalizarHoraHHMM(a.hora_abastecimento) || '--:--')}</strong> • ${escapeHTML(a.litros)} L • KM ${escapeHTML(a.km_abastecimento)} • ${escapeHTML(a.endereco_posto)} (Nível: ${escapeHTML(a.nivel_combustivel)})
                         </div>
                     `).join('')}
                 </div>
@@ -397,6 +409,9 @@
         box.innerHTML = historicoOperador.slice(0, 10).map((item) => {
             const qtdAbast = Array.isArray(item.abastecimentos) ? item.abastecimentos.length : 0;
             const litrosAbast = Number(item.total_litros_abastecidos || 0);
+            const resumoAbast = qtdAbast
+                ? item.abastecimentos.map(a => `${normalizarHoraHHMM(a.hora_abastecimento) || '--:--'} (${a.litros} L)`).join(', ')
+                : 'nenhum';
             return `
                 <div class="historico-op-item">
                     <strong>${escapeHTML(item.prefixo)}</strong> • Rodados: <strong>${escapeHTML(item.km_rodados)} km</strong> (${escapeHTML(item.km_inicial)} → ${escapeHTML(item.km_final)})
@@ -404,7 +419,7 @@
                         🕒 ${escapeHTML(item.data_baixa_br || '')} | Comb. Final: ${escapeHTML(item.combustivel_final)} | Operador: ${escapeHTML(item.operador_email || 'Local')}
                     </small>
                     <small style="display:block; color:var(--accent);">
-                        Equipagem: ${escapeHTML(formatarEquipagem(item))} | Abastecimentos: ${qtdAbast} (${litrosAbast.toFixed(2)} L)
+                        Equipagem: ${escapeHTML(formatarEquipagem(item))} | Abastecimentos: ${qtdAbast} (${litrosAbast.toFixed(2)} L) — ${escapeHTML(resumoAbast)}
                     </small>
                 </div>
             `;
@@ -420,9 +435,9 @@
         } else {
             document.getElementById('bx_info').value = '';
         }
-        const now = new Date();
-        if (!document.getElementById('ab_hora').value) {
-            document.getElementById('ab_hora').value = now.toTimeString().slice(0, 5);
+        const horaInput = document.getElementById('ab_hora');
+        if (!horaInput.value) {
+            horaInput.value = horaAtualHHMM();
         }
         renderPainelSituacional();
         renderHistoricoOperador();
@@ -504,17 +519,18 @@ ${patsTexto}`;
 
     async function salvarAbastecimento() {
         const prefixo = document.getElementById('ab_prefixo').value.trim() || (vtrAtiva?.prefixo || '');
+        const horaAbastecimento = normalizarHoraHHMM(document.getElementById('ab_hora').value);
         const payload = {
             viatura_id: vtrAtiva?.id || null,
             viatura_prefixo: prefixo,
             endereco_posto: document.getElementById('ab_posto').value.trim(),
-            hora_abastecimento: document.getElementById('ab_hora').value,
+            hora_abastecimento: horaAbastecimento,
             km_abastecimento: Number(document.getElementById('ab_km').value) || 0,
             litros: Number(document.getElementById('ab_litros').value),
             nivel_combustivel: document.getElementById('ab_nivel').value
         };
-        if (!payload.viatura_prefixo || !payload.endereco_posto || !payload.litros) {
-            return alert('Preencha viatura, posto e litros abastecidos.');
+        if (!payload.viatura_prefixo || !payload.endereco_posto || !payload.hora_abastecimento || !payload.litros) {
+            return alert('Preencha viatura, posto, horário do abastecimento e litros abastecidos.');
         }
         try {
             try {
@@ -543,11 +559,12 @@ ${patsTexto}`;
     }
 
     function enviarAbastecimentoZap() {
+        const hora = normalizarHoraHHMM(document.getElementById('ab_hora').value) || horaAtualHHMM();
         const msg = `*⛽ INFORME DE ABASTECIMENTO*
 📅 ${agoraBR()}
 *Viatura:* ${document.getElementById('ab_prefixo').value}
 *Posto:* ${document.getElementById('ab_posto').value}
-*Hora:* ${document.getElementById('ab_hora').value}
+*Horário do Abastecimento:* ${hora}
 *KM Abastecimento:* ${document.getElementById('ab_km').value}
 *Litros:* ${document.getElementById('ab_litros').value} L
 *Nível Atual:* ${document.getElementById('ab_nivel').value}`;
@@ -557,7 +574,7 @@ ${patsTexto}`;
     function montarResumoAbastecimentosTexto(lista) {
         if (!Array.isArray(lista) || !lista.length) return 'Sem abastecimentos no turno';
         return lista
-            .map((a, i) => `${i + 1}) ${a.litros} L em ${a.endereco_posto} (KM ${a.km_abastecimento}, ${a.hora_abastecimento || '--:--'})`)
+            .map((a, i) => `${i + 1}) ${normalizarHoraHHMM(a.hora_abastecimento) || '--:--'} • ${a.litros} L em ${a.endereco_posto} (KM ${a.km_abastecimento})`)
             .join(' | ');
     }
 
@@ -635,7 +652,7 @@ ${patsTexto}`;
             }
 
             const abastZap = abastecimentosTurno.length
-                ? '\n\n*ABASTECIMENTOS NO TURNO*\n' + abastecimentosTurno.map(a => `• ${a.litros} L — ${a.endereco_posto} (KM ${a.km_abastecimento}, ${a.hora_abastecimento || '--:--'})`).join('\n')
+                ? '\n\n*ABASTECIMENTOS NO TURNO*\n' + abastecimentosTurno.map(a => `• ${normalizarHoraHHMM(a.hora_abastecimento) || '--:--'} — ${a.litros} L — ${a.endereco_posto} (KM ${a.km_abastecimento})`).join('\n')
                 : '';
 
             const patsZap = Array.isArray(vtrAtiva.patrulheiros) && vtrAtiva.patrulheiros.length
@@ -658,6 +675,7 @@ ${patsTexto}`;
             localStorage.setItem('auxiliar_ultima_baixa_msg', ultimaBaixaMsg);
 
             document.getElementById('ab_prefixo').value = '';
+            document.getElementById('ab_hora').value = horaAtualHHMM();
             document.getElementById('bx_km_final').value = '';
             document.getElementById('bx_info').value = 'Viatura baixada e salva no histórico do operador!';
             preencherDadosVtrAtiva();
@@ -674,7 +692,7 @@ ${patsTexto}`;
             const kmFinal = Number(document.getElementById('bx_km_final').value) || 0;
             const rodados = kmFinal ? (kmFinal - Number(vtrAtiva.km_inicial)) : 0;
             const abastZap = abastecimentosTurno.length
-                ? '\n\n*ABASTECIMENTOS NO TURNO*\n' + abastecimentosTurno.map(a => `• ${a.litros} L — ${a.endereco_posto} (KM ${a.km_abastecimento}, ${a.hora_abastecimento || '--:--'})`).join('\n')
+                ? '\n\n*ABASTECIMENTOS NO TURNO*\n' + abastecimentosTurno.map(a => `• ${normalizarHoraHHMM(a.hora_abastecimento) || '--:--'} — ${a.litros} L — ${a.endereco_posto} (KM ${a.km_abastecimento})`).join('\n')
                 : '';
             const msg = `*🏁 BAIXA DE VIATURA*
 📅 ${agoraBR()}

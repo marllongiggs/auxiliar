@@ -46,6 +46,15 @@
             flex: 1;
             min-width: 0;
         }
+        .actions-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+        .actions-row .btn {
+            flex: 1 1 180px;
+        }
         .catalogo-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -214,17 +223,22 @@
 
             <div class="row">
                 <div class="form-group">
-                    <label for="ab_data">Data e Hora *</label>
-                    <input type="datetime-local" id="ab_data" required>
+                    <label for="ab_nascimento">Data de Nascimento</label>
+                    <input type="date" id="ab_nascimento">
                 </div>
                 <div class="form-group">
-                    <label for="ab_local">Local da Abordagem *</label>
-                    <div class="gps-input-row">
-                        <input type="text" id="ab_local" required placeholder="Rua, nº, bairro">
-                        <button type="button" id="btn_gps_ab" class="btn btn-accent btn-small" style="white-space:nowrap;" onclick="preencherEnderecoGPS('ab_local', 'status_gps_ab', 'btn_gps_ab')" title="Preencher endereço via GPS" aria-label="Preencher endereço via GPS">📍 GPS</button>
-                    </div>
-                    <small id="status_gps_ab" style="display:block; margin-top:4px; color:var(--muted);"></small>
+                    <label for="ab_data">Data e Hora da Abordagem *</label>
+                    <input type="datetime-local" id="ab_data" required>
                 </div>
+            </div>
+
+            <div class="form-group">
+                <label for="ab_local">Local da Abordagem *</label>
+                <div class="gps-input-row">
+                    <input type="text" id="ab_local" required placeholder="Rua, nº, bairro">
+                    <button type="button" id="btn_gps_ab" class="btn btn-accent btn-small" style="white-space:nowrap;" onclick="preencherEnderecoGPS('ab_local', 'status_gps_ab', 'btn_gps_ab')" title="Preencher endereço via GPS" aria-label="Preencher endereço via GPS">📍 GPS</button>
+                </div>
+                <small id="status_gps_ab" style="display:block; margin-top:4px; color:var(--muted);"></small>
             </div>
 
             <div class="form-group">
@@ -238,7 +252,10 @@
                 <small id="status_foto_ab" style="display:block; margin-top:4px; color:var(--muted);"></small>
             </div>
 
-            <button type="submit" id="btn_salvar_ab" class="btn btn-primary">💾 Salvar Abordagem</button>
+            <div class="actions-row">
+                <button type="submit" id="btn_salvar_ab" class="btn btn-primary">💾 Salvar Abordagem</button>
+                <button type="button" class="btn btn-whatsapp" onclick="encaminharFormularioWhatsApp()" title="Atalho: Alt + W">📤 WhatsApp (Alt+W)</button>
+            </div>
         </form>
     </div>
 
@@ -258,7 +275,10 @@
     <div class="modal-card">
         <div class="modal-header">
             <h2 id="dossie_titulo" style="margin:0; font-size:1.1rem;">Ficha InfoDados</h2>
-            <button type="button" class="btn btn-secondary btn-small" onclick="fecharModal()">✕ Fechar</button>
+            <div style="display:flex; gap:6px;">
+                <button type="button" id="btn_zap_dossie" class="btn btn-whatsapp btn-small" onclick="encaminharDossieWhatsApp()">📤 WhatsApp</button>
+                <button type="button" class="btn btn-secondary btn-small" onclick="fecharModal()">✕ Fechar</button>
+            </div>
         </div>
 
         <div class="dossie-top">
@@ -335,6 +355,60 @@
 
     function normalizarCPF(v) {
         return String(v || '').replace(/\D/g, '');
+    }
+
+    function formatarCPF(cpfLimpo) {
+        const d = normalizarCPF(cpfLimpo);
+        if (d.length !== 11) return d || 'Não informado';
+        return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+    }
+
+    function formatarDataNascimentoBR(valor) {
+        if (!valor) return 'Não informada';
+        const match = String(valor).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (match) return `${match[3]}/${match[2]}/${match[1]}`;
+        const dt = new Date(valor);
+        return Number.isNaN(dt.getTime()) ? String(valor) : dt.toLocaleDateString('pt-BR');
+    }
+
+    function montarMensagemWhatsApp({ nome, cpf, nomeMae, dataNascimento }) {
+        return [
+            `Nome completo: ${nome || 'Não informado'}`,
+            `CPF: ${formatarCPF(cpf)}`,
+            `Nome da mãe: ${nomeMae || 'Não informado'}`,
+            `Data de nascimento: ${formatarDataNascimentoBR(dataNascimento)}`
+        ].join('\n');
+    }
+
+    function dispararWhatsApp(texto) {
+        if (typeof abrirWhatsApp === 'function') {
+            abrirWhatsApp(texto);
+            return;
+        }
+        const url = `https://wa.me/?text=${encodeURIComponent(texto)}`;
+        window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function encaminharFormularioWhatsApp() {
+        const msg = montarMensagemWhatsApp({
+            nome: document.getElementById('ab_nome').value.trim(),
+            cpf: document.getElementById('ab_cpf').value,
+            nomeMae: document.getElementById('ab_mae').value.trim(),
+            dataNascimento: document.getElementById('ab_nascimento').value
+        });
+        dispararWhatsApp(msg);
+    }
+
+    function encaminharDossieWhatsApp() {
+        const ind = individuosAgrupados.find((i) => i.chave === individuoSelecionadoChave);
+        if (!ind) return;
+        const msg = montarMensagemWhatsApp({
+            nome: ind.nome,
+            cpf: ind.cpf,
+            nomeMae: ind.nome_mae,
+            dataNascimento: ind.data_nascimento
+        });
+        dispararWhatsApp(msg);
     }
 
     function agoraLocalInput() {
@@ -443,6 +517,7 @@
                     nome_mae: r.nome_mae || '',
                     cpf: normalizarCPF(r.cpf),
                     vulgo: r.vulgo || '',
+                    data_nascimento: r.data_nascimento || '',
                     foto_path: r.foto_path || '',
                     registros: [],
                     locais: []
@@ -454,6 +529,7 @@
             if (!grupo.foto_path && r.foto_path) grupo.foto_path = r.foto_path;
             if (!grupo.vulgo && r.vulgo) grupo.vulgo = r.vulgo;
             if (!grupo.nome_mae && r.nome_mae) grupo.nome_mae = r.nome_mae;
+            if (!grupo.data_nascimento && r.data_nascimento) grupo.data_nascimento = r.data_nascimento;
 
             if (r.local_abordagem && !grupo.locais.includes(r.local_abordagem)) {
                 grupo.locais.push(r.local_abordagem);
@@ -573,6 +649,7 @@
         const operador = sessao?.user?.email || 'Operador';
 
         const cpfLimpo = normalizarCPF(document.getElementById('ab_cpf').value);
+        const dataNascimento = document.getElementById('ab_nascimento').value || null;
         const dataLocal = document.getElementById('ab_data').value;
         const dataISO = dataLocal ? new Date(dataLocal).toISOString() : new Date().toISOString();
         const localTexto = document.getElementById('ab_local').value.trim();
@@ -588,7 +665,7 @@
                 const duplicado = await buscarDuplicidadePorCPF(cpfLimpo);
                 if (duplicado) {
                     alert(
-                        `AVISO: O CPF ${cpfLimpo} já está cadastrado no InfoDados em nome de "${duplicado.nome}".\n\n` +
+                        `AVISO: O CPF ${formatarCPF(cpfLimpo)} já está cadastrado no InfoDados em nome de "${duplicado.nome}".\n\n` +
                         `Não é permitido cadastrar em duplicidade. Ao clicar em OK, você será direcionado à ficha do indivíduo para anexar as informações adicionais.`
                     );
                     alternarAbaPrincipal('catalogo', false);
@@ -612,6 +689,7 @@
                 vulgo: document.getElementById('ab_vulgo').value.trim() || null,
                 nome_mae: document.getElementById('ab_mae').value.trim() || null,
                 cpf: cpfLimpo || null,
+                data_nascimento: dataNascimento,
                 data_abordagem: dataISO,
                 local_abordagem: localTexto,
                 observacoes: obsTexto || null,
@@ -620,10 +698,21 @@
                 ultimo_operador: operador
             };
 
-            await supabaseFetch('abordagens', {
-                method: 'POST',
-                body: JSON.stringify(payload)
-            });
+            try {
+                await supabaseFetch('abordagens', {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+            } catch {
+                const { data_nascimento, ...payloadBase } = payload;
+                const obsComNasc = data_nascimento
+                    ? `${obsTexto ? `${obsTexto}\n` : ''}Data de nascimento: ${formatarDataNascimentoBR(data_nascimento)}`
+                    : obsTexto || null;
+                await supabaseFetch('abordagens', {
+                    method: 'POST',
+                    body: JSON.stringify({ ...payloadBase, observacoes: obsComNasc })
+                });
+            }
 
             e.target.reset();
             document.getElementById('ab_data').value = agoraLocalInput();
@@ -713,7 +802,7 @@
 
         document.getElementById('dossie_nome').textContent = ind.nome;
         document.getElementById('dossie_sub').textContent =
-            `CPF: ${ind.cpf || 'não informado'}${ind.nome_mae ? ` • Mãe: ${ind.nome_mae}` : ''}${ind.vulgo ? ` • Vulgo: ${ind.vulgo}` : ''}`;
+            `CPF: ${formatarCPF(ind.cpf)} • Nasc.: ${formatarDataNascimentoBR(ind.data_nascimento)}${ind.nome_mae ? ` • Mãe: ${ind.nome_mae}` : ''}${ind.vulgo ? ` • Vulgo: ${ind.vulgo}` : ''}`;
         document.getElementById('dossie_badge').textContent = `${ind.registros.length} abordagem(ns) registrada(s)`;
 
         document.getElementById('dossie_locais').innerHTML = ind.locais.length
@@ -796,6 +885,17 @@
             alert(`Erro ao anexar informação: ${err.message}`);
         } finally {
             btn.disabled = false;
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.altKey && e.key.toLowerCase() === 'w') {
+            e.preventDefault();
+            if (document.getElementById('modal_dossie').classList.contains('open')) {
+                encaminharDossieWhatsApp();
+            } else {
+                encaminharFormularioWhatsApp();
+            }
         }
     });
 

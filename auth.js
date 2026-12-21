@@ -1,140 +1,221 @@
-const AUTH_SESSION_KEY = 'auxiliar_session';
+// auth.js — Autenticação Supabase + Trava de Operador Autorizado (GCM)
+
+const AUTH_STORAGE_KEY = 'auxiliar_auth_session';
+const ADMIN_EMAILS = ['marllon.giggs@gmail.com'];
+
+function getSupabaseRootUrl() {
+    const raw = (typeof CONFIG !== 'undefined' && CONFIG.SUPABASE_URL) ? CONFIG.SUPABASE_URL : '';
+    return raw.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+}
+
+function getSupabaseRestUrl() {
+    const root = getSupabaseRootUrl();
+    return root ? `${root}/rest/v1` : '';
+}
 
 function getAuthSession() {
     try {
-        const raw = localStorage.getItem(AUTH_SESSION_KEY);
+        const raw = localStorage.getItem(AUTH_STORAGE_KEY);
         if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        // Suporta tanto resposta direta do GoTrue quanto { session: ... }
-        const session = parsed?.access_token ? parsed : (parsed?.session || null);
-        if (!session?.access_token) return null;
+        const session = JSON.parse(raw);
+        if (!session || !session.access_token) return null;
         return session;
     } catch {
-        localStorage.removeItem(AUTH_SESSION_KEY);
+        localStorage.removeItem(AUTH_STORAGE_KEY);
         return null;
     }
 }
 
-function setAuthSession(session) {
-    if (!session) {
-        localStorage.removeItem(AUTH_SESSION_KEY);
+function salvarAuthSession(session) {
+    if (!session || !session.access_token) {
+        localStorage.removeItem(AUTH_STORAGE_KEY);
         return;
     }
-    const normalized = session?.access_token ? session : (session?.session || null);
-    if (!normalized?.access_token) {
-        localStorage.removeItem(AUTH_SESSION_KEY);
-        return;
+    const expiresAt = session.expires_at
+        ? Number(session.expires_at)
+        : Math.floor(Date.now() / 1000) + Number(session.expires_in || 3600);
+
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
+        ...session,
+        expires_at: expiresAt
+    }));
+}
+
+function limparSessaoLocal() {
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+}
+
+function isEmailAdmin(email) {
+    return ADMIN_EMAILS.includes(String(email || '').trim().toLowerCase());
+}
+
+async function fazerLogout(redirectUrl = '../login/', mensagem = '') {
+    const session = getAuthSession();
+    try {
+        if (session?.access_token && typeof CONFIG !== 'undefined') {
+            await fetch(`${getSupabaseRootUrl()}/auth/v1/logout`, {
+                method: 'POST',
+                headers: {
+                    'apikey': CONFIG.SUPABASE_KEY,
+                    'Authorization': `Bearer ${session.access_token}`
+                }
+            });
+        }
+    } catch {
+        // segue com limpeza local mesmo offline
+    } finally {
+        limparSessaoLocal();
+        if (mensagem) alert(mensagem);
+        if (redirectUrl) window.location.href = redirectUrl;
     }
-    localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(normalized));
-}
-
-async function authRequest(path, payload) {
-    if (typeof CONFIG === 'undefined' || !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_KEY) {
-        throw new Error('Configuração do Supabase não carregada.');
-    }
-
-    const baseUrl = typeof getSupabaseRootUrl === 'function'
-        ? getSupabaseRootUrl()
-        : CONFIG.SUPABASE_URL.replace(/\/rest\/v1\/?$/, '');
-
-    const res = await fetch(`${baseUrl}/auth/v1/${path}`, {
-        method: 'POST',
-        headers: {
-            'apikey': CONFIG.SUPABASE_KEY,
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(payload)
-    });
-
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-        const msg =
-            data?.msg ||
-            data?.error_description ||
-            data?.message ||
-            `Erro de autenticação (${res.status})`;
-        throw new Error(msg);
-    }
-    return data;
-}
-
-async function loginUsuario(email, password) {
-    const data = await authRequest('token?grant_type=password', {
-        email: String(email || '').trim(),
-        password
-    });
-
-    const session = data?.access_token ? data : (data?.session || null);
-    if (!session?.access_token) {
-        throw new Error('Resposta de login sem access_token.');
-    }
-    setAuthSession(session);
-    return session;
-}
-
-async function cadastrarUsuario(email, password, metadata = {}) {
-    const data = await authRequest('signup', {
-        email: String(email || '').trim(),
-        password,
-        data: metadata
-    });
-
-    const session = data?.access_token ? data : (data?.session || null);
-    if (session?.access_token) {
-        setAuthSession(session);
-    }
-    return data;
-}
-
-function sairUsuario() {
-    setAuthSession(null);
-}
-
-function obterSessaoAtual() {
-    return getAuthSession();
-}
-
-function sessaoEstaPertoDeExpirar(session, margemSegundos = 60) {
-    const exp = Number(session?.expires_at || 0);
-    if (!exp) return false;
-    const agoraSeg = Math.floor(Date.now() / 1000);
-    return exp - agoraSeg <= margemSegundos;
 }
 
 async function renovarSessaoSePreciso() {
-    const atual = getAuthSession();
-    if (!atual?.access_token) return null;
+    const session = getAuthSession();
+    if (!session) return null;
 
-    if (!sessaoEstaPertoDeExpirar(atual, 60) || !atual.refresh_token) {
-        return atual;
+    const agoraSeg = Math.floor(Date.now() / 1000);
+    const expiraEm = Number(session.expires_at || 0);
+
+    // Ainda válido por mais de 2 minutos
+    if (expiraEm > agoraSeg + 120) {
+        return session;
+    }
+
+    if (!session.refresh_token || typeof CONFIG === 'undefined') {
+        return session;
     }
 
     try {
-        const renovada = await authRequest('token?grant_type=refresh_token', {
-            refresh_token: atual.refresh_token
+        const res = await fetch(`${getSupabaseRootUrl()}/auth/v1/token?grant_type=refresh_token`, {
+            method: 'POST',
+            headers: {
+                'apikey': CONFIG.SUPABASE_KEY,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ refresh_token: session.refresh_token })
         });
-        const merged = {
-            ...atual,
-            ...renovada,
-            user: renovada?.user || atual.user
-        };
-        setAuthSession(merged);
-        return merged;
+
+        if (!res.ok) {
+            limparSessaoLocal();
+            return null;
+        }
+
+        const novaSessao = await res.json();
+        if (!novaSessao?.access_token) {
+            limparSessaoLocal();
+            return null;
+        }
+
+        salvarAuthSession(novaSessao);
+        return getAuthSession();
     } catch {
-        // Não derruba a sessão em falha transitória de rede/CORS
-        return atual;
+        return session;
     }
 }
 
-function exigirLogin(redirectPath = 'login/') {
-    const sessao = getAuthSession();
-    if (!sessao?.access_token) {
-        const atual = window.location.pathname || '';
-        const alvo = redirectPath.replace(/\/?$/, '/');
-        if (!atual.endsWith(alvo) && !atual.includes('/login')) {
-            window.location.replace(redirectPath);
-        }
+async function verificarOperadorAutorizado(session) {
+    const email = String(session?.user?.email || '').trim().toLowerCase();
+    if (!email) return false;
+
+    // Admin sempre liberado
+    if (isEmailAdmin(email)) return true;
+
+    try {
+        const url = `${getSupabaseRestUrl()}/operadores_autorizados?email=eq.${encodeURIComponent(email)}&ativo=eq.true&select=email,ativo,nome_assinatura&limit=1`;
+        const res = await fetch(url, {
+            method: 'GET',
+            headers: {
+                'apikey': CONFIG.SUPABASE_KEY,
+                'Authorization': `Bearer ${session.access_token}`
+            }
+        });
+
+        if (!res.ok) return false;
+        const rows = await res.json();
+        return Array.isArray(rows) && rows.length > 0;
+    } catch {
+        return false;
+    }
+}
+
+function exigirLogin(loginPath = '../login/') {
+    const session = getAuthSession();
+    if (!session || !session.access_token) {
+        window.location.href = loginPath;
         return null;
     }
-    return sessao;
+
+    // Validação assíncrona em segundo plano (trava de whitelist + expiração)
+    (async () => {
+        const sessaoValida = await renovarSessaoSePreciso();
+        if (!sessaoValida) {
+            await fazerLogout(loginPath, 'Sua sessão expirou. Faça login novamente.');
+            return;
+        }
+
+        const autorizado = await verificarOperadorAutorizado(sessaoValida);
+        if (!autorizado) {
+            await fazerLogout(
+                loginPath,
+                'Acesso restrito a operadores autorizados da GCM. Sua conta não está ativa na lista de acesso.'
+            );
+        }
+    })();
+
+    return session;
+}
+
+async function supabaseFetch(endpoint, options = {}) {
+    const session = await renovarSessaoSePreciso();
+    if (!session?.access_token) {
+        throw new Error('Sessão inválida ou expirada. Faça login novamente.');
+    }
+
+    const base = getSupabaseRestUrl();
+    const cleanEndpoint = String(endpoint || '').replace(/^\/+/, '');
+    const headers = {
+        'apikey': CONFIG.SUPABASE_KEY,
+        'Authorization': `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+        ...(options.headers || {})
+    };
+
+    const res = await fetch(`${base}/${cleanEndpoint}`, {
+        ...options,
+        headers
+    });
+
+    if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        let msg = `Erro HTTP ${res.status}`;
+        try {
+            const parsed = JSON.parse(errText);
+            msg = parsed.message || parsed.error_description || parsed.hint || msg;
+        } catch {
+            if (errText) msg = `${msg}: ${errText}`;
+        }
+        throw new Error(msg);
+    }
+
+    if (res.status === 204) return null;
+    const text = await res.text();
+    if (!text) return null;
+    try {
+        return JSON.parse(text);
+    } catch {
+        return text;
+    }
+}
+
+function agoraBR() {
+    return new Date().toLocaleString('pt-BR');
+}
+
+function abrirWhatsApp(texto) {
+    const url = `https://wa.me/?text=${encodeURIComponent(String(texto || ''))}`;
+    const win = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!win) {
+        window.location.href = url;
+    }
 }

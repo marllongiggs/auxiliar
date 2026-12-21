@@ -12,25 +12,14 @@
             background: #050608 !important;
             color: #f3f4f6;
         }
-        .home-tabs {
+        .menu-card-btn {
             display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-            margin-bottom: 12px;
-        }
-        .home-tab-btn {
-            background: #0b0d12;
-            color: #d1d5db;
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            border-radius: 10px;
-            padding: 9px 14px;
-            font-weight: 700;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            width: 100%;
             cursor: pointer;
-        }
-        .home-tab-btn.active {
-            background: rgba(245, 158, 11, 0.18);
-            color: #fbbf24;
-            border-color: #f59e0b;
         }
         .card-esp {
             background: #0e1015;
@@ -38,6 +27,14 @@
             border-radius: 12px;
             padding: 16px;
             margin-top: 12px;
+        }
+        .esp-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
         }
         .card-esp input,
         .card-esp select,
@@ -81,15 +78,6 @@
         </div>
     </header>
 
-    <nav class="home-tabs" aria-label="Navegação principal">
-        <button type="button" id="tab_modulos" class="home-tab-btn active" onclick="selecionarAbaIndex('modulos')">
-            🗂️ Módulos
-        </button>
-        <button type="button" id="tab_especialista" class="home-tab-btn" onclick="selecionarAbaIndex('especialista')">
-            ⚖️ Consulte o Especialista
-        </button>
-    </nav>
-
     <div id="secao_modulos" class="grid-menu">
         <a href="escala/" class="menu-card">
             <span class="icon">📅</span>
@@ -121,7 +109,7 @@
             <strong>Ponto Base (P.B.)</strong>
             <small>Modelos + WhatsApp</small>
         </a>
-        <button type="button" class="menu-card" onclick="selecionarAbaIndex('especialista')" style="text-align:left; cursor:pointer;">
+        <button type="button" class="menu-card menu-card-btn" onclick="abrirEspecialista()">
             <span class="icon">⚖️</span>
             <strong>Consulte o Especialista</strong>
             <small>Prompt jurídico + atalho IA</small>
@@ -134,7 +122,10 @@
     </div>
 
     <div id="secao_especialista" class="card-esp" style="display:none;">
-        <label>⚖️ Consulte o Especialista (Orientação em Ocorrência)</label>
+        <div class="esp-header">
+            <label style="margin:0;">⚖️ Consulte o Especialista (Orientação em Ocorrência)</label>
+            <button type="button" class="btn btn-secondary btn-small" onclick="voltarModulos()">⬅ Voltar aos Módulos</button>
+        </div>
         <span class="esp-warn">🔒 Evite colar CPF, RG, placas ou fotos pessoais sem necessidade.</span>
 
         <div class="row">
@@ -191,18 +182,21 @@
     const ADMIN_EMAIL = 'marllon.giggs@gmail.com';
     const sessaoAtiva = typeof exigirLogin === 'function' ? exigirLogin('login/') : null;
 
-    function selecionarAbaIndex(aba) {
+    function abrirEspecialista() {
         const secModulos = document.getElementById('secao_modulos');
         const secEsp = document.getElementById('secao_especialista');
-        const btnMod = document.getElementById('tab_modulos');
-        const btnEsp = document.getElementById('tab_especialista');
+        if (secModulos) secModulos.style.display = 'none';
+        if (secEsp) secEsp.style.display = 'block';
+        gerarPromptEspecialista();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
-        const mostrarEsp = aba === 'especialista';
-        if (secModulos) secModulos.style.display = mostrarEsp ? 'none' : '';
-        if (secEsp) secEsp.style.display = mostrarEsp ? 'block' : 'none';
-        if (btnMod) btnMod.classList.toggle('active', !mostrarEsp);
-        if (btnEsp) btnEsp.classList.toggle('active', mostrarEsp);
-        if (mostrarEsp) gerarPromptEspecialista();
+    function voltarModulos() {
+        const secModulos = document.getElementById('secao_modulos');
+        const secEsp = document.getElementById('secao_especialista');
+        if (secEsp) secEsp.style.display = 'none';
+        if (secModulos) secModulos.style.display = '';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     async function obterSessaoAtual() {

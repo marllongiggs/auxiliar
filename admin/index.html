@@ -230,9 +230,6 @@
             <button type="button" id="tab_operacional" class="tab-btn" onclick="selecionarAba('operacional')">
                 📊 Operacional &amp; Dados
             </button>
-            <button type="button" id="tab_todas" class="tab-btn" onclick="selecionarAba('todas')">
-                🗂️ Tudo
-            </button>
         </nav>
 
         <!-- ABA USUÁRIOS -->
@@ -445,18 +442,14 @@
         const secOperacional = document.getElementById('secao_operacional');
         const btnU = document.getElementById('tab_usuarios');
         const btnO = document.getElementById('tab_operacional');
-        const btnT = document.getElementById('tab_todas');
 
-        [btnU, btnO, btnT].forEach((b) => b.classList.remove('active'));
+        btnU.classList.remove('active');
+        btnO.classList.remove('active');
 
         if (aba === 'operacional') {
             secUsuarios.style.display = 'none';
             secOperacional.style.display = 'block';
             btnO.classList.add('active');
-        } else if (aba === 'todas') {
-            secUsuarios.style.display = 'block';
-            secOperacional.style.display = 'block';
-            btnT.classList.add('active');
         } else {
             secUsuarios.style.display = 'block';
             secOperacional.style.display = 'none';

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#050608">
+    <title>Consulte o Especialista — Auxiliar Operacional</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        html, body { background: #050608 !important; color: #f3f4f6; }
+        .card { background: #0e1015 !important; border: 1px solid rgba(255,255,255,0.11); }
+        textarea, input, select {
+            background: #07080b !important;
+            color: #f9fafb !important;
+            border: 1px solid rgba(255,255,255,0.16) !important;
+        }
+        .prompt-box {
+            min-height: 240px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.86rem;
+            line-height: 1.45;
+            white-space: pre-wrap;
+        }
+        .actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+        .pill-warn {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 8px;
+            font-size: 0.78rem;
+            background: rgba(245, 158, 11, 0.16);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>⚖️ Consulte o Especialista</h1>
+        <a href="../" class="btn-voltar">⬅ Voltar</a>
+    </header>
+
+    <div class="card">
+        <span class="pill-warn">🔒 Dica operacional: evite colar CPF, RG, placas ou fotos pessoais no prompt externo.</span>
+
+        <div class="row">
+            <div class="form-group">
+                <label for="esp_eixo">Eixo / Situação</label>
+                <select id="esp_eixo" onchange="gerarPrompt()">
+                    <option value="Flagrante / Competência">Flagrante e competência (GCM / PM / PC)</option>
+                    <option value="Violência Doméstica / MPU">Violência doméstica e medida protetiva</option>
+                    <option value="Abordagem / Busca">Abordagem, busca pessoal ou veicular</option>
+                    <option value="Menor / Conselho Tutelar">Criança ou adolescente em ocorrência</option>
+                    <option value="Saúde / Surto">Surto psiquiátrico / apoio ao SAMU</option>
+                    <option value="Trânsito / Fiscalização">Trânsito, sinistro ou patrimônio público</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="esp_uf">Localidade / Contexto</label>
+                <input type="text" id="esp_uf" value="Campo Grande - MS (GCM)" oninput="gerarPrompt()">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="esp_fato">O que está acontecendo agora? *</label>
+            <textarea id="esp_fato" style="min-height:110px;" placeholder="Descreva os fatos objetivos, quem está no local, risco imediato, arma/droga, resistência..." oninput="gerarPrompt()"></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="esp_duvida">Qual é a dúvida exata da guarnição?</label>
+            <input type="text" id="esp_duvida" placeholder="Ex.: Cabe condução à delegacia agora ou lavratura de termo / apoio?" oninput="gerarPrompt()">
+        </div>
+
+        <div class="actions-row">
+            <button type="button" class="btn btn-primary btn-small" onclick="gerarPrompt()">⚡ Gerar Prompt</button>
+            <button type="button" class="btn btn-secondary btn-small" onclick="anonimizarRascunho()">🧼 Mascarar Dados Sensíveis</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <label for="esp_saida">Prompt Comando (Copiar e Colar)</label>
+        <textarea id="esp_saida" class="prompt-box" readonly></textarea>
+        <div class="actions-row">
+            <button type="button" id="btn_copiar" class="btn btn-primary btn-small" onclick="copiarPrompt()">📋 Copiar Prompt</button>
+            <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-small" onclick="copiarPromptSilencioso()">✨ Abrir Gemini</a>
+            <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-small" onclick="copiarPromptSilencioso()">🤖 Abrir ChatGPT</a>
+        </div>
+        <small id="status_esp" style="display:block; margin-top:8px; color:#9ca3af;"></small>
+    </div>
+</div>
+
+<script src="../config.js"></script>
+<script src="../auth.js"></script>
+<script>
+    if (typeof exigirLogin === 'function') {
+        exigirLogin('../login/');
+    }
+
+    function gerarPrompt() {
+        const eixo = document.getElementById('esp_eixo').value;
+        const local = document.getElementById('esp_uf').value.trim() || 'Brasil';
+        const fato = document.getElementById('esp_fato').value.trim() || '[DESCREVER A OCORRÊNCIA]';
+        const duvida = document.getElementById('esp_duvida').value.trim() || 'Qual a conduta legalmente adequada e os próximos passos imediatos?';
+
+        const prompt = [
+            'ATUE COMO ESPECIALISTA EM DIREITO PENAL, PROCESSUAL PENAL, SEGURANÇA PÚBLICA E PROCEDIMENTO OPERACIONAL (BRASIL).',
+            `CONTEXTO: ${local} | EIXO: ${eixo}.`,
+            '',
+            'SITUAÇÃO ATUAL:',
+            fato,
+            '',
+            'DÚVIDA DA GUARNIÇÃO:',
+            duvida,
+            '',
+            'RESPONDA DE FORMA OBJETIVA, EM TÓPICOS, COM:',
+            '1. Diagnóstico rápido (risco imediato e prioridade de preservação de vida/provas).',
+            '2. Enquadramento legal e competência (Lei 13.022/2014, CF/88, CPP, CP, ECA/Maria da Penha quando aplicável — sinalize se exigir confirmação fática).',
+            '3. Decisão recomendada (condução, qualificação/orientação, acionamento de rede/órgão ou recuo tático).',
+            '4. Próximos passos numerados (do agora até o encerramento/registro).',
+            '5. Pontos de atenção para não gerar nulidade, abuso ou ilegalidade (cadeia de custódia, direitos constitucionais, uso proporcional da força).'
+        ].join('\n');
+
+        document.getElementById('esp_saida').value = prompt;
+    }
+
+    function anonimizarRascunho() {
+        const el = document.getElementById('esp_fato');
+        let txt = el.value;
+        txt = txt.replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '[CPF]');
+        txt = txt.replace(/\b[A-Z]{3}-?\d[A-Z0-9]\d{2}\b/gi, '[PLACA]');
+        el.value = txt;
+        gerarPrompt();
+        document.getElementById('status_esp').textContent = 'Padrões de CPF e placa mascarados no rascunho.';
+    }
+
+    async function copiarPromptSilencioso() {
+        const texto = document.getElementById('esp_saida').value;
+        try {
+            await navigator.clipboard.writeText(texto);
+        } catch {
+            const ta = document.getElementById('esp_saida');
+            ta.select();
+            document.execCommand('copy');
+        }
+    }
+
+    async function copiarPrompt() {
+        await copiarPromptSilencioso();
+        const status = document.getElementById('status_esp');
+        status.textContent = 'Prompt copiado para a área de transferência.';
+    }
+
+    gerarPrompt();
+</script>
+</body>
+</html>

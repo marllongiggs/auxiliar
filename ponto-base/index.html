@@ -3,11 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0f1115">
+    <meta name="theme-color" content="#050608">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Ponto Base (P.B.) — Auxiliar Operacional</title>
     <link rel="stylesheet" href="../style.css">
     <style>
+        html, body {
+            background: #050608 !important;
+            color: #f3f4f6;
+        }
+        .card, .list-item {
+            background: #0e1015 !important;
+            border: 1px solid rgba(255, 255, 255, 0.11);
+        }
+        input, select, textarea {
+            background: #07080b !important;
+            color: #f9fafb !important;
+            border: 1px solid rgba(255, 255, 255, 0.16) !important;
+        }
         .input-action-row {
             display: flex;
             gap: 8px;
@@ -16,31 +29,74 @@
         .input-action-row input {
             flex: 1;
         }
-        .model-tabs {
+        .main-tabs {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 8px;
-            margin-top: 8px;
+            margin-bottom: 12px;
         }
         @media (max-width: 560px) {
-            .model-tabs {
+            .main-tabs {
                 grid-template-columns: 1fr;
             }
         }
-        .model-btn {
-            padding: 10px 12px;
-            border-radius: 8px;
+        .tab-btn {
+            padding: 11px 12px;
+            border-radius: 10px;
             border: 1px solid rgba(255, 255, 255, 0.14);
-            background: rgba(255, 255, 255, 0.03);
-            color: var(--text, #f3f4f6);
-            font-weight: 600;
+            background: #0b0d12;
+            color: #d1d5db;
+            font-weight: 700;
             cursor: pointer;
             text-align: center;
         }
-        .model-btn.active {
-            border-color: var(--accent, #f59e0b);
-            background: rgba(245, 158, 11, 0.16);
+        .tab-btn.active {
+            border-color: #f59e0b;
+            background: rgba(245, 158, 11, 0.18);
             color: #fbbf24;
+        }
+        .rota-box {
+            padding: 12px;
+            border-radius: 10px;
+            background: #07080b;
+            border: 1px dashed rgba(245, 158, 11, 0.35);
+            margin-top: 8px;
+        }
+        .rota-chips {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+        .chip-btn {
+            padding: 5px 9px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            background: rgba(255, 255, 255, 0.05);
+            color: #e5e7eb;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            cursor: pointer;
+        }
+        .rota-lista {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 10px;
+        }
+        .rota-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: #0e1015;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 0.88rem;
+        }
+        .rota-item-actions {
+            display: flex;
+            gap: 4px;
         }
         .actions-bar {
             display: flex;
@@ -52,9 +108,9 @@
             padding: 10px 12px;
             border-radius: 8px;
             background: rgba(255, 255, 255, 0.03);
-            border-left: 3px solid var(--accent, #f59e0b);
+            border-left: 3px solid #f59e0b;
             font-size: 0.85rem;
-            color: var(--muted);
+            color: #9ca3af;
             margin-top: 10px;
         }
     </style>
@@ -66,15 +122,198 @@
         <a href="../" class="btn-voltar">⬅ Voltar</a>
     </header>
 
-    <div class="card">
+    <nav class="main-tabs" aria-label="Modalidades operacionais">
+        <button type="button" class="tab-btn active" data-aba="patrulhamento" onclick="selecionarAba('patrulhamento')">
+            🚓 Patrulhamento
+        </button>
+        <button type="button" class="tab-btn" data-aba="evento" onclick="selecionarAba('evento')">
+            🎪 Evento
+        </button>
+        <button type="button" class="tab-btn" data-aba="posto_base" onclick="selecionarAba('posto_base')">
+            🛡️ Ponto Base
+        </button>
+    </nav>
+
+    <!-- ABA 1: PATRULHAMENTO -->
+    <div id="form_patrulhamento" class="card">
+        <div class="row">
+            <div class="form-group">
+                <label for="pat_operacao">Nome da Operação ou Nº da O.S. *</label>
+                <input type="text" id="pat_operacao" value="Operação Fim de Ano" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="pat_situacao">Situação do Período</label>
+                <select id="pat_situacao" onchange="toggleCamposAba('pat'); gerarModeloRelato();">
+                    <option value="sem_alteracao">Sem alterações relevantes</option>
+                    <option value="com_ocorrencia">Houve ocorrência / alteração</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="pat_local">Setor / Rota de Patrulhamento *</label>
+            <div class="input-action-row">
+                <input type="text" id="pat_local" placeholder="Ex.: Região Anhanduizinho, corredores e praças" oninput="gerarModeloRelato()">
+                <button type="button" id="btn_gps_pat" class="btn btn-secondary btn-small" onclick="capturarGPS('pat_local', 'status_gps_pat')">📍 GPS</button>
+            </div>
+            <small id="status_gps_pat" style="display:block; margin-top:4px; color:#9ca3af;"></small>
+        </div>
+
+        <div class="row">
+            <div class="form-group">
+                <label for="pat_inicio">Horário de Início *</label>
+                <input type="time" id="pat_inicio" value="08:00" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="pat_fim">Horário de Término *</label>
+                <input type="time" id="pat_fim" value="12:00" oninput="gerarModeloRelato()">
+            </div>
+        </div>
+
+        <div id="box_ocorrencia_pat" style="display:none;">
+            <div class="row">
+                <div class="form-group">
+                    <label for="pat_natureza">Natureza da Ocorrência</label>
+                    <input type="text" id="pat_natureza" placeholder="Ex.: Furto, perturbação, apoio" oninput="gerarModeloRelato()">
+                </div>
+                <div class="form-group">
+                    <label for="pat_destino">Destino / Órgão</label>
+                    <input type="text" id="pat_destino" placeholder="Ex.: DEPAC Cepol, Central" oninput="gerarModeloRelato()">
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Rota de Órgãos Públicos Anexados (Ordem de Passagem)</label>
+            <div class="rota-box">
+                <div class="input-action-row">
+                    <input type="text" id="novo_orgao_rota" placeholder="Ex.: UPA Aero Rancho, CRAS, Escola Municipal..." onkeydown="if(event.key==='Enter'){event.preventDefault(); adicionarOrgaoRota();}">
+                    <button type="button" class="btn btn-primary btn-small" onclick="adicionarOrgaoRota()">➕ Anexar</button>
+                </div>
+                <div class="rota-chips">
+                    <button type="button" class="chip-btn" onclick="adicionarOrgaoRapido('UPA / Pronto Atendimento')">+ UPA</button>
+                    <button type="button" class="chip-btn" onclick="adicionarOrgaoRapido('Conselho Tutelar')">+ Conselho Tutelar</button>
+                    <button type="button" class="chip-btn" onclick="adicionarOrgaoRapido('Unidade Escolar Municipal')">+ Escola</button>
+                    <button type="button" class="chip-btn" onclick="adicionarOrgaoRapido('Posto de Saúde / UBS')">+ UBS</button>
+                    <button type="button" class="chip-btn" onclick="adicionarOrgaoRapido('DEPAC / Delegacia')">+ Delegacia</button>
+                </div>
+                <div id="lista_rota_orgaos" class="rota-lista"></div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="form-group">
+                <label for="pat_vtr_4r">Viaturas 4 Rodas</label>
+                <input type="number" id="pat_vtr_4r" min="0" value="1" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="pat_motos">Motocicletas</label>
+                <input type="number" id="pat_motos" min="0" value="0" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="pat_efetivo">Efetivo (GCMs)</label>
+                <input type="number" id="pat_efetivo" min="0" value="2" oninput="gerarModeloRelato()">
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="form-group">
+                <label for="pat_apoio">Apoio (Qtd / Órgão ou "sem")</label>
+                <input type="text" id="pat_apoio" value="sem" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="pat_publico">Público Estimado</label>
+                <input type="number" id="pat_publico" min="0" value="0" oninput="gerarModeloRelato()">
+            </div>
+        </div>
+    </div>
+
+    <!-- ABA 2: EVENTO -->
+    <div id="form_evento" class="card" style="display:none;">
+        <div class="row">
+            <div class="form-group">
+                <label for="evt_operacao">Nome da Operação ou Nº da O.S. *</label>
+                <input type="text" id="evt_operacao" value="Operação Fim de Ano" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="evt_situacao">Situação do Período</label>
+                <select id="evt_situacao" onchange="toggleCamposAba('evt'); gerarModeloRelato();">
+                    <option value="sem_alteracao">Sem alterações relevantes</option>
+                    <option value="com_ocorrencia">Houve ocorrência / alteração</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="evt_local">Local do Evento / Setor *</label>
+            <div class="input-action-row">
+                <input type="text" id="evt_local" placeholder="Ex.: Parque Ayrton Senna, praça central" oninput="gerarModeloRelato()">
+                <button type="button" id="btn_gps_evt" class="btn btn-secondary btn-small" onclick="capturarGPS('evt_local', 'status_gps_evt')">📍 GPS</button>
+            </div>
+            <small id="status_gps_evt" style="display:block; margin-top:4px; color:#9ca3af;"></small>
+        </div>
+
+        <div class="row">
+            <div class="form-group">
+                <label for="evt_inicio">Horário de Início *</label>
+                <input type="time" id="evt_inicio" value="08:00" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="evt_fim">Horário de Término *</label>
+                <input type="time" id="evt_fim" value="12:00" oninput="gerarModeloRelato()">
+            </div>
+        </div>
+
+        <div id="box_ocorrencia_evt" style="display:none;">
+            <div class="row">
+                <div class="form-group">
+                    <label for="evt_natureza">Natureza da Ocorrência</label>
+                    <input type="text" id="evt_natureza" oninput="gerarModeloRelato()">
+                </div>
+                <div class="form-group">
+                    <label for="evt_destino">Destino / Órgão</label>
+                    <input type="text" id="evt_destino" oninput="gerarModeloRelato()">
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="form-group">
+                <label for="evt_vtr_4r">Viaturas 4 Rodas</label>
+                <input type="number" id="evt_vtr_4r" min="0" value="1" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="evt_motos">Motocicletas</label>
+                <input type="number" id="evt_motos" min="0" value="0" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="evt_efetivo">Efetivo (GCMs)</label>
+                <input type="number" id="evt_efetivo" min="0" value="2" oninput="gerarModeloRelato()">
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="form-group">
+                <label for="evt_apoio">Apoio (Qtd / Órgão ou "sem")</label>
+                <input type="text" id="evt_apoio" value="sem" oninput="gerarModeloRelato()">
+            </div>
+            <div class="form-group">
+                <label for="evt_publico">Público Estimado</label>
+                <input type="number" id="evt_publico" min="0" value="0" oninput="gerarModeloRelato()">
+            </div>
+        </div>
+    </div>
+
+    <!-- ABA 3: PONTO BASE -->
+    <div id="form_posto_base" class="card" style="display:none;">
         <div class="row">
             <div class="form-group">
                 <label for="pb_operacao">Nome da Operação ou Nº da O.S. *</label>
-                <input type="text" id="pb_operacao" value="Operação Fim de Ano" placeholder="Ex.: Operação Fim de Ano / O.S. 142/2026" oninput="gerarModeloRelato()">
+                <input type="text" id="pb_operacao" value="Operação Fim de Ano" oninput="gerarModeloRelato()">
             </div>
             <div class="form-group">
                 <label for="pb_situacao">Situação do Período</label>
-                <select id="pb_situacao" onchange="toggleOcorrenciaCampos(); gerarModeloRelato();">
+                <select id="pb_situacao" onchange="toggleCamposAba('pb'); gerarModeloRelato();">
                     <option value="sem_alteracao">Sem alterações relevantes</option>
                     <option value="com_ocorrencia">Houve ocorrência / alteração</option>
                 </select>
@@ -85,9 +324,9 @@
             <label for="pb_local">Local do Ponto Base / Setor *</label>
             <div class="input-action-row">
                 <input type="text" id="pb_local" placeholder="Ex.: Corredor comercial, praça, próprio municipal" oninput="gerarModeloRelato()">
-                <button type="button" id="btn_gps" class="btn btn-secondary btn-small" onclick="capturarGPS()">📍 GPS</button>
+                <button type="button" id="btn_gps_pb" class="btn btn-secondary btn-small" onclick="capturarGPS('pb_local', 'status_gps_pb')">📍 GPS</button>
             </div>
-            <small id="status_gps" style="display:block; margin-top:4px; color:var(--muted);"></small>
+            <small id="status_gps_pb" style="display:block; margin-top:4px; color:#9ca3af;"></small>
         </div>
 
         <div class="row">
@@ -101,59 +340,25 @@
             </div>
         </div>
 
-        <div id="box_ocorrencia" style="display:none;">
+        <div id="box_ocorrencia_pb" style="display:none;">
             <div class="row">
                 <div class="form-group">
                     <label for="pb_natureza">Natureza da Ocorrência</label>
-                    <input type="text" id="pb_natureza" placeholder="Ex.: Furto, perturbação, apoio" oninput="gerarModeloRelato()">
+                    <input type="text" id="pb_natureza" oninput="gerarModeloRelato()">
                 </div>
                 <div class="form-group">
                     <label for="pb_destino">Destino / Órgão</label>
-                    <input type="text" id="pb_destino" placeholder="Ex.: DEPAC Cepol, Central" oninput="gerarModeloRelato()">
+                    <input type="text" id="pb_destino" oninput="gerarModeloRelato()">
                 </div>
-            </div>
-        </div>
-
-        <div class="form-group">
-            <label>Modelo de Relato</label>
-            <div class="model-tabs">
-                <button type="button" class="model-btn active" data-modelo="patrulhamento" onclick="selecionarModelo('patrulhamento')">🚓 Patrulhamento Padrão</button>
-                <button type="button" class="model-btn" data-modelo="posto_base" onclick="selecionarModelo('posto_base')">🛡️ Posto Base</button>
-                <button type="button" class="model-btn" data-modelo="eventos" onclick="selecionarModelo('eventos')">🎪 Eventos</button>
-            </div>
-        </div>
-
-        <div class="row">
-            <div class="form-group">
-                <label for="pb_vtr_4r">Viaturas 4 Rodas</label>
-                <input type="number" id="pb_vtr_4r" min="0" value="1" oninput="gerarModeloRelato()">
-            </div>
-            <div class="form-group">
-                <label for="pb_motos">Motocicletas</label>
-                <input type="number" id="pb_motos" min="0" value="0" oninput="gerarModeloRelato()">
-            </div>
-            <div class="form-group">
-                <label for="pb_efetivo">Efetivo (GCMs)</label>
-                <input type="number" id="pb_efetivo" min="0" value="2" oninput="gerarModeloRelato()">
-            </div>
-        </div>
-
-        <div class="row">
-            <div class="form-group">
-                <label for="pb_apoio">Apoio (Qtd / Órgão ou "sem")</label>
-                <input type="text" id="pb_apoio" value="sem" placeholder="Ex.: sem / 1 VTR ROMU" oninput="gerarModeloRelato()">
-            </div>
-            <div class="form-group">
-                <label for="pb_publico">Público Estimado</label>
-                <input type="number" id="pb_publico" min="0" value="0" oninput="gerarModeloRelato()">
             </div>
         </div>
 
         <div class="dica-box">
-            <strong>Dica de consistência:</strong> mantenha os números (4 rodas, motos, efetivo, apoio e público) iguais aos da logística. Quando não houver motos ou apoio, use <code>0</code> e <code>sem</code>.
+            <strong>Dica de consistência:</strong> mantenha horários, local e eventual ocorrência alinhados com o registro do plantão.
         </div>
     </div>
 
+    <!-- SAÍDA DO RELATO -->
     <div class="card">
         <label for="pb_texto">Relato Gerado (Editável)</label>
         <textarea id="pb_texto" style="min-height: 220px; margin-top: 8px;"></textarea>
@@ -161,13 +366,14 @@
         <div class="actions-bar">
             <button type="button" class="btn btn-whatsapp" onclick="enviarWhatsAppPB()">📲 Enviar no WhatsApp</button>
             <button type="button" class="btn btn-secondary" onclick="copiarRelatoPB()">📋 Copiar Texto</button>
-            <button type="button" id="btn_salvar_pb" class="btn btn-primary" onclick="salvarRegistroPB()">💾 Registrar P.B.</button>
+            <button type="button" id="btn_salvar_pb" class="btn btn-primary" onclick="salvarRegistroPB()">💾 Registrar</button>
         </div>
-        <small id="status_pb" style="display:block; margin-top:8px; color:var(--muted);"></small>
+        <small id="status_pb" style="display:block; margin-top:8px; color:#9ca3af;"></small>
     </div>
 
+    <!-- HISTÓRICO -->
     <div class="card">
-        <label>Últimos Registros de Ponto Base (<span id="total_pb_hist">0</span>)</label>
+        <label>Últimos Registros (<span id="total_pb_hist">0</span>)</label>
         <div id="lista_pb_hist" style="margin-top:8px;"></div>
     </div>
 </div>
@@ -177,7 +383,8 @@
 <script>
     const sessao = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
     const STORAGE_PB_KEY = 'auxiliar_pb_historico_v1';
-    let modeloAtual = 'patrulhamento';
+    let abaAtual = 'patrulhamento';
+    let rotaOrgaos = [];
 
     function escapeHTML(str) {
         return String(str ?? '')
@@ -194,47 +401,91 @@
         return user?.user_metadata?.nome_guerra || user?.email || 'M.Costa';
     }
 
-    function selecionarModelo(modelo) {
-        modeloAtual = modelo;
-        document.querySelectorAll('.model-btn').forEach((btn) => {
-            btn.classList.toggle('active', btn.dataset.modelo === modelo);
+    function selecionarAba(aba) {
+        abaAtual = aba;
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.aba === aba);
         });
+        document.getElementById('form_patrulhamento').style.display = aba === 'patrulhamento' ? 'block' : 'none';
+        document.getElementById('form_evento').style.display = aba === 'evento' ? 'block' : 'none';
+        document.getElementById('form_posto_base').style.display = aba === 'posto_base' ? 'block' : 'none';
         gerarModeloRelato();
     }
 
-    function toggleOcorrenciaCampos() {
-        const sit = document.getElementById('pb_situacao').value;
-        document.getElementById('box_ocorrencia').style.display = sit === 'com_ocorrencia' ? 'block' : 'none';
+    function toggleCamposAba(prefixo) {
+        const sit = document.getElementById(`${prefixo}_situacao`).value;
+        document.getElementById(`box_ocorrencia_${prefixo}`).style.display = sit === 'com_ocorrencia' ? 'block' : 'none';
     }
 
-    function montarTrechoSituacao(contexto) {
-        const sit = document.getElementById('pb_situacao').value;
+    function adicionarOrgaoRapido(nome) {
+        rotaOrgaos.push(nome);
+        renderRotaOrgaos();
+        gerarModeloRelato();
+    }
+
+    function adicionarOrgaoRota() {
+        const input = document.getElementById('novo_orgao_rota');
+        const nome = (input.value || '').trim();
+        if (!nome) return;
+        rotaOrgaos.push(nome);
+        input.value = '';
+        renderRotaOrgaos();
+        gerarModeloRelato();
+    }
+
+    function moverOrgao(idx, delta) {
+        const alvo = idx + delta;
+        if (alvo < 0 || alvo >= rotaOrgaos.length) return;
+        const tmp = rotaOrgaos[idx];
+        rotaOrgaos[idx] = rotaOrgaos[alvo];
+        rotaOrgaos[alvo] = tmp;
+        renderRotaOrgaos();
+        gerarModeloRelato();
+    }
+
+    function removerOrgao(idx) {
+        rotaOrgaos.splice(idx, 1);
+        renderRotaOrgaos();
+        gerarModeloRelato();
+    }
+
+    function renderRotaOrgaos() {
+        const box = document.getElementById('lista_rota_orgaos');
+        if (!rotaOrgaos.length) {
+            box.innerHTML = '<small style="color:#9ca3af;">Nenhum órgão anexado à rota ainda.</small>';
+            return;
+        }
+        box.innerHTML = rotaOrgaos.map((orgao, i) => `
+            <div class="rota-item">
+                <span><strong>${i + 1}.</strong> ${escapeHTML(orgao)}</span>
+                <div class="rota-item-actions">
+                    <button type="button" class="btn btn-secondary btn-small" onclick="moverOrgao(${i}, -1)" ${i === 0 ? 'disabled' : ''}>↑</button>
+                    <button type="button" class="btn btn-secondary btn-small" onclick="moverOrgao(${i}, 1)" ${i === rotaOrgaos.length - 1 ? 'disabled' : ''}>↓</button>
+                    <button type="button" class="btn btn-secondary btn-small" onclick="removerOrgao(${i})">✕</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function montarTrechoSituacao(prefixo, contexto) {
+        const sit = document.getElementById(`${prefixo}_situacao`).value;
         if (sit === 'com_ocorrencia') {
-            const nat = document.getElementById('pb_natureza').value.trim() || '(NATUREZA)';
-            const dest = document.getElementById('pb_destino').value.trim() || '(DESTINO/ÓRGÃO)';
+            const nat = document.getElementById(`${prefixo}_natureza`).value.trim() || '(NATUREZA)';
+            const dest = document.getElementById(`${prefixo}_destino`).value.trim() || '(DESTINO/ÓRGÃO)';
             return `Durante o ${contexto}, houve o atendimento da ocorrência de ${nat}, com encaminhamento para ${dest}.`;
         }
         return `O ${contexto} transcorreu sem alterações relevantes.`;
     }
 
     function gerarModeloRelato() {
-        const operacao = document.getElementById('pb_operacao').value.trim() || 'Operação Fim de Ano';
-        const local = document.getElementById('pb_local').value.trim() || '[NOME DO LOCAL / SETOR]';
-        const inicio = document.getElementById('pb_inicio').value || '[HORA INICIAL]';
-        const fim = document.getElementById('pb_fim').value || '[HORA FINAL]';
-
-        const vtr4r = Number(document.getElementById('pb_vtr_4r').value || 0);
-        const motos = Number(document.getElementById('pb_motos').value || 0);
-        const efetivo = Number(document.getElementById('pb_efetivo').value || 0);
-        const apoioRaw = document.getElementById('pb_apoio').value.trim();
-        const apoioTexto = apoioRaw || 'sem';
-        const publico = Number(document.getElementById('pb_publico').value || 0);
-
-        const motoTrecho = motos > 0 ? `${motos} motocicleta(s) da GCM` : 'sem emprego de motocicletas';
-        const apoioTrecho = /^sem$/i.test(apoioTexto) ? 'sem viaturas de apoio' : `${apoioTexto} viatura(s) de apoio`;
-
         let texto = '';
-        if (modeloAtual === 'posto_base') {
+
+        if (abaAtual === 'posto_base') {
+            const operacao = document.getElementById('pb_operacao').value.trim() || 'Operação Fim de Ano';
+            const local = document.getElementById('pb_local').value.trim() || '[NOME DO LOCAL / SETOR]';
+            const inicio = document.getElementById('pb_inicio').value || '[HORA INICIAL]';
+            const fim = document.getElementById('pb_fim').value || '[HORA FINAL]';
+
             texto = [
                 `RELATO PADRÃO — POSTO BASE (PB) / ${operacao.toUpperCase()}`,
                 '',
@@ -242,9 +493,22 @@
                 '',
                 `O posicionamento preventivo teve como objetivo aumentar a ostensividade, inibir práticas ilícitas, proteger o patrimônio público e proporcionar maior sensação de segurança aos comerciantes e munícipes.`,
                 '',
-                montarTrechoSituacao('Ponto Base')
+                montarTrechoSituacao('pb', 'Ponto Base')
             ].join('\n');
-        } else if (modeloAtual === 'eventos') {
+        } else if (abaAtual === 'evento') {
+            const operacao = document.getElementById('evt_operacao').value.trim() || 'Operação Fim de Ano';
+            const local = document.getElementById('evt_local').value.trim() || '[NOME DO LOCAL / SETOR]';
+            const inicio = document.getElementById('evt_inicio').value || '[HORA INICIAL]';
+            const fim = document.getElementById('evt_fim').value || '[HORA FINAL]';
+            const vtr4r = Number(document.getElementById('evt_vtr_4r').value || 0);
+            const motos = Number(document.getElementById('evt_motos').value || 0);
+            const efetivo = Number(document.getElementById('evt_efetivo').value || 0);
+            const apoioTexto = document.getElementById('evt_apoio').value.trim() || 'sem';
+            const publico = Number(document.getElementById('evt_publico').value || 0);
+
+            const motoTrecho = motos > 0 ? `${motos} motocicleta(s) da GCM` : 'sem emprego de motocicletas';
+            const apoioTrecho = /^sem$/i.test(apoioTexto) ? 'sem viaturas de apoio' : `${apoioTexto} viatura(s) de apoio`;
+
             texto = [
                 `RELATO PADRÃO — EVENTOS / ${operacao.toUpperCase()}`,
                 '',
@@ -252,30 +516,45 @@
                 '',
                 `A ação contou com o emprego de ${vtr4r} viatura(s) 4 rodas da GCM, ${motoTrecho} e efetivo total de ${efetivo} servidores, contando ainda com ${apoioTrecho}. Durante a atuação, estimou-se um público presente de aproximadamente ${publico} pessoas.`,
                 '',
-                `Foram realizados pontos-base estratégicos, rondas preventivas e orientações a comerciantes e munícipes, visando coibir ilícitos, proteger o patrimônio público e garantir a ordem e a tranquilidade da população. ${montarTrechoSituacao('turno')}`
+                `Foram realizados pontos-base estratégicos, rondas preventivas e orientações a comerciantes e munícipes, visando coibir ilícitos, proteger o patrimônio público e garantir a ordem e a tranquilidade da população. ${montarTrechoSituacao('evt', 'turno')}`
             ].join('\n');
         } else {
+            const operacao = document.getElementById('pat_operacao').value.trim() || 'Operação Fim de Ano';
+            const local = document.getElementById('pat_local').value.trim() || '[NOME DO LOCAL / SETOR]';
+            const inicio = document.getElementById('pat_inicio').value || '[HORA INICIAL]';
+            const fim = document.getElementById('pat_fim').value || '[HORA FINAL]';
+            const vtr4r = Number(document.getElementById('pat_vtr_4r').value || 0);
+            const motos = Number(document.getElementById('pat_motos').value || 0);
+            const efetivo = Number(document.getElementById('pat_efetivo').value || 0);
+            const apoioTexto = document.getElementById('pat_apoio').value.trim() || 'sem';
+            const publico = Number(document.getElementById('pat_publico').value || 0);
+            const sit = document.getElementById('pat_situacao').value;
+
+            const rotaFormatada = rotaOrgaos.length
+                ? rotaOrgaos.map((o, i) => `${i + 1}. ${o}`).join(' -> ')
+                : 'não informada';
+
             texto = [
                 `RELATO PADRÃO — PATRULHAMENTO / ${operacao.toUpperCase()}`,
                 '',
-                `Ação referente à ${operacao} da GCM Campo Grande - MS, realizada em ${local}, com emprego de ${vtr4r} viatura(s) 4 rodas, ${motos} moto(s) e ${efetivo} GCMs no efetivo (apoio: ${apoioTexto}), com público estimado em ${publico} pessoas. Foram executados pontos-base e rondas preventivas visando a segurança patrimonial e a ordem pública, encerrando-se o período ${document.getElementById('pb_situacao').value === 'com_ocorrencia' ? 'com alteração registrada' : 'sem alterações'}.`,
+                `Ação referente à ${operacao} da GCM Campo Grande - MS, realizada em ${local} (${inicio} às ${fim}), com emprego de ${vtr4r} viatura(s) 4 rodas, ${motos} moto(s) e ${efetivo} GCMs no efetivo (apoio: ${apoioTexto}), com público estimado em ${publico} pessoas.`,
                 '',
-                montarTrechoSituacao('patrulhamento')
+                `Rota de órgãos públicos percorrida: ${rotaFormatada}.`,
+                '',
+                `Foram executadas rondas preventivas e verificações nos órgãos indicados visando a segurança patrimonial e a ordem pública, encerrando-se o período ${sit === 'com_ocorrencia' ? 'com alteração registrada' : 'sem alterações'}. ${montarTrechoSituacao('pat', 'patrulhamento')}`
             ].join('\n');
         }
 
         document.getElementById('pb_texto').value = texto;
     }
 
-    async function capturarGPS() {
-        const btn = document.getElementById('btn_gps');
-        const status = document.getElementById('status_gps');
-        const input = document.getElementById('pb_local');
+    async function capturarGPS(inputId, statusId) {
+        const status = document.getElementById(statusId);
+        const input = document.getElementById(inputId);
         if (!navigator.geolocation) {
             status.textContent = 'Geolocalização não suportada neste aparelho.';
             return;
         }
-        btn.disabled = true;
         status.textContent = 'Capturando localização...';
         try {
             const pos = await new Promise((resolve, reject) => {
@@ -302,15 +581,14 @@
             gerarModeloRelato();
         } catch (err) {
             status.textContent = `Falha no GPS: ${err.message || 'permissão negada'}.`;
-        } finally {
-            btn.disabled = false;
         }
     }
 
     function enviarWhatsAppPB() {
         const texto = document.getElementById('pb_texto').value.trim();
         if (!texto) return alert('Gere ou preencha o relato antes de enviar.');
-        const msg = `*📍 PONTO BASE (P.B.)*\n\n${texto}`;
+        const titulo = abaAtual === 'evento' ? 'EVENTO' : (abaAtual === 'posto_base' ? 'PONTO BASE (P.B.)' : 'PATRULHAMENTO');
+        const msg = `*📍 ${titulo}*\n\n${texto}`;
         if (typeof abrirWhatsApp === 'function') {
             abrirWhatsApp(msg);
         } else {
@@ -342,14 +620,14 @@
         document.getElementById('total_pb_hist').textContent = lista.length;
         const box = document.getElementById('lista_pb_hist');
         if (!lista.length) {
-            box.innerHTML = '<small style="color:var(--muted);">Nenhum P.B. registrado ainda.</small>';
+            box.innerHTML = '<small style="color:#9ca3af;">Nenhum registro ainda.</small>';
             return;
         }
         box.innerHTML = lista.map((item, i) => `
             <div class="list-item">
                 <strong>${escapeHTML(item.operacao_os)} — ${escapeHTML(item.local_pb)}</strong>
-                <small style="display:block; color:var(--muted); margin:4px 0;">
-                    🕒 ${escapeHTML(item.hora_inicio)} às ${escapeHTML(item.hora_fim)} | Modelo: ${escapeHTML(item.modelo)}
+                <small style="display:block; color:#9ca3af; margin:4px 0;">
+                    🕒 ${escapeHTML(item.hora_inicio)} às ${escapeHTML(item.hora_fim)} | Aba: ${escapeHTML(item.modelo)}
                 </small>
                 <button type="button" class="btn btn-secondary btn-small" onclick="carregarHistoricoPB(${i})">Usar este relato</button>
             </div>
@@ -360,19 +638,16 @@
         const lista = lerHistoricoLocal();
         const item = lista[idx];
         if (!item) return;
-        document.getElementById('pb_operacao').value = item.operacao_os || '';
-        document.getElementById('pb_local').value = item.local_pb || '';
-        document.getElementById('pb_inicio').value = item.hora_inicio || '';
-        document.getElementById('pb_fim').value = item.hora_fim || '';
         document.getElementById('pb_texto').value = item.relato_texto || '';
         document.getElementById('pb_texto').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     async function salvarRegistroPB() {
-        const operacao = document.getElementById('pb_operacao').value.trim();
-        const local = document.getElementById('pb_local').value.trim();
-        const inicio = document.getElementById('pb_inicio').value;
-        const fim = document.getElementById('pb_fim').value;
+        const prefixo = abaAtual === 'evento' ? 'evt' : (abaAtual === 'posto_base' ? 'pb' : 'pat');
+        const operacao = document.getElementById(`${prefixo}_operacao`).value.trim();
+        const local = document.getElementById(`${prefixo}_local`).value.trim();
+        const inicio = document.getElementById(`${prefixo}_inicio`).value;
+        const fim = document.getElementById(`${prefixo}_fim`).value;
         const relato = document.getElementById('pb_texto').value.trim();
 
         if (!operacao || !local || !inicio || !fim || !relato) {
@@ -386,7 +661,8 @@
             local_pb: local,
             hora_inicio: inicio,
             hora_fim: fim,
-            modelo: modeloAtual,
+            modelo: abaAtual,
+            rota_orgaos: abaAtual === 'patrulhamento' ? [...rotaOrgaos] : [],
             relato_texto: relato,
             operador: extrairOperador(),
             criado_em: new Date().toISOString()
@@ -399,20 +675,19 @@
                         method: 'POST',
                         body: JSON.stringify(registro)
                     });
-                } catch (_) {
-                    // Fallback silencioso para histórico local se tabela não existir
-                }
+                } catch (_) {}
             }
             const atual = lerHistoricoLocal();
             atual.unshift(registro);
             localStorage.setItem(STORAGE_PB_KEY, JSON.stringify(atual.slice(0, 30)));
             renderHistoricoPB();
-            document.getElementById('status_pb').textContent = 'Ponto Base registrado com sucesso.';
+            document.getElementById('status_pb').textContent = 'Registro salvo com sucesso.';
         } finally {
             btn.disabled = false;
         }
     }
 
+    renderRotaOrgaos();
     gerarModeloRelato();
     renderHistoricoPB();
 </script>

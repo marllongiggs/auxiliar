@@ -644,6 +644,7 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
         const container = document.getElementById('veiculos_container');
         const idx = container.children.length + 1;
         const tipoSel = valores.tipo === 'Carro' ? 'Carro' : 'Motocicleta';
+        const vinculoSel = valores.condutor_proprietario || 'Condutor';
         const div = document.createElement('div');
         div.className = 'extra-card veiculo-item';
         div.innerHTML = `
@@ -665,13 +666,27 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
                 </div>
             </div>
             <div class="row">
-                <div class="form-group" style="margin-bottom:0;">
+                <div class="form-group">
                     <label>Marca</label>
                     <input type="text" class="veic-marca" placeholder="Ex: Honda, VW, Chevrolet" value="${escapeAttr(valores.marca || '')}">
                 </div>
-                <div class="form-group" style="margin-bottom:0;">
+                <div class="form-group">
                     <label>Modelo</label>
                     <input type="text" class="veic-modelo" placeholder="Ex: CG 160, Gol" value="${escapeAttr(valores.modelo || '')}">
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Condutor ou Proprietário</label>
+                    <select class="veic-vinculo">
+                        <option value="Condutor" ${vinculoSel === 'Condutor' ? 'selected' : ''}>Condutor</option>
+                        <option value="Proprietário" ${vinculoSel === 'Proprietário' ? 'selected' : ''}>Proprietário</option>
+                        <option value="Condutor e Proprietário" ${vinculoSel === 'Condutor e Proprietário' ? 'selected' : ''}>Condutor e Proprietário</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Nome / CPF / RG (Condutor ou Proprietário)</label>
+                    <input type="text" class="veic-responsavel" placeholder="Ex: João Silva - CPF 000.000.000-00" value="${escapeAttr(valores.responsavel_veiculo || '')}">
                 </div>
             </div>
         `;
@@ -684,9 +699,11 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
                 tipo: item.querySelector('.veic-tipo')?.value.trim() || '',
                 marca: item.querySelector('.veic-marca')?.value.trim() || '',
                 placa: item.querySelector('.veic-placa')?.value.trim().toUpperCase() || '',
-                modelo: item.querySelector('.veic-modelo')?.value.trim() || ''
+                modelo: item.querySelector('.veic-modelo')?.value.trim() || '',
+                condutor_proprietario: item.querySelector('.veic-vinculo')?.value.trim() || 'Condutor',
+                responsavel_veiculo: item.querySelector('.veic-responsavel')?.value.trim() || ''
             }))
-            .filter((v) => v.marca || v.placa || v.modelo);
+            .filter((v) => v.marca || v.placa || v.modelo || v.responsavel_veiculo);
     }
 
     function formatarVeiculos(veiculos) {
@@ -697,7 +714,10 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
                     v.tipo ? `Tipo: ${v.tipo}` : null,
                     v.marca ? `Marca: ${v.marca}` : null,
                     v.placa ? `Placa: ${v.placa}` : null,
-                    v.modelo ? `Modelo: ${v.modelo}` : null
+                    v.modelo ? `Modelo: ${v.modelo}` : null,
+                    (v.condutor_proprietario || v.responsavel_veiculo)
+                        ? `${v.condutor_proprietario || 'Condutor/Proprietário'}: ${v.responsavel_veiculo || 'Não informado'}`
+                        : null
                 ].filter(Boolean);
                 return `Veículo ${i + 1}: ${campos.join(' | ')}`;
             })

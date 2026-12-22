@@ -3,10 +3,87 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0f1115">
+    <meta name="theme-color" content="#0b0e14">
     <title>Assistente de Relato (IA Externa)</title>
     <link rel="stylesheet" href="../style.css">
     <style>
+        :root {
+            --sec-vtr: #fbc02d;
+            --sec-local: #60a5fa;
+            --sec-autor: #f87171;
+            --sec-vitima: #38bdf8;
+            --sec-test: #a78bfa;
+            --sec-veic: #34d399;
+            --sec-relato: #cbd5e1;
+        }
+        body {
+            background: #0b0e14;
+        }
+        .section-nav {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+        .section-nav a {
+            text-decoration: none;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.05);
+            color: #e2e8f0;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .bloco-secao {
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-left: 4px solid var(--sec-relato);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 14px;
+            background: rgba(15, 23, 42, 0.45);
+        }
+        .bloco-vtr {
+            border-left-color: var(--sec-vtr);
+            background: rgba(251, 192, 45, 0.05);
+        }
+        .bloco-local {
+            border-left-color: var(--sec-local);
+            background: rgba(96, 165, 250, 0.05);
+        }
+        .bloco-autor {
+            border-left-color: var(--sec-autor);
+            background: rgba(248, 113, 113, 0.05);
+        }
+        .bloco-vitima {
+            border-left-color: var(--sec-vitima);
+            background: rgba(56, 189, 248, 0.05);
+        }
+        .bloco-testemunha {
+            border-left-color: var(--sec-test);
+            background: rgba(167, 139, 250, 0.05);
+        }
+        .bloco-veiculo {
+            border-left-color: var(--sec-veic);
+            background: rgba(52, 211, 153, 0.05);
+        }
+        .bloco-titulo {
+            font-size: 0.86rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .bloco-vtr .bloco-titulo { color: var(--sec-vtr); }
+        .bloco-local .bloco-titulo { color: var(--sec-local); }
+        .bloco-autor .bloco-titulo { color: var(--sec-autor); }
+        .bloco-vitima .bloco-titulo { color: var(--sec-vitima); }
+        .bloco-testemunha .bloco-titulo { color: var(--sec-test); }
+        .bloco-veiculo .bloco-titulo { color: var(--sec-veic); }
+        .bloco-relato .bloco-titulo { color: var(--sec-relato); }
+
         .section-header-inline {
             display: flex;
             justify-content: space-between;
@@ -26,16 +103,22 @@
             border-radius: 8px;
             flex-shrink: 0;
         }
+        .btn-add-autor { background: #dc2626; color: #fff; border: none; }
+        .btn-add-vitima { background: #0284c7; color: #fff; border: none; }
+        .btn-add-test { background: #7c3aed; color: #fff; border: none; }
+        .btn-add-veic { background: #059669; color: #fff; border: none; }
+        .btn-gps-azul { background: #2563eb; color: #fff; border: none; }
+
         .extra-list {
             margin-top: 8px;
             display: grid;
             gap: 8px;
         }
         .extra-card {
-            border: 1px dashed var(--border, rgba(255,255,255,0.18));
+            border: 1px dashed rgba(255, 255, 255, 0.2);
             border-radius: 8px;
             padding: 10px;
-            background: rgba(255,255,255,0.02);
+            background: rgba(2, 6, 23, 0.45);
         }
         .extra-card-top {
             display: flex;
@@ -44,26 +127,13 @@
             gap: 8px;
             margin-bottom: 8px;
         }
-        .vehicle-box {
-            border: 1px dashed var(--border, rgba(255,255,255,0.18));
-            padding: 12px;
-            border-radius: 8px;
-            margin-bottom: 16px;
-        }
-        .vtr-lock-box {
-            border: 1px solid rgba(251, 192, 45, 0.35);
-            background: rgba(251, 192, 45, 0.06);
-            border-radius: 8px;
-            padding: 12px;
-            margin-bottom: 16px;
-        }
         .vtr-lock-box.sem-vtr {
-            border-color: rgba(239, 68, 68, 0.55);
-            background: rgba(127, 29, 29, 0.16);
+            border-color: rgba(239, 68, 68, 0.65);
+            background: rgba(127, 29, 29, 0.22);
         }
         .vtr-locked-input {
             background: rgba(255, 255, 255, 0.05) !important;
-            color: var(--accent, #fbc02d) !important;
+            color: var(--sec-vtr) !important;
             font-weight: 700;
             cursor: not-allowed;
             opacity: 0.95;
@@ -76,9 +146,9 @@
             flex-wrap: wrap;
             padding: 10px 12px;
             border-radius: 8px;
-            background: rgba(255,255,255,0.04);
-            border: 1px solid rgba(255,255,255,0.1);
-            margin-bottom: 14px;
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            margin-bottom: 12px;
             font-size: 0.9rem;
         }
         .fotos-grid {
@@ -114,8 +184,8 @@
             margin-top: 12px;
         }
         .relato-destaque {
-            border-color: var(--accent, #fbc02d) !important;
-            box-shadow: 0 0 0 2px rgba(251, 192, 45, 0.25);
+            border-color: var(--sec-local) !important;
+            box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.3);
         }
     </style>
 </head>
@@ -132,11 +202,20 @@
             <small id="ba_sync_info" style="color:var(--muted);"></small>
         </div>
 
-        <!-- VÍNCULO OBRIGATÓRIO E BLOQUEADO COM A VIATURA ATIVA DO OPERADOR -->
-        <div id="vtr_lock_card" class="vtr-lock-box sem-vtr">
+        <nav class="section-nav" aria-label="Atalhos do formulário">
+            <a href="#sec-vtr">🚓 VTR</a>
+            <a href="#sec-local">📍 Local</a>
+            <a href="#sec-partes">👥 Partes</a>
+            <a href="#sec-veiculos">🚗 Veículos</a>
+            <a href="#sec-fatos">📋 Fatos</a>
+            <a href="#sec-relato">📝 Relato IA</a>
+        </nav>
+
+        <!-- VTR -->
+        <div id="sec-vtr" class="bloco-secao bloco-vtr vtr-lock-box sem-vtr">
             <div class="section-header-inline" style="margin-bottom:6px;">
-                <label for="r_vtr_prefixo" style="margin:0;">🔒 Prefixo da Viatura do Operador (Bloqueado)</label>
-                <a href="../viatura/" class="btn btn-accent btn-small" style="text-decoration:none;">🚓 Gerenciar Viatura</a>
+                <div class="bloco-titulo" style="margin:0;">🔒 Viatura do Operador (Bloqueado)</div>
+                <a href="../viatura/" class="btn btn-accent btn-small" style="text-decoration:none;">Gerenciar Viatura</a>
             </div>
             <input type="text" id="r_vtr_prefixo" class="vtr-locked-input" readonly aria-readonly="true" tabindex="-1" placeholder="Nenhuma viatura levantada">
             <small id="status_vtr_vinculo" style="display:block; margin-top:6px; color:var(--muted);">
@@ -144,115 +223,126 @@
             </small>
         </div>
 
-        <div class="row">
-            <div class="form-group">
-                <label for="r_natureza">Natureza da Ocorrência *</label>
-                <input type="text" id="r_natureza" placeholder="Ex: Perturbação, Furto, Apoio">
+        <!-- LOCAL E HORÁRIO -->
+        <div id="sec-local" class="bloco-secao bloco-local">
+            <div class="bloco-titulo">📍 Dados da Ocorrência</div>
+            <div class="row">
+                <div class="form-group">
+                    <label for="r_natureza">Natureza da Ocorrência *</label>
+                    <input type="text" id="r_natureza" placeholder="Ex: Perturbação, Furto, Apoio">
+                </div>
+                <div class="form-group">
+                    <label for="r_hora">Hora de Chegada da VTR *</label>
+                    <input type="time" id="r_hora" required>
+                </div>
             </div>
-            <div class="form-group">
-                <label for="r_hora">Hora de Chegada da VTR *</label>
-                <input type="time" id="r_hora" required>
+
+            <div class="form-group" style="margin-bottom:0;">
+                <label for="r_local">Logradouro / Local Exato *</label>
+                <div style="display:flex; gap:8px; align-items:stretch;">
+                    <input type="text" id="r_local" placeholder="Rua, nº, bairro, ponto de referência" style="flex:1;">
+                    <button type="button" id="btn_gps" class="btn btn-gps-azul btn-small" style="white-space:nowrap;" onclick="preencherEnderecoGPS()">📍 Usar GPS</button>
+                </div>
+                <small id="status_gps" style="display:block; margin-top:6px; color:var(--muted);"></small>
             </div>
         </div>
 
-        <div class="form-group">
-            <label for="r_local">Logradouro / Local Exato *</label>
-            <div style="display:flex; gap:8px; align-items:stretch;">
-                <input type="text" id="r_local" placeholder="Rua, nº, bairro, ponto de referência" style="flex:1;">
-                <button type="button" id="btn_gps" class="btn btn-accent btn-small" style="white-space:nowrap;" onclick="preencherEnderecoGPS()">📍 Usar GPS</button>
+        <!-- PARTES ENVOLVIDAS -->
+        <div id="sec-partes">
+            <!-- AUTORES -->
+            <div class="bloco-secao bloco-autor">
+                <div class="section-header-inline">
+                    <div class="bloco-titulo" style="margin:0;">🔴 Autor Principal</div>
+                    <button type="button" class="btn btn-add-autor btn-icon-add" onclick="addEnvolvido('autor')" title="Adicionar mais autor" aria-label="Adicionar mais autor">+</button>
+                </div>
+                <div class="row" style="margin-top:8px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="r_autor_doc">CPF / RG do Autor</label>
+                        <input type="text" id="r_autor_doc" placeholder="Ex: 000.000.000-00 / RG 123456">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="r_autor">Dados do Autor (nome, qualificação)</label>
+                        <input type="text" id="r_autor" placeholder="Opcional / Se houver">
+                    </div>
+                </div>
+                <div id="extras_autor" class="extra-list"></div>
             </div>
-            <small id="status_gps" style="display:block; margin-top:6px; color:var(--muted);"></small>
+
+            <!-- VÍTIMAS -->
+            <div class="bloco-secao bloco-vitima">
+                <div class="section-header-inline">
+                    <div class="bloco-titulo" style="margin:0;">🔵 Vítima Principal</div>
+                    <button type="button" class="btn btn-add-vitima btn-icon-add" onclick="addEnvolvido('vitima')" title="Adicionar mais vítima" aria-label="Adicionar mais vítima">+</button>
+                </div>
+                <div class="row" style="margin-top:8px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="r_vitima_doc">CPF / RG da Vítima</label>
+                        <input type="text" id="r_vitima_doc" placeholder="Ex: 111.111.111-66 / RG 654321">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="r_vitima">Dados da Vítima (nome, qualificação)</label>
+                        <input type="text" id="r_vitima" placeholder="Opcional / Se houver">
+                    </div>
+                </div>
+                <div id="extras_vitima" class="extra-list"></div>
+            </div>
+
+            <!-- TESTEMUNHAS -->
+            <div class="bloco-secao bloco-testemunha">
+                <div class="section-header-inline">
+                    <div class="bloco-titulo" style="margin:0;">🟣 Testemunha Principal</div>
+                    <button type="button" class="btn btn-add-test btn-icon-add" onclick="addEnvolvido('testemunha')" title="Adicionar mais testemunha" aria-label="Adicionar mais testemunha">+</button>
+                </div>
+                <div class="row" style="margin-top:8px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="r_testemunha_doc">CPF / RG da Testemunha</label>
+                        <input type="text" id="r_testemunha_doc" placeholder="Ex: 222.222.222-77 / RG 789012">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label for="r_testemunha">Dados da Testemunha (nome, qualificação)</label>
+                        <input type="text" id="r_testemunha" placeholder="Opcional / Se houver">
+                    </div>
+                </div>
+                <div id="extras_testemunha" class="extra-list"></div>
+            </div>
         </div>
 
-        <!-- AUTORES -->
-        <div class="form-group">
+        <!-- VEÍCULOS ENVOLVIDOS -->
+        <div id="sec-veiculos" class="bloco-secao bloco-veiculo">
             <div class="section-header-inline">
-                <label style="margin:0;">Autor Principal</label>
-                <button type="button" class="btn btn-accent btn-icon-add" onclick="addEnvolvido('autor')" title="Adicionar mais autor" aria-label="Adicionar mais autor">+</button>
-            </div>
-            <div class="row" style="margin-top:6px;">
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="r_autor_doc">CPF / RG do Autor</label>
-                    <input type="text" id="r_autor_doc" placeholder="Ex: 000.000.000-00 / RG 123456">
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="r_autor">Dados do Autor (nome, qualificação)</label>
-                    <input type="text" id="r_autor" placeholder="Opcional / Se houver">
-                </div>
-            </div>
-            <div id="extras_autor" class="extra-list"></div>
-        </div>
-
-        <!-- VÍTIMAS -->
-        <div class="form-group">
-            <div class="section-header-inline">
-                <label style="margin:0;">Vítima Principal</label>
-                <button type="button" class="btn btn-accent btn-icon-add" onclick="addEnvolvido('vitima')" title="Adicionar mais vítima" aria-label="Adicionar mais vítima">+</button>
-            </div>
-            <div class="row" style="margin-top:6px;">
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="r_vitima_doc">CPF / RG da Vítima</label>
-                    <input type="text" id="r_vitima_doc" placeholder="Ex: 111.111.111-66 / RG 654321">
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="r_vitima">Dados da Vítima (nome, qualificação)</label>
-                    <input type="text" id="r_vitima" placeholder="Opcional / Se houver">
-                </div>
-            </div>
-            <div id="extras_vitima" class="extra-list"></div>
-        </div>
-
-        <!-- TESTEMUNHAS -->
-        <div class="form-group">
-            <div class="section-header-inline">
-                <label style="margin:0;">Testemunha Principal</label>
-                <button type="button" class="btn btn-accent btn-icon-add" onclick="addEnvolvido('testemunha')" title="Adicionar mais testemunha" aria-label="Adicionar mais testemunha">+</button>
-            </div>
-            <div class="row" style="margin-top:6px;">
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="r_testemunha_doc">CPF / RG da Testemunha</label>
-                    <input type="text" id="r_testemunha_doc" placeholder="Ex: 222.222.222-77 / RG 789012">
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label for="r_testemunha">Dados da Testemunha (nome, qualificação)</label>
-                    <input type="text" id="r_testemunha" placeholder="Opcional / Se houver">
-                </div>
-            </div>
-            <div id="extras_testemunha" class="extra-list"></div>
-        </div>
-
-        <!-- VEÍCULOS ENVOLVIDOS (OPCIONAL) -->
-        <div class="vehicle-box">
-            <div class="section-header-inline">
-                <label style="margin:0;">Veículos Envolvidos (Opcional)</label>
-                <button type="button" class="btn btn-accent btn-small" onclick="addVeiculo()">🚗 + Inserir Veículo</button>
+                <div class="bloco-titulo" style="margin:0;">🟢 Veículos Envolvidos (Opcional)</div>
+                <button type="button" class="btn btn-add-veic btn-small" onclick="addVeiculo()">🚗 + Inserir Veículo</button>
             </div>
             <div id="veiculos_container" class="extra-list"></div>
         </div>
 
-        <div class="form-group">
-            <label for="r_dinamica">Dinâmica dos Fatos (O que aconteceu, como encontrou) *</label>
-            <textarea id="r_dinamica" placeholder="Descreva objetivamente os fatos..."></textarea>
+        <!-- FATOS E PROVIDÊNCIAS -->
+        <div id="sec-fatos" class="bloco-secao bloco-relato">
+            <div class="bloco-titulo">📋 Dinâmica e Providências</div>
+            <div class="form-group">
+                <label for="r_dinamica">Dinâmica dos Fatos (O que aconteceu, como encontrou) *</label>
+                <textarea id="r_dinamica" placeholder="Descreva objetivamente os fatos..."></textarea>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+                <label for="r_providencias">Providências Adotadas</label>
+                <textarea id="r_providencias" placeholder="Ex: Encaminhado à DEPAC, orientação às partes..."></textarea>
+            </div>
         </div>
 
-        <div class="form-group">
-            <label for="r_providencias">Providências Adotadas</label>
-            <textarea id="r_providencias" placeholder="Ex: Encaminhado à DEPAC, orientação às partes..."></textarea>
-        </div>
-
-        <!-- VIATURA DE APOIO (OPCIONAL) -->
-        <div class="form-group" style="border: 1px dashed var(--border); padding: 12px; border-radius: 8px; margin-bottom: 16px;">
+        <!-- VIATURA DE APOIO -->
+        <div class="bloco-secao bloco-vtr">
             <div class="section-header-inline">
-                <label style="margin:0;">Viatura de Apoio (Opcional)</label>
+                <div class="bloco-titulo" style="margin:0;">🚓 Viatura de Apoio (Opcional)</div>
                 <button type="button" class="btn btn-accent btn-small" onclick="addViaturaApoio()">+ Adicionar Viatura de Apoio</button>
             </div>
             <div id="apoios_container" style="margin-top: 10px;"></div>
         </div>
 
-        <!-- FOTOS DA OCORRÊNCIA (OPCIONAL - QUALIDADE MÍNIMA) -->
-        <div class="vehicle-box">
+        <!-- FOTOS -->
+        <div class="bloco-secao bloco-veiculo">
             <div class="section-header-inline">
-                <label for="r_fotos_input" style="margin:0;">📸 Fotos da Ocorrência (Opcional — baixa qualidade/leve)</label>
+                <label for="r_fotos_input" class="bloco-titulo" style="margin:0;">📸 Fotos da Ocorrência (Opcional — leve)</label>
                 <input type="file" id="r_fotos_input" accept="image/*" capture="environment" multiple onchange="processarFotosOcorrencia(event)" style="max-width:220px;">
             </div>
             <small id="status_fotos_ba" style="display:block; margin-top:6px; color:var(--muted);">
@@ -261,10 +351,10 @@
             <div id="fotos_preview_grid" class="fotos-grid"></div>
         </div>
 
-        <!-- CAMPO PARA COLAR / EDITAR RELATO DA OCORRÊNCIA (I.A. EXTERNA) -->
-        <div class="form-group" style="border: 1px solid rgba(255,255,255,0.14); padding: 12px; border-radius: 8px; background: rgba(255,255,255,0.02);">
+        <!-- RELATO IA EXTERNA -->
+        <div id="sec-relato" class="bloco-secao bloco-local">
             <div class="section-header-inline" style="margin-bottom:6px;">
-                <label for="r_relato_colado" style="margin:0;">📝 Relato Final da Ocorrência (Colar / Editar — I.A. Externa)</label>
+                <label for="r_relato_colado" class="bloco-titulo" style="margin:0;">📝 Relato Final da Ocorrência (Colar / Editar — I.A. Externa)</label>
                 <button type="button" class="btn btn-secondary btn-small" onclick="limparRelatoColado()">Limpar</button>
             </div>
             <textarea id="r_relato_colado" style="min-height: 170px;" placeholder="Cole aqui o relato gerado pelo Gemini Web, ChatGPT ou redigido/ajustado manualmente..."></textarea>
@@ -283,10 +373,10 @@
 
         <div class="actions-stack">
             <button type="button" id="btn_salvar_rascunho" class="btn btn-secondary" onclick="salvarOcorrencia('em_andamento')">💾 Salvar Prévio (Em Andamento)</button>
-            <button type="button" class="btn btn-accent" onclick="enviarParaIAExterna()">🚀 Copiar Prompt e Abrir I.A. Selecionada</button>
+            <button type="button" class="btn btn-gps-azul" onclick="enviarParaIAExterna()">🚀 Copiar Prompt e Abrir I.A. Selecionada</button>
             <button type="button" class="btn btn-secondary" onclick="copiarPromptExterno()">📋 Apenas Copiar Dados + Prompt</button>
             <button type="button" class="btn btn-whatsapp" onclick="enviarRelatoZap()">📤 Enviar Relato no WhatsApp</button>
-            <button type="button" id="btn_finalizar_ba" class="btn btn-primary" onclick="finalizarBA()">✅ Finalizar B.A.</button>
+            <button type="button" id="btn_finalizar_ba" class="btn btn-add-veic" onclick="finalizarBA()">✅ Finalizar B.A.</button>
         </div>
     </div>
 </div>
@@ -423,7 +513,7 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
 
     function sincronizarVinculoViatura() {
         vtrAtivaOperador = lerViaturaAtivaStorage();
-        const card = document.getElementById('vtr_lock_card');
+        const card = document.getElementById('sec-vtr');
         const input = document.getElementById('r_vtr_prefixo');
         const status = document.getElementById('status_vtr_vinculo');
 
@@ -649,7 +739,7 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
         div.className = 'extra-card veiculo-item';
         div.innerHTML = `
             <div class="extra-card-top">
-                <strong style="color:var(--accent); font-size:0.85rem;">Veículo ${idx}</strong>
+                <strong style="color:var(--sec-veic); font-size:0.85rem;">Veículo ${idx}</strong>
                 <button type="button" class="btn btn-danger btn-small" onclick="this.closest('.veiculo-item').remove()">Remover</button>
             </div>
             <div class="row">
@@ -731,7 +821,7 @@ Entregue exclusivamente o RELATO DA OCORRÊNCIA revisado. Não apresente explica
         div.className = 'apoio-item list-item';
         div.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <strong style="color:var(--accent); font-size:0.85rem;">Viatura de Apoio ${idx}</strong>
+                <strong style="color:var(--sec-vtr); font-size:0.85rem;">Viatura de Apoio ${idx}</strong>
                 <button type="button" class="btn btn-danger btn-small" onclick="this.closest('.apoio-item').remove()">Remover</button>
             </div>
             <div class="row">

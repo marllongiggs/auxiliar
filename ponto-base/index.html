@@ -200,32 +200,6 @@
                 <div id="lista_rota_orgaos" class="rota-lista"></div>
             </div>
         </div>
-
-        <div class="row">
-            <div class="form-group">
-                <label for="pat_vtr_4r">Viaturas 4 Rodas</label>
-                <input type="number" id="pat_vtr_4r" min="0" value="1" oninput="gerarModeloRelato()">
-            </div>
-            <div class="form-group">
-                <label for="pat_motos">Motocicletas</label>
-                <input type="number" id="pat_motos" min="0" value="0" oninput="gerarModeloRelato()">
-            </div>
-            <div class="form-group">
-                <label for="pat_efetivo">Efetivo (GCMs)</label>
-                <input type="number" id="pat_efetivo" min="0" value="2" oninput="gerarModeloRelato()">
-            </div>
-        </div>
-
-        <div class="row">
-            <div class="form-group">
-                <label for="pat_apoio">Apoio (Qtd / Órgão ou "sem")</label>
-                <input type="text" id="pat_apoio" value="sem" oninput="gerarModeloRelato()">
-            </div>
-            <div class="form-group">
-                <label for="pat_publico">Público Estimado</label>
-                <input type="number" id="pat_publico" min="0" value="0" oninput="gerarModeloRelato()">
-            </div>
-        </div>
     </div>
 
     <!-- ABA 2: EVENTO -->
@@ -523,11 +497,6 @@
             const local = document.getElementById('pat_local').value.trim() || '[NOME DO LOCAL / SETOR]';
             const inicio = document.getElementById('pat_inicio').value || '[HORA INICIAL]';
             const fim = document.getElementById('pat_fim').value || '[HORA FINAL]';
-            const vtr4r = Number(document.getElementById('pat_vtr_4r').value || 0);
-            const motos = Number(document.getElementById('pat_motos').value || 0);
-            const efetivo = Number(document.getElementById('pat_efetivo').value || 0);
-            const apoioTexto = document.getElementById('pat_apoio').value.trim() || 'sem';
-            const publico = Number(document.getElementById('pat_publico').value || 0);
             const sit = document.getElementById('pat_situacao').value;
 
             const rotaFormatada = rotaOrgaos.length
@@ -537,7 +506,7 @@
             texto = [
                 `RELATO PADRÃO — PATRULHAMENTO / ${operacao.toUpperCase()}`,
                 '',
-                `Ação referente à ${operacao} da GCM Campo Grande - MS, realizada em ${local} (${inicio} às ${fim}), com emprego de ${vtr4r} viatura(s) 4 rodas, ${motos} moto(s) e ${efetivo} GCMs no efetivo (apoio: ${apoioTexto}), com público estimado em ${publico} pessoas.`,
+                `Ação referente à ${operacao} da GCM Campo Grande - MS, realizada em ${local} (${inicio} às ${fim}).`,
                 '',
                 `Rota de órgãos públicos percorrida: ${rotaFormatada}.`,
                 '',

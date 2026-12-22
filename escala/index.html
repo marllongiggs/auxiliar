@@ -20,6 +20,35 @@
             color: #f9fafb !important;
             border: 1px solid rgba(255, 255, 255, 0.16) !important;
         }
+        .regime-grid {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            gap: 8px;
+            align-items: end;
+        }
+        .regime-sep {
+            text-align: center;
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #fbbf24;
+            padding-bottom: 8px;
+        }
+        .presets-row {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+        .preset-btn {
+            padding: 5px 10px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.05);
+            color: #e5e7eb;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            cursor: pointer;
+        }
         .actions-row {
             display: flex;
             gap: 8px;
@@ -157,20 +186,33 @@
                 <input type="time" id="hora_inicio" value="07:00">
             </div>
         </div>
-        <div class="row">
-            <div class="form-group">
-                <label for="tipo_escala">Regime de Escala</label>
-                <select id="tipo_escala">
-                    <option value="24,72">24/72 (24h serviço / 72h folga)</option>
-                    <option value="12,36">12/36 (12h serviço / 36h folga)</option>
-                    <option value="12,60">12/60 (12h serviço / 60h folga)</option>
-                </select>
+
+        <div class="form-group">
+            <label>Escala (Serviço / Folga em horas)</label>
+            <div class="regime-grid">
+                <div>
+                    <label for="horas_servico" style="font-size:0.78rem; color:#9ca3af;">Horas de Serviço</label>
+                    <input type="number" id="horas_servico" min="1" max="240" value="24" placeholder="Ex.: 24">
+                </div>
+                <div class="regime-sep">/</div>
+                <div>
+                    <label for="horas_folga" style="font-size:0.78rem; color:#9ca3af;">Horas de Folga</label>
+                    <input type="number" id="horas_folga" min="0" max="720" value="72" placeholder="Ex.: 72">
+                </div>
             </div>
-            <div class="form-group">
-                <label for="qtd_plantoes">Quantos próximos plantões calcular?</label>
-                <input type="number" id="qtd_plantoes" value="12" min="1" max="60">
+            <div class="presets-row">
+                <button type="button" class="preset-btn" onclick="aplicarRegime(24, 72)">24/72</button>
+                <button type="button" class="preset-btn" onclick="aplicarRegime(12, 36)">12/36</button>
+                <button type="button" class="preset-btn" onclick="aplicarRegime(12, 60)">12/60</button>
+                <button type="button" class="preset-btn" onclick="aplicarRegime(12, 24)">12/24</button>
             </div>
         </div>
+
+        <div class="form-group">
+            <label for="qtd_plantoes">Quantos próximos plantões calcular?</label>
+            <input type="number" id="qtd_plantoes" value="12" min="1" max="60">
+        </div>
+
         <div class="actions-row">
             <button type="button" class="btn btn-primary" onclick="calcularEscala(true)">💾 Calcular e Salvar Escala</button>
             <button type="button" class="btn btn-secondary" onclick="limparEscalaSalva()">🗑️ Limpar Base</button>
@@ -235,6 +277,11 @@
             .replace(/'/g, '&#39;');
     }
 
+    function aplicarRegime(serv, folga) {
+        document.getElementById('horas_servico').value = serv;
+        document.getElementById('horas_folga').value = folga;
+    }
+
     function formatChaveDia(dateObj) {
         const y = dateObj.getFullYear();
         const m = String(dateObj.getMonth() + 1).padStart(2, '0');
@@ -261,7 +308,6 @@
         const mesInicio = new Date(ano, mesZeroBased, 1, 0, 0, 0, 0);
         const mesFim = new Date(ano, mesZeroBased + 1, 0, 23, 59, 59, 999);
 
-        // Recua ciclos suficientes para cobrir plantões iniciados antes do mês e que avançam nele
         let idx = 0;
         const diffInicial = mesInicio.getTime() - cfg.inicio.getTime();
         if (diffInicial > 0) {
@@ -293,7 +339,7 @@
                 }
             }
             idx += 1;
-            if (idx > 2000) break;
+            if (idx > 4000) break;
         }
         return mapa;
     }
@@ -358,12 +404,17 @@
     function calcularEscala(salvar = true) {
         const data = document.getElementById('data_inicio').value;
         const hora = document.getElementById('hora_inicio').value;
-        const tipo = document.getElementById('tipo_escala').value;
+        const trab = parseInt(document.getElementById('horas_servico').value, 10);
+        const folga = parseInt(document.getElementById('horas_folga').value, 10);
         const qtdBruta = parseInt(document.getElementById('qtd_plantoes').value, 10);
         const qtd = Number.isFinite(qtdBruta) ? Math.min(Math.max(qtdBruta, 1), 60) : 12;
 
         if (!data || !hora) {
             if (salvar) alert('Informe a data e o horário de início.');
+            return;
+        }
+        if (!Number.isFinite(trab) || trab < 1 || !Number.isFinite(folga) || folga < 0) {
+            if (salvar) alert('Preencha valores válidos para horas de serviço (mín. 1) e folga (mín. 0).');
             return;
         }
 
@@ -373,12 +424,11 @@
             return;
         }
 
-        const [trab, folga] = tipo.split(',').map(Number);
         const cicloHoras = trab + folga;
-        escalaConfigAtual = { data, hora, tipo, trab, folga, inicio };
+        escalaConfigAtual = { data, hora, trab, folga, inicio };
 
         if (salvar) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({ data, hora, tipo, qtd }));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ data, hora, trab, folga, qtd }));
             document.getElementById('status_escala').textContent =
                 `Escala ${trab}/${folga} salva e projetada no calendário.`;
         }
@@ -455,13 +505,22 @@
         }
     }
 
-    // Restaurar escala salva ao abrir
+    // Restaurar escala salva (compatível com formato antigo "tipo": "24,72" e novo trab/folga)
     try {
         const salvo = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
         if (salvo && salvo.data) {
             document.getElementById('data_inicio').value = salvo.data;
             if (salvo.hora) document.getElementById('hora_inicio').value = salvo.hora;
-            if (salvo.tipo) document.getElementById('tipo_escala').value = salvo.tipo;
+
+            if (Number.isFinite(Number(salvo.trab)) && Number.isFinite(Number(salvo.folga))) {
+                document.getElementById('horas_servico').value = salvo.trab;
+                document.getElementById('horas_folga').value = salvo.folga;
+            } else if (typeof salvo.tipo === 'string' && salvo.tipo.includes(',')) {
+                const [t, f] = salvo.tipo.split(',').map(Number);
+                if (Number.isFinite(t)) document.getElementById('horas_servico').value = t;
+                if (Number.isFinite(f)) document.getElementById('horas_folga').value = f;
+            }
+
             if (salvo.qtd) document.getElementById('qtd_plantoes').value = salvo.qtd;
             calcularEscala(false);
         }

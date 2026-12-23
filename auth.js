@@ -1,6 +1,7 @@
-// auth.js — Autenticação Supabase + Trava de Operador Autorizado (GCM)
+// auth.js — Autenticação Supabase + Trava de Operador Autorizado (GCM) + Biometria (WebAuthn)
 
 const AUTH_STORAGE_KEY = 'auxiliar_auth_session';
+const BIO_STORAGE_KEY = 'auxiliar_bio_cred';
 const ADMIN_EMAILS = ['marllon.giggs@gmail.com'];
 
 function getSupabaseRootUrl() {
@@ -58,6 +59,182 @@ function isCurrentUserAdmin() {
     return isEmailAdmin(session?.user?.email);
 }
 
+// =========================================================
+// BIOMETRIA (WEBAUTHN / DIGITAL / FACE ID)
+// =========================================================
+
+function bufferToBase64Url(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlToBuffer(base64url) {
+    const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = '='.repeat((4 - (base64.length % 4)) % 4);
+    const binary = atob(base64 + pad);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes.buffer;
+}
+
+function getBioData() {
+    try {
+        const raw = localStorage.getItem(BIO_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed?.credentialId || !parsed?.refresh_token) return null;
+        return parsed;
+    } catch {
+        localStorage.removeItem(BIO_STORAGE_KEY);
+        return null;
+    }
+}
+
+function removerBiometriaLocal() {
+    localStorage.removeItem(BIO_STORAGE_KEY);
+}
+
+async function suportaBiometriaNoAparelho() {
+    if (!window.PublicKeyCredential || !navigator.credentials) return false;
+    try {
+        return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    } catch {
+        return false;
+    }
+}
+
+async function ativarBiometriaUsuario(session) {
+    const sessaoValida = session || getAuthSession();
+    if (!sessaoValida?.refresh_token || !sessaoValida?.user?.email) {
+        throw new Error('Faça login com e-mail e senha antes de ativar a digital.');
+    }
+
+    const disponivel = await suportaBiometriaNoAparelho();
+    if (!disponivel) {
+        throw new Error('Este aparelho ou navegador não possui leitor biométrico disponível.');
+    }
+
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    const userId = new TextEncoder().encode(sessaoValida.user.id || sessaoValida.user.email);
+
+    const cred = await navigator.credentials.create({
+        publicKey: {
+            challenge,
+            rp: {
+                name: 'Auxiliar Operacional'
+            },
+            user: {
+                id: userId,
+                name: sessaoValida.user.email,
+                displayName: sessaoValida.user.user_metadata?.nome_guerra || sessaoValida.user.email
+            },
+            pubKeyCredParams: [
+                { type: 'public-key', alg: -7 },  // ES256
+                { type: 'public-key', alg: -257 } // RS256
+            ],
+            authenticatorSelection: {
+                authenticatorAttachment: 'platform',
+                userVerification: 'required',
+                residentKey: 'preferred'
+            },
+            timeout: 60000,
+            attestation: 'none'
+        }
+    });
+
+    if (!cred || !cred.rawId) {
+        throw new Error('Não foi possível registrar a digital.');
+    }
+
+    const bioData = {
+        credentialId: bufferToBase64Url(cred.rawId),
+        email: sessaoValida.user.email,
+        refresh_token: sessaoValida.refresh_token,
+        ativoEm: new Date().toISOString()
+    };
+
+    localStorage.setItem(BIO_STORAGE_KEY, JSON.stringify(bioData));
+    return bioData;
+}
+
+async function loginComBiometria() {
+    const bio = getBioData();
+    if (!bio) {
+        throw new Error('Nenhuma digital ativada neste celular. Entre com e-mail e senha primeiro.');
+    }
+
+    const disponivel = await suportaBiometriaNoAparelho();
+    if (!disponivel) {
+        throw new Error('Leitor biométrico indisponível neste aparelho.');
+    }
+
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+
+    const assertion = await navigator.credentials.get({
+        publicKey: {
+            challenge,
+            allowCredentials: [
+                {
+                    type: 'public-key',
+                    id: base64UrlToBuffer(bio.credentialId)
+                }
+            ],
+            userVerification: 'required',
+            timeout: 60000
+        }
+    });
+
+    if (!assertion) {
+        throw new Error('Autenticação biométrica cancelada.');
+    }
+
+    // Renova a sessão no Supabase usando o refresh_token vinculado à digital
+    const res = await fetch(`${getSupabaseRootUrl()}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: {
+            'apikey': CONFIG.SUPABASE_KEY,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ refresh_token: bio.refresh_token })
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.access_token) {
+        removerBiometriaLocal();
+        throw new Error('Sua credencial expirou. Entre com e-mail e senha para reativar a digital.');
+    }
+
+    // Revalida whitelist de operadores autorizados
+    const autorizado = await verificarOperadorAutorizado(data);
+    if (!autorizado) {
+        limparSessaoLocal();
+        removerBiometriaLocal();
+        throw new Error('Acesso restrito a operadores autorizados da GCM. Sua conta não está ativa na lista de acesso.');
+    }
+
+    salvarAuthSession(data);
+
+    // Atualiza refresh_token salvo para o próximo login biométrico
+    if (data.refresh_token) {
+        localStorage.setItem(BIO_STORAGE_KEY, JSON.stringify({
+            ...bio,
+            refresh_token: data.refresh_token
+        }));
+    }
+
+    return getAuthSession();
+}
+
+// =========================================================
+// AUTENTICAÇÃO PADRÃO SUPABASE
+// =========================================================
+
 async function loginUsuario(email, password) {
     const emailNorm = String(email || '').trim().toLowerCase();
     const senha = String(password || '');
@@ -87,6 +264,16 @@ async function loginUsuario(email, password) {
     }
 
     salvarAuthSession(data);
+
+    // Mantém refresh_token da biometria sincronizado se o mesmo usuário já tiver digital ativa
+    const bio = getBioData();
+    if (bio && String(bio.email || '').toLowerCase() === emailNorm && data.refresh_token) {
+        localStorage.setItem(BIO_STORAGE_KEY, JSON.stringify({
+            ...bio,
+            refresh_token: data.refresh_token
+        }));
+    }
+
     return getAuthSession();
 }
 
@@ -173,6 +360,15 @@ async function renovarSessaoSePreciso() {
         }
 
         salvarAuthSession(novaSessao);
+
+        const bio = getBioData();
+        if (bio && String(bio.email || '').toLowerCase() === String(novaSessao.user?.email || '').toLowerCase() && novaSessao.refresh_token) {
+            localStorage.setItem(BIO_STORAGE_KEY, JSON.stringify({
+                ...bio,
+                refresh_token: novaSessao.refresh_token
+            }));
+        }
+
         return getAuthSession();
     } catch {
         return session;

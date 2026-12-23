@@ -22,18 +22,6 @@
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
             background: rgba(15, 17, 21, 0.85);
         }
-        .bio-box {
-            margin-top: 12px;
-            padding-top: 12px;
-            border-top: 1px solid rgba(255, 255, 255, 0.12);
-            display: grid;
-            gap: 8px;
-        }
-        .btn-bio {
-            background: #0f766e;
-            color: #fff;
-            border: 1px solid rgba(45, 212, 191, 0.4);
-        }
     </style>
 </head>
 <body>
@@ -67,12 +55,6 @@
             <button type="submit" id="btn_login" class="btn btn-primary">Entrar no Sistema</button>
         </form>
 
-        <div id="bio_container" class="bio-box" style="display:none;">
-            <button type="button" id="btn_login_bio" class="btn btn-bio">👆 Entrar com Digital</button>
-            <button type="button" id="btn_remover_bio" class="btn btn-secondary btn-small">Esquecer digital deste aparelho</button>
-            <small id="bio_info" style="color:var(--muted); text-align:center;"></small>
-        </div>
-
         <small style="display:block; margin-top:12px; color:var(--muted);">
             Ainda não tem acesso? <a href="../cadastro/" style="color:var(--accent);">Cadastre-se aqui</a>.
         </small>
@@ -82,24 +64,6 @@
 <script src="../config.js"></script>
 <script src="../auth.js"></script>
 <script>
-    async function atualizarInterfaceBiometria() {
-        const bioContainer = document.getElementById('bio_container');
-        const bioInfo = document.getElementById('bio_info');
-        const bio = getBioData();
-        const disponivel = await suportaBiometriaNoAparelho();
-
-        if (bio && disponivel) {
-            bioContainer.style.display = 'grid';
-            bioInfo.textContent = `Digital vinculada a: ${bio.email}`;
-            const inputEmail = document.getElementById('login_email');
-            if (inputEmail && !inputEmail.value) {
-                inputEmail.value = bio.email;
-            }
-        } else {
-            bioContainer.style.display = 'none';
-        }
-    }
-
     document.getElementById('form_login').addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = document.getElementById('btn_login');
@@ -108,25 +72,7 @@
 
         btn.disabled = true;
         try {
-            const session = await loginUsuario(email, senha);
-
-            // Oferece ativação da digital após o primeiro login com senha
-            const bioAtual = getBioData();
-            const disponivel = await suportaBiometriaNoAparelho();
-            const jaAtivaParaEsteEmail = bioAtual && String(bioAtual.email || '').toLowerCase() === email.toLowerCase();
-
-            if (disponivel && !jaAtivaParaEsteEmail) {
-                const desejaAtivar = confirm('Deseja ativar o login por digital neste celular para os próximos acessos?');
-                if (desejaAtivar) {
-                    try {
-                        await ativarBiometriaUsuario(session);
-                        alert('Digital ativada com sucesso neste celular!');
-                    } catch (errBio) {
-                        alert(`Não foi possível ativar a digital agora: ${errBio.message}`);
-                    }
-                }
-            }
-
+            await loginUsuario(email, senha);
             window.location.replace('../');
         } catch (err) {
             alert(`Falha no login: ${err.message}`);
@@ -134,29 +80,6 @@
             btn.disabled = false;
         }
     });
-
-    document.getElementById('btn_login_bio').addEventListener('click', async () => {
-        const btnBio = document.getElementById('btn_login_bio');
-        btnBio.disabled = true;
-        try {
-            await loginComBiometria();
-            window.location.replace('../');
-        } catch (err) {
-            alert(`Falha na biometria: ${err.message}`);
-            await atualizarInterfaceBiometria();
-        } finally {
-            btnBio.disabled = false;
-        }
-    });
-
-    document.getElementById('btn_remover_bio').addEventListener('click', async () => {
-        if (confirm('Remover a digital salva neste celular?')) {
-            removerBiometriaLocal();
-            await atualizarInterfaceBiometria();
-        }
-    });
-
-    atualizarInterfaceBiometria();
 </script>
 </body>
 </html>

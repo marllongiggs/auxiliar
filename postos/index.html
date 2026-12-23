@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0e14">
+    <title>Postos e Rondas GPS — Auxiliar Operacional</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        body { background: #0b0e14; color: #f3f4f6; }
+        .vtr-banner {
+            border: 1px solid rgba(251, 192, 45, 0.45);
+            background: rgba(251, 192, 45, 0.08);
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .vtr-banner.sem-vtr {
+            border-color: rgba(239, 68, 68, 0.6);
+            background: rgba(127, 29, 29, 0.2);
+        }
+        .tabs-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-bottom: 14px;
+        }
+        .tab-btn {
+            padding: 9px 6px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.14);
+            background: rgba(255,255,255,0.04);
+            color: #e2e8f0;
+            font-weight: 700;
+            font-size: 0.82rem;
+            cursor: pointer;
+        }
+        .tab-btn.active {
+            background: #2563eb;
+            border-color: #60a5fa;
+            color: #fff;
+        }
+        .radar-card {
+            border: 1px solid rgba(52, 211, 153, 0.35);
+            background: rgba(6, 78, 59, 0.16);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 14px;
+        }
+        .radar-card.off {
+            border-color: rgba(148, 163, 184, 0.25);
+            background: rgba(15, 23, 42, 0.5);
+        }
+        .posto-item {
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 10px;
+            padding: 12px;
+            background: rgba(15, 23, 42, 0.55);
+            margin-bottom: 10px;
+        }
+        .posto-item.dentro {
+            border-color: #22c55e;
+            background: rgba(34, 197, 94, 0.12);
+        }
+        .posto-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        .posto-foto {
+            width: 84px;
+            height: 84px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.16);
+            flex-shrink: 0;
+            background: #07080b;
+        }
+        .pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+        }
+        .pill-green { background: rgba(34, 197, 94, 0.22); color: #4ade80; }
+        .pill-blue { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
+        .pill-gray { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+        .preview-box {
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .preview-box img {
+            width: 90px;
+            height: 90px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .log-item {
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            padding: 8px 0;
+            font-size: 0.84rem;
+        }
+        .actions-inline {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>🏢 Postos &amp; Rondas</h1>
+        <a href="../" class="btn-voltar">⬅ Voltar</a>
+    </header>
+
+    <!-- VÍNCULO COM A VIATURA ATIVA DO AUXILIAR -->
+    <div id="vtr_banner" class="vtr-banner sem-vtr">
+        <div>
+            <strong id="vtr_titulo" style="color:#fbbf24;">🔒 Nenhuma VTR levantada</strong>
+            <div id="vtr_sub" style="font-size:0.8rem; color:#cbd5e1;">Levante uma viatura na aba Viatura para registrar entradas e saídas.</div>
+        </div>
+        <a href="../viatura/" class="btn btn-accent btn-small" style="text-decoration:none;">🚓 Viatura</a>
+    </div>
+
+    <div class="tabs-row">
+        <button type="button" class="tab-btn active" id="tab_ronda" onclick="trocarAba('ronda')">📡 Ronda GPS</button>
+        <button type="button" class="tab-btn" id="tab_lista" onclick="trocarAba('lista')">🏢 Postos</button>
+        <button type="button" class="tab-btn" id="tab_form" onclick="trocarAba('form')">➕ Cadastrar</button>
+    </div>
+
+    <!-- ABA 1: MONITORAMENTO GPS EM TEMPO REAL -->
+    <div id="painel_ronda">
+        <div id="radar_box" class="radar-card off">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <div>
+                    <strong id="radar_status">Radar GPS desligado</strong>
+                    <div id="radar_coords" style="font-size:0.8rem; color:#9ca3af;">Aguardando ativação...</div>
+                </div>
+                <button type="button" id="btn_toggle_gps" class="btn btn-primary btn-small" onclick="alternarRadarGPS()">▶ Iniciar Monitoramento</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <label style="margin:0;">Postos Próximos / No Raio</label>
+                <button type="button" class="btn btn-secondary btn-small" onclick="carregarTudo()">🔄 Atualizar</button>
+            </div>
+            <div id="lista_proximidade"></div>
+        </div>
+
+        <div class="card" style="margin-top:12px;">
+            <label>Últimas Entradas e Saídas (novosicop)</label>
+            <div id="lista_rondas_recentes"></div>
+        </div>
+    </div>
+
+    <!-- ABA 2: TODOS OS POSTOS CADASTRADOS (COMPARTILHADO) -->
+    <div id="painel_lista" style="display:none;">
+        <div class="card">
+            <div class="form-group">
+                <input type="text" id="busca_posto" placeholder="🔎 Filtrar posto por nome ou endereço..." oninput="renderizarPostos()">
+            </div>
+            <div id="lista_postos_container"></div>
+        </div>
+    </div>
+
+    <!-- ABA 3: CADASTRAR / EDITAR POSTO -->
+    <div id="painel_form" style="display:none;">
+        <div class="card">
+            <h3 id="form_titulo" style="margin-top:0; color:#60a5fa;">➕ Cadastrar Novo Posto / Órgão</h3>
+            <input type="hidden" id="posto_id_edit">
+
+            <div class="form-group">
+                <label for="p_nome">Nome do Órgão / Posto *</label>
+                <input type="text" id="p_nome" placeholder="Ex.: UBSF Aero Rancho, Escola Municipal...">
+            </div>
+
+            <div class="form-group">
+                <label for="p_endereco">Endereço / Referência</label>
+                <input type="text" id="p_endereco" placeholder="Rua, bairro, ponto de referência">
+            </div>
+
+            <div class="row">
+                <div class="form-group">
+                    <label for="p_lat">Latitude *</label>
+                    <input type="number" step="any" id="p_lat" placeholder="-20.512345">
+                </div>
+                <div class="form-group">
+                    <label for="p_lng">Longitude *</label>
+                    <input type="number" step="any" id="p_lng" placeholder="-54.634567">
+                </div>
+            </div>
+
+            <div style="margin-bottom:12px;">
+                <button type="button" id="btn_capturar_gps" class="btn btn-accent btn-small" onclick="capturarGPSParaCadastro()">📍 Capturar GPS Atual (Estou em frente ao órgão)</button>
+                <small id="status_gps_cad" style="display:block; margin-top:4px; color:#9ca3af;"></small>
+            </div>
+
+            <div class="form-group">
+                <label for="p_raio">Raio de Ação (metros) *</label>
+                <input type="number" id="p_raio" min="10" max="5000" value="50" placeholder="Ex.: 50">
+                <small style="color:#9ca3af;">Quando o GPS entrar nesse raio, registra entrada; ao sair, registra saída.</small>
+            </div>
+
+            <div class="form-group">
+                <label for="p_desc">Observações (opcional)</label>
+                <textarea id="p_desc" placeholder="Acesso principal, portão, observações úteis..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="p_foto_input">📸 Foto de Familiarização (baixa qualidade / leve)</label>
+                <input type="file" id="p_foto_input" accept="image/*" capture="environment" onchange="processarFotoPosto(event)">
+                <div id="p_foto_preview_box" class="preview-box" style="display:none;">
+                    <img id="p_foto_preview" src="" alt="Prévia do posto">
+                    <button type="button" class="btn btn-danger btn-small" onclick="limparFotoPosto()">Remover foto</button>
+                </div>
+            </div>
+
+            <div class="actions-inline">
+                <button type="button" id="btn_salvar_posto" class="btn btn-primary" onclick="salvarPosto()">💾 Salvar Posto</button>
+                <button type="button" class="btn btn-secondary" onclick="cancelarEdicao()">Cancelar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../config.js"></script>
+<script src="../auth.js"></script>
+<script>
+    const sessao = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
+
+    let postos = [];
+    let rondasRecentes = [];
+    let fotoBase64Atual = null;
+    let watchId = null;
+    let ultimaPos = null;
+
+    // Controle local das rondas abertas pelo operador nesta sessão: Map<posto_id, { registro_id, entrada_em }>
+    const RONDAS_ABERTAS_KEY = 'novosicop_rondas_abertas';
+    let rondasAbertas = carregarRondasAbertas();
+
+    function carregarRondasAbertas() {
+        try {
+            return JSON.parse(localStorage.getItem(RONDAS_ABERTAS_KEY) || '{}') || {};
+        } catch {
+            return {};
+        }
+    }
+
+    function salvarRondasAbertas() {
+        localStorage.setItem(RONDAS_ABERTAS_KEY, JSON.stringify(rondasAbertas));
+    }
+
+    function escapeHTML(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function lerViaturaAtiva() {
+        try {
+            const raw = localStorage.getItem('auxiliar_vtr_ativa');
+            if (!raw) return null;
+            const v = JSON.parse(raw);
+            if (!v || !String(v.prefixo || '').trim()) return null;
+            if (v.status && String(v.status).toLowerCase() === 'baixada') return null;
+            return v;
+        } catch {
+            return null;
+        }
+    }
+
+    function atualizarBannerViatura() {
+        const vtr = lerViaturaAtiva();
+        const banner = document.getElementById('vtr_banner');
+        const titulo = document.getElementById('vtr_titulo');
+        const sub = document.getElementById('vtr_sub');
+
+        if (vtr) {
+            banner.classList.remove('sem-vtr');
+            titulo.textContent = `🚓 VTR Ativa: ${vtr.prefixo}`;
+            const eq = [
+                vtr.motorista ? `Mot: ${vtr.motorista}` : null,
+                vtr.comandante ? `Cmt: ${vtr.comandante}` : null
+            ].filter(Boolean).join(' | ');
+            sub.textContent = eq || 'Vinculada automaticamente às entradas e saídas.';
+        } else {
+            banner.classList.add('sem-vtr');
+            titulo.textContent = '🔒 Nenhuma VTR levantada';
+            sub.textContent = 'Levante uma viatura na aba Viatura para registrar rondas automáticas.';
+        }
+        return vtr;
+    }
+
+    function obterEmailOperador() {
+        return (typeof getAuthSession === 'function' ? getAuthSession()?.user?.email : null)
+            || sessao?.user?.email
+            || 'operador';
+    }
+
+    // Cliente REST exclusivo para o projeto Supabase "novosicop"
+    async function novosicopFetch(endpoint, options = {}) {
+        if (typeof NOVOSICOP_CONFIG === 'undefined' || !NOVOSICOP_CONFIG.SUPABASE_URL) {
+            throw new Error('NOVOSICOP_CONFIG não encontrado no config.js.');
+        }
+        const base = NOVOSICOP_CONFIG.SUPABASE_URL.replace(/\/+$/, '');
+        const url = `${base}/${String(endpoint).replace(/^\/+/, '')}`;
+        const res = await fetch(url, {
+            ...options,
+            headers: {
+                'apikey': NOVOSICOP_CONFIG.SUPABASE_KEY,
+                'Authorization': `Bearer ${NOVOSICOP_CONFIG.SUPABASE_KEY}`,
+                'Content-Type': 'application/json',
+                ...(options.headers || {})
+            }
+        });
+        if (!res.ok) {
+            const txt = await res.text().catch(() => '');
+            throw new Error(`novosicop HTTP ${res.status}: ${txt}`);
+        }
+        if (res.status === 204) return null;
+        const text = await res.text();
+        return text ? JSON.parse(text) : null;
+    }
+
+    function trocarAba(aba) {
+        ['ronda', 'lista', 'form'].forEach((nome) => {
+            document.getElementById(`painel_${nome}`).style.display = (nome === aba) ? 'block' : 'none';
+            document.getElementById(`tab_${nome}`).classList.toggle('active', nome === aba);
+        });
+    }
+
+    // Fórmula de Haversine (distância em metros entre dois pontos lat/lng)
+    function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const rad = Math.PI / 180;
+        const dLat = (lat2 - lat1) * rad;
+        const dLon = (lon2 - lon1) * rad;
+        const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+        return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    async function carregarTudo() {
+        try {
+            const [listaPostos, listaRondas] = await Promise.all([
+                novosicopFetch('postos?select=*&order=nome.asc'),
+                novosicopFetch('rondas_registros?select=*&order=entrada_em.desc&limit=20')
+            ]);
+            postos = Array.isArray(listaPostos) ? listaPostos : [];
+            rondasRecentes = Array.isArray(listaRondas) ? listaRondas : [];
+            renderizarPostos();
+            renderizarProximidade();
+            renderizarRondasRecentes();
+        } catch (err) {
+            console.error(err);
+            alert(`Erro ao carregar dados do novosicop: ${err.message}`);
+        }
+    }
+
+    function renderizarPostos() {
+        const cont = document.getElementById('lista_postos_container');
+        const termo = (document.getElementById('busca_posto').value || '').trim().toLowerCase();
+        const filtrados = postos.filter((p) =>
+            !termo ||
+            String(p.nome || '').toLowerCase().includes(termo) ||
+            String(p.endereco || '').toLowerCase().includes(termo)
+        );
+
+        if (!filtrados.length) {
+            cont.innerHTML = '<small style="color:#9ca3af;">Nenhum posto cadastrado.</small>';
+            return;
+        }
+
+        cont.innerHTML = filtrados.map((p) => `
+            <div class="posto-item">
+                <div class="posto-header">
+                    <div style="flex:1;">
+                        <strong>${escapeHTML(p.nome)}</strong><br>
+                        <small style="color:#9ca3af;">${escapeHTML(p.endereco || 'Sem endereço informado')}</small><br>
+                        <small style="color:#93c5fd;">📍 ${Number(p.latitude).toFixed(6)}, ${Number(p.longitude).toFixed(6)} • Raio: <b>${p.raio_metros}m</b></small>
+                        ${p.descricao ? `<div style="font-size:0.8rem; color:#cbd5e1; margin-top:4px;">${escapeHTML(p.descricao)}</div>` : ''}
+                    </div>
+                    ${p.foto_base64 ? `<img src="${escapeHTML(p.foto_base64)}" class="posto-foto" alt="Foto do posto">` : ''}
+                </div>
+                <div class="actions-inline">
+                    <button type="button" class="btn btn-secondary btn-small" onclick="editarPosto('${p.id}')">✏️ Editar</button>
+                    <button type="button" class="btn btn-danger btn-small" onclick="excluirPosto('${p.id}')">🗑️ Excluir</button>
+                    <a class="btn btn-secondary btn-small" target="_blank" rel="noopener noreferrer" href="https://maps.google.com/?q=${p.latitude},${p.longitude}" style="text-decoration:none;">🗺️ Mapa</a>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function renderizarProximidade() {
+        const cont = document.getElementById('lista_proximidade');
+        if (!postos.length) {
+            cont.innerHTML = '<small style="color:#9ca3af;">Cadastre postos na aba "Cadastrar" para monitorar.</small>';
+            return;
+        }
+
+        const comDist = postos.map((p) => {
+            const dist = ultimaPos
+                ? calcularDistanciaMetros(ultimaPos.lat, ultimaPos.lng, p.latitude, p.longitude)
+                : null;
+            const dentro = dist !== null && dist <= Number(p.raio_metros || 50);
+            const aberto = Boolean(rondasAbertas[p.id]);
+            return { p, dist, dentro, aberto };
+        }).sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9));
+
+        cont.innerHTML = comDist.map(({ p, dist, dentro, aberto }) => `
+            <div class="posto-item ${dentro || aberto ? 'dentro' : ''}">
+                <div class="posto-header">
+                    <div style="flex:1;">
+                        <strong>${escapeHTML(p.nome)}</strong>
+                        ${aberto
+                            ? '<span class="pill pill-green" style="margin-left:6px;">🟢 NO LOCAL</span>'
+                            : '<span class="pill pill-gray" style="margin-left:6px;">FORA</span>'}
+                        <div style="font-size:0.8rem; color:#9ca3af; margin-top:4px;">
+                            Raio: ${p.raio_metros}m
+                            ${dist !== null ? ` • Distância atual: <b>${Math.round(dist)}m</b>` : ' • Ative o GPS'}
+                        </div>
+                        ${aberto ? `<div style="font-size:0.78rem; color:#4ade80; margin-top:3px;">Entrada: ${new Date(rondasAbertas[p.id].entrada_em).toLocaleTimeString('pt-BR')}</div>` : ''}
+                    </div>
+                    ${p.foto_base64 ? `<img src="${escapeHTML(p.foto_base64)}" class="posto-foto" alt="Foto do posto">` : ''}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function renderizarRondasRecentes() {
+        const cont = document.getElementById('lista_rondas_recentes');
+        if (!rondasRecentes.length) {
+            cont.innerHTML = '<small style="color:#9ca3af;">Nenhuma ronda registrada ainda.</small>';
+            return;
+        }
+        cont.innerHTML = rondasRecentes.map((r) => {
+            const ent = new Date(r.entrada_em).toLocaleString('pt-BR');
+            const sai = r.saida_em ? new Date(r.saida_em).toLocaleTimeString('pt-BR') : 'Em andamento';
+            return `
+                <div class="log-item">
+                    <strong>${escapeHTML(r.posto_nome)}</strong>
+                    <span class="pill pill-blue" style="margin-left:4px;">${escapeHTML(r.viatura_prefixo)}</span>
+                    <div style="color:#9ca3af; font-size:0.78rem; margin-top:2px;">
+                        Entrada: ${ent} | Saída: <b>${sai}</b>
+                        ${r.duracao_minutos != null ? ` (${r.duracao_minutos} min)` : ''}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // Monitoramento contínuo (watchPosition)
+    function alternarRadarGPS() {
+        const btn = document.getElementById('btn_toggle_gps');
+        const box = document.getElementById('radar_box');
+        const st = document.getElementById('radar_status');
+
+        if (watchId !== null) {
+            navigator.geolocation.clearWatch(watchId);
+            watchId = null;
+            box.classList.add('off');
+            st.textContent = 'Radar GPS desligado';
+            btn.textContent = '▶ Iniciar Monitoramento';
+            return;
+        }
+
+        if (!atualizarBannerViatura()) {
+            alert('Levante uma viatura na aba Viatura antes de iniciar o monitoramento.');
+            return;
+        }
+        if (!navigator.geolocation) {
+            alert('Seu navegador não suporta geolocalização.');
+            return;
+        }
+
+        box.classList.remove('off');
+        st.textContent = '🟢 Monitorando GPS...';
+        btn.textContent = '⏹ Parar Radar';
+
+        watchId = navigator.geolocation.watchPosition(
+            async (pos) => {
+                ultimaPos = {
+                    lat: pos.coords.latitude,
+                    lng: pos.coords.longitude,
+                    acc: Math.round(pos.coords.accuracy || 0)
+                };
+                document.getElementById('radar_coords').textContent =
+                    `Lat: ${ultimaPos.lat.toFixed(6)} | Lng: ${ultimaPos.lng.toFixed(6)} (±${ultimaPos.acc}m)`;
+                await verificarGeofences(ultimaPos);
+                renderizarProximidade();
+            },
+            (err) => {
+                document.getElementById('radar_coords').textContent = `Erro GPS: ${err.message}`;
+            },
+            { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+        );
+    }
+
+    async function verificarGeofences(pos) {
+        const vtr = lerViaturaAtiva();
+        if (!vtr) return;
+
+        for (const p of postos) {
+            const dist = calcularDistanciaMetros(pos.lat, pos.lng, p.latitude, p.longitude);
+            const dentro = dist <= Number(p.raio_metros || 50);
+            const aberto = rondasAbertas[p.id];
+
+            // ENTROU no raio e não tinha ronda aberta
+            if (dentro && !aberto) {
+                try {
+                    const agoraIso = new Date().toISOString();
+                    const res = await novosicopFetch('rondas_registros', {
+                        method: 'POST',
+                        headers: { 'Prefer': 'return=representation' },
+                        body: JSON.stringify({
+                            posto_id: p.id,
+                            posto_nome: p.nome,
+                            viatura_prefixo: vtr.prefixo,
+                            viatura_motorista: vtr.motorista || null,
+                            viatura_comandante: vtr.comandante || null,
+                            operador_email: obterEmailOperador(),
+                            entrada_em: agoraIso,
+                            lat_entrada: pos.lat,
+                            lng_entrada: pos.lng
+                        })
+                    });
+                    const salvo = Array.isArray(res) ? res[0] : res;
+                    if (salvo?.id) {
+                        rondasAbertas[p.id] = { registro_id: salvo.id, entrada_em: agoraIso };
+                        salvarRondasAbertas();
+                        await carregarTudo();
+                    }
+                } catch (e) {
+                    console.error('Erro ao registrar entrada:', e);
+                }
+            }
+
+            // SAIU do raio e tinha ronda aberta
+            if (!dentro && aberto) {
+                try {
+                    const saidaDate = new Date();
+                    const entradaDate = new Date(aberto.entrada_em);
+                    const duracaoMin = Math.max(0, Math.round((saidaDate - entradaDate) / 60000));
+
+                    await novosicopFetch(`rondas_registros?id=eq.${encodeURIComponent(aberto.registro_id)}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({
+                            saida_em: saidaDate.toISOString(),
+                            duracao_minutos: duracaoMin,
+                            lat_saida: pos.lat,
+                            lng_saida: pos.lng
+                        })
+                    });
+                    delete rondasAbertas[p.id];
+                    salvarRondasAbertas();
+                    await carregarTudo();
+                } catch (e) {
+                    console.error('Erro ao registrar saída:', e);
+                }
+            }
+        }
+    }
+
+    // Cadastro: capturar GPS atual
+    function capturarGPSParaCadastro() {
+        const st = document.getElementById('status_gps_cad');
+        if (!navigator.geolocation) {
+            st.textContent = '❌ GPS não suportado.';
+            return;
+        }
+        st.textContent = 'Buscando coordenadas atuais...';
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                document.getElementById('p_lat').value = pos.coords.latitude.toFixed(6);
+                document.getElementById('p_lng').value = pos.coords.longitude.toFixed(6);
+                st.textContent = `✅ Capturado com precisão de ±${Math.round(pos.coords.accuracy || 0)}m.`;
+            },
+            (err) => {
+                st.textContent = `❌ Erro ao obter GPS: ${err.message}`;
+            },
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+    }
+
+    // Compressão de foto em baixa qualidade para economizar banco
+    function comprimirFotoLeve(file) {
+        return new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                const MAX = 640;
+                let { width, height } = img;
+                if (width > MAX || height > MAX) {
+                    if (width >= height) {
+                        height = Math.round((height * MAX) / width);
+                        width = MAX;
+                    } else {
+                        width = Math.round((width * MAX) / height);
+                        height = MAX;
+                    }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d', { alpha: false });
+                ctx.drawImage(img, 0, 0, width, height);
+                URL.revokeObjectURL(url);
+                resolve(canvas.toDataURL('image/jpeg', 0.45));
+            };
+            img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+            img.src = url;
+        });
+    }
+
+    async function processarFotoPosto(event) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        try {
+            fotoBase64Atual = await comprimirFotoLeve(file);
+            document.getElementById('p_foto_preview').src = fotoBase64Atual;
+            document.getElementById('p_foto_preview_box').style.display = 'flex';
+        } catch {
+            alert('Não foi possível processar a imagem.');
+        }
+        event.target.value = '';
+    }
+
+    function limparFotoPosto() {
+        fotoBase64Atual = null;
+        document.getElementById('p_foto_preview').src = '';
+        document.getElementById('p_foto_preview_box').style.display = 'none';
+    }
+
+    async function salvarPosto() {
+        const idEdit = document.getElementById('posto_id_edit').value.trim();
+        const nome = document.getElementById('p_nome').value.trim();
+        const endereco = document.getElementById('p_endereco').value.trim();
+        const latitude = parseFloat(document.getElementById('p_lat').value);
+        const longitude = parseFloat(document.getElementById('p_lng').value);
+        const raio_metros = parseInt(document.getElementById('p_raio').value, 10) || 50;
+        const descricao = document.getElementById('p_desc').value.trim();
+
+        if (!nome || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+            alert('Preencha Nome, Latitude e Longitude (ou use o botão de GPS).');
+            return;
+        }
+
+        const payload = {
+            nome,
+            endereco: endereco || null,
+            latitude,
+            longitude,
+            raio_metros: Math.min(Math.max(raio_metros, 10), 5000),
+            descricao: descricao || null,
+            foto_base64: fotoBase64Atual,
+            atualizado_por: obterEmailOperador(),
+            atualizado_em: new Date().toISOString()
+        };
+
+        const btn = document.getElementById('btn_salvar_posto');
+        btn.disabled = true;
+        try {
+            if (idEdit) {
+                await novosicopFetch(`postos?id=eq.${encodeURIComponent(idEdit)}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify(payload)
+                });
+                alert('Posto atualizado com sucesso!');
+            } else {
+                payload.criado_por = obterEmailOperador();
+                await novosicopFetch('postos', {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                alert('Posto cadastrado com sucesso!');
+            }
+            cancelarEdicao();
+            await carregarTudo();
+            trocarAba('lista');
+        } catch (err) {
+            alert(`Erro ao salvar posto: ${err.message}`);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function editarPosto(id) {
+        const p = postos.find((x) => x.id === id);
+        if (!p) return;
+        document.getElementById('form_titulo').textContent = `✏️ Editar Posto: ${p.nome}`;
+        document.getElementById('posto_id_edit').value = p.id;
+        document.getElementById('p_nome').value = p.nome || '';
+        document.getElementById('p_endereco').value = p.endereco || '';
+        document.getElementById('p_lat').value = p.latitude;
+        document.getElementById('p_lng').value = p.longitude;
+        document.getElementById('p_raio').value = p.raio_metros || 50;
+        document.getElementById('p_desc').value = p.descricao || '';
+
+        if (p.foto_base64) {
+            fotoBase64Atual = p.foto_base64;
+            document.getElementById('p_foto_preview').src = fotoBase64Atual;
+            document.getElementById('p_foto_preview_box').style.display = 'flex';
+        } else {
+            limparFotoPosto();
+        }
+        trocarAba('form');
+    }
+
+    async function excluirPosto(id) {
+        if (!confirm('Excluir este posto e o histórico de rondas vinculado a ele?')) return;
+        try {
+            await novosicopFetch(`postos?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+            delete rondasAbertas[id];
+            salvarRondasAbertas();
+            await carregarTudo();
+        } catch (err) {
+            alert(`Erro ao excluir: ${err.message}`);
+        }
+    }
+
+    function cancelarEdicao() {
+        document.getElementById('form_titulo').textContent = '➕ Cadastrar Novo Posto / Órgão';
+        document.getElementById('posto_id_edit').value = '';
+        document.getElementById('p_nome').value = '';
+        document.getElementById('p_endereco').value = '';
+        document.getElementById('p_lat').value = '';
+        document.getElementById('p_lng').value = '';
+        document.getElementById('p_raio').value = '50';
+        document.getElementById('p_desc').value = '';
+        document.getElementById('status_gps_cad').textContent = '';
+        limparFotoPosto();
+    }
+
+    window.addEventListener('storage', (e) => {
+        if (!e.key || e.key === 'auxiliar_vtr_ativa') atualizarBannerViatura();
+    });
+
+    atualizarBannerViatura();
+    carregarTudo();
+</script>
+</body>
+</html>

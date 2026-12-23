@@ -12,6 +12,14 @@
             background: #050608 !important;
             color: #f3f4f6;
         }
+        .logo-fundo {
+            width: 1.15em;
+            height: 1.15em;
+            object-fit: contain;
+            vertical-align: -0.18em;
+            border-radius: 4px;
+            display: inline-block;
+        }
         .menu-card-btn {
             display: flex;
             flex-direction: column;
@@ -71,7 +79,7 @@
 <body>
 <div class="container">
     <header>
-        <h1>🛡️ Auxiliar Operacional</h1>
+        <h1><img src="fundo.png" alt="Escudo" class="logo-fundo" onerror="this.style.display='none'"> Auxiliar Operacional</h1>
         <div style="display:flex; align-items:center; gap:8px;">
             <span class="badge" id="badge_usuario">M.Costa</span>
             <button type="button" class="btn-voltar" onclick="logoutApp()">Sair</button>

@@ -3,6 +3,12 @@ const CONFIG = {
     SUPABASE_KEY: 'sb_publishable_8wahjKOIx2wXlvozVcgAfg_sx6tZAXR'
 };
 
+// Fonte de dados secundária: projeto "novosicop" (Postos e Rondas por GPS)
+const NOVOSICOP_CONFIG = {
+    SUPABASE_URL: 'https://ebtejobtxpxdwebifjvs.supabase.co/rest/v1',
+    SUPABASE_KEY: 'sb_publishable_3cWJGpEu8ubC6JXsnIMO1g_z75tvsPW'
+};
+
 // Retorna a URL raiz do projeto Supabase (sem /rest/v1)
 function getSupabaseRootUrl() {
     return CONFIG.SUPABASE_URL.replace(/\/rest\/v1\/?$/, '');
@@ -67,7 +73,7 @@ async function renovarSessaoSePreciso() {
     return novaSessao;
 }
 
-// Requisição genérica para o Supabase REST API
+// Requisição genérica para o Supabase REST API (projeto principal)
 async function supabaseFetch(endpoint, options = {}) {
     const cleanEndpoint = String(endpoint || '').replace(/^\/+/, '');
     const headers = {
@@ -92,6 +98,32 @@ async function supabaseFetch(endpoint, options = {}) {
     if (!res.ok) {
         const err = await res.text();
         throw new Error(`Erro Supabase (${res.status}): ${err}`);
+    }
+    if (res.status === 204) return null;
+
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+}
+
+// Requisição REST exclusiva para o projeto "novosicop" (postos e rondas)
+async function novosicopFetch(endpoint, options = {}) {
+    const cleanEndpoint = String(endpoint || '').replace(/^\/+/, '');
+    const baseUrl = NOVOSICOP_CONFIG.SUPABASE_URL.replace(/\/+$/, '');
+    const headers = {
+        'apikey': NOVOSICOP_CONFIG.SUPABASE_KEY,
+        'Authorization': `Bearer ${NOVOSICOP_CONFIG.SUPABASE_KEY}`,
+        'Content-Type': 'application/json',
+        ...(options.headers || {})
+    };
+
+    const res = await fetch(`${baseUrl}/${cleanEndpoint}`, {
+        ...options,
+        headers
+    });
+
+    if (!res.ok) {
+        const err = await res.text();
+        throw new Error(`Erro novosicop (${res.status}): ${err}`);
     }
     if (res.status === 204) return null;
 

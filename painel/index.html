@@ -66,7 +66,7 @@
         .layout {
             height: calc(100% - 58px);
             display: grid;
-            grid-template-columns: 1fr 390px;
+            grid-template-columns: 1fr 400px;
         }
         #mapa {
             width: 100%;
@@ -85,7 +85,7 @@
             border-bottom: 1px solid rgba(255,255,255,0.08);
             overflow-y: auto;
         }
-        .sec-vtrs { max-height: 44%; }
+        .sec-vtrs { max-height: 40%; }
         .sec-logs { flex: 1; }
         .sec-title {
             font-size: 0.78rem;
@@ -120,6 +120,47 @@
             color: #93c5fd;
         }
         .muted { color: #9ca3af; font-size: 0.76rem; margin-top: 3px; }
+        .log-group {
+            border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(17, 24, 39, 0.75);
+            border-radius: 10px;
+            margin-bottom: 8px;
+            overflow: hidden;
+        }
+        .log-toggle {
+            width: 100%;
+            background: transparent;
+            border: 0;
+            color: #f3f4f6;
+            padding: 10px 12px;
+            text-align: left;
+            cursor: pointer;
+        }
+        .log-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .log-detalhes {
+            display: none;
+            padding: 0 12px 10px;
+            border-top: 1px solid rgba(255,255,255,0.06);
+            font-size: 0.76rem;
+            color: #cbd5e1;
+        }
+        .log-group.aberto .log-detalhes {
+            display: block;
+            padding-top: 8px;
+        }
+        .log-row {
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .log-row:last-child {
+            border-bottom: 0;
+            padding-bottom: 0;
+        }
         @media (max-width: 900px) {
             .layout { grid-template-columns: 1fr; grid-template-rows: 55vh 1fr; }
             .sidebar { border-left: 0; border-top: 1px solid rgba(255,255,255,0.1); }
@@ -153,7 +194,7 @@
 
         <div class="sec sec-logs">
             <div class="sec-title">
-                <span>Postos Visitados (Entradas / Saídas)</span>
+                <span>Postos Visitados (Agrupado)</span>
                 <span id="qtd_logs">0</span>
             </div>
             <div id="lista_logs"></div>
@@ -175,6 +216,7 @@
     const camadaPostos = L.layerGroup().addTo(mapa);
     const camadaVtrs = L.layerGroup().addTo(mapa);
     const marcadoresVtr = new Map();
+    const gruposAbertos = new Set();
 
     let timerAuto = null;
     let autoAtivo = true;
@@ -227,14 +269,19 @@
 
     function renderizarVtrs(vtrs) {
         const cont = document.getElementById('lista_vtrs');
-        const ativas = (vtrs || []).filter((v) => v.status !== 'baixada');
+        const ativas = (vtrs || []).filter((v) =>
+            String(v.status || '').toLowerCase() !== 'baixada' &&
+            Number.isFinite(Number(v.latitude)) &&
+            Number.isFinite(Number(v.longitude))
+        );
         document.getElementById('qtd_vtrs').textContent = ativas.length;
 
+        // Garante remoção total de viaturas baixadas ou ausentes do banco
         camadaVtrs.clearLayers();
         marcadoresVtr.clear();
 
         if (!ativas.length) {
-            cont.innerHTML = '<div class="muted">Nenhuma viatura com telemetria ativa no momento.</div>';
+            cont.innerHTML = '<div class="muted">Nenhuma viatura levantada no momento.</div>';
             return;
         }
 
@@ -249,7 +296,7 @@
                 iconAnchor: [32, 14]
             });
 
-            const marker = L.marker([v.latitude, v.longitude], { icon: icone })
+            const marker = L.marker([Number(v.latitude), Number(v.longitude)], { icon: icone })
                 .bindPopup(`<b>VTR ${escapeHTML(v.viatura_prefixo)}</b><br>${escapeHTML(eq)}<br>Atualizado: ${hora}`)
                 .addTo(camadaVtrs);
 
@@ -277,27 +324,87 @@
         }
     }
 
+    function alternarGrupoLog(chaveEnc) {
+        const chave = decodeURIComponent(chaveEnc);
+        if (gruposAbertos.has(chave)) gruposAbertos.delete(chave);
+        else gruposAbertos.add(chave);
+        if (window.__ultimoLogs) renderizarLogs(window.__ultimoLogs);
+    }
+
+    function mesmaDataLocal(isoA, isoB) {
+        const a = new Date(isoA);
+        const b = new Date(isoB);
+        return a.getFullYear() === b.getFullYear() &&
+            a.getMonth() === b.getMonth() &&
+            a.getDate() === b.getDate();
+    }
+
     function renderizarLogs(logs) {
+        window.__ultimoLogs = logs;
         const cont = document.getElementById('lista_logs');
         const lista = Array.isArray(logs) ? logs : [];
-        document.getElementById('qtd_logs').textContent = lista.length;
 
         if (!lista.length) {
+            document.getElementById('qtd_logs').textContent = '0';
             cont.innerHTML = '<div class="muted">Nenhuma passagem registrada ainda.</div>';
             return;
         }
 
-        cont.innerHTML = lista.map((r) => {
-            const ent = new Date(r.entrada_em).toLocaleTimeString('pt-BR');
-            const sai = r.saida_em ? new Date(r.saida_em).toLocaleTimeString('pt-BR') : 'No local';
-            const data = new Date(r.entrada_em).toLocaleDateString('pt-BR');
-            return `
-                <div class="card" style="cursor:default;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <strong>${escapeHTML(r.posto_nome)}</strong>
-                        <span class="badge badge-posto">${escapeHTML(r.viatura_prefixo)}</span>
+        const agoraIso = new Date().toISOString();
+        const grupos = new Map();
+
+        for (const r of lista) {
+            const chave = String(r.posto_id || r.posto_nome || 'posto');
+            if (!grupos.has(chave)) {
+                grupos.set(chave, {
+                    chave,
+                    posto_nome: r.posto_nome || 'Posto',
+                    passagens: [],
+                    rondasHoje: 0
+                });
+            }
+            const g = grupos.get(chave);
+            g.passagens.push(r);
+            if (r.entrada_em && mesmaDataLocal(r.entrada_em, agoraIso)) {
+                g.rondasHoje += 1;
+            }
+        }
+
+        const ordenados = Array.from(grupos.values());
+        document.getElementById('qtd_logs').textContent = ordenados.length;
+
+        cont.innerHTML = ordenados.map((g) => {
+            const ultimo = g.passagens[0];
+            const ultData = ultimo?.entrada_em ? new Date(ultimo.entrada_em).toLocaleDateString('pt-BR') : '--';
+            const ultEnt = ultimo?.entrada_em ? new Date(ultimo.entrada_em).toLocaleTimeString('pt-BR') : '--:--';
+            const ultSai = ultimo?.saida_em ? new Date(ultimo.saida_em).toLocaleTimeString('pt-BR') : 'No local';
+            const aberto = gruposAbertos.has(g.chave);
+            const chaveEnc = encodeURIComponent(g.chave);
+
+            const detalhesHtml = g.passagens.map((r) => {
+                const ent = new Date(r.entrada_em).toLocaleString('pt-BR');
+                const sai = r.saida_em ? new Date(r.saida_em).toLocaleTimeString('pt-BR') : 'No local';
+                const eq = [r.viatura_motorista ? `Mot: ${r.viatura_motorista}` : null, r.viatura_comandante ? `Cmt: ${r.viatura_comandante}` : null]
+                    .filter(Boolean).join(' | ');
+                return `
+                    <div class="log-row">
+                        <div><span class="badge badge-posto">${escapeHTML(r.viatura_prefixo || 'VTR')}</span> Entrada: ${escapeHTML(ent)}</div>
+                        <div class="muted">Saída: <b>${escapeHTML(sai)}</b>${r.duracao_minutos != null ? ` (${r.duracao_minutos} min)` : ''}</div>
+                        ${eq ? `<div class="muted">${escapeHTML(eq)}</div>` : ''}
                     </div>
-                    <div class="muted">${data} • Entrada: <b>${ent}</b> • Saída: <b>${sai}</b>${r.duracao_minutos != null ? ` (${r.duracao_minutos} min)` : ''}</div>
+                `;
+            }).join('');
+
+            return `
+                <div class="log-group ${aberto ? 'aberto' : ''}">
+                    <button type="button" class="log-toggle" onclick="alternarGrupoLog('${chaveEnc}')">
+                        <div class="log-head">
+                            <strong>${escapeHTML(g.posto_nome)}</strong>
+                            <span class="badge">${g.rondasHoje} hoje</span>
+                        </div>
+                        <div class="muted">Último: ${ultData} • ${ultEnt} → ${ultSai} (${escapeHTML(ultimo?.viatura_prefixo || 'VTR')})</div>
+                    </button>
+                    <div class="log-detalhes">${detalhesHtml}</div>
                 </div>
             `;
         }).join('');
@@ -308,8 +415,8 @@
         try {
             const [postos, vtrs, logs] = await Promise.all([
                 fetchNovosicop('postos?select=*'),
-                fetchNovosicop('viaturas_posicao?select=*&order=atualizado_em.desc'),
-                fetchNovosicop('rondas_registros?select=*&order=entrada_em.desc&limit=40')
+                fetchNovosicop('viaturas_posicao?select=*&status=neq.baixada&order=atualizado_em.desc'),
+                fetchNovosicop('rondas_registros?select=*&order=entrada_em.desc&limit=120')
             ]);
             renderizarPostosNoMapa(postos || []);
             renderizarVtrs(vtrs || []);

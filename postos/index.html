@@ -298,6 +298,8 @@
     let watchId = null;
     let ultimaPos = null;
     let wakeLock = null;
+    let ultimoEnvioTelemetriaMs = 0;
+    let ultimaPosTelemetria = null;
     const emRegistroEntrada = new Set();
     const postosLogsAbertos = new Set();
 
@@ -431,6 +433,53 @@
             }
         } catch {
             // Ignora falhas na liberação
+        }
+    }
+
+    function obterPostoAtualNome(pos) {
+        for (const p of postos) {
+            const dist = calcularDistanciaMetros(pos.lat, pos.lng, p.latitude, p.longitude);
+            if (dist <= Number(p.raio_metros || 50)) return p.nome;
+        }
+        const idsAbertos = Object.keys(rondasAbertas);
+        if (idsAbertos.length) {
+            const p = postos.find((x) => x.id === idsAbertos[0]);
+            if (p) return p.nome;
+        }
+        return null;
+    }
+
+    async function enviarTelemetriaVTR(pos, vtr, forcar = false) {
+        if (!vtr?.prefixo || !pos) return;
+        const agoraMs = Date.now();
+        const mudouDistancia = !ultimaPosTelemetria
+            || calcularDistanciaMetros(ultimaPosTelemetria.lat, ultimaPosTelemetria.lng, pos.lat, pos.lng) >= 15;
+        const passouTempo = (agoraMs - ultimoEnvioTelemetriaMs) >= 20000;
+
+        if (!forcar && !mudouDistancia && !passouTempo) return;
+
+        ultimoEnvioTelemetriaMs = agoraMs;
+        ultimaPosTelemetria = { lat: pos.lat, lng: pos.lng };
+
+        try {
+            await chamarNovosicop('viaturas_posicao?on_conflict=viatura_prefixo', {
+                method: 'POST',
+                headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+                body: JSON.stringify({
+                    viatura_prefixo: vtr.prefixo,
+                    motorista: vtr.motorista || null,
+                    comandante: vtr.comandante || null,
+                    operador_email: obterEmailOperador(),
+                    latitude: pos.lat,
+                    longitude: pos.lng,
+                    precisao_metros: pos.acc || null,
+                    status: 'ativa',
+                    posto_atual: obterPostoAtualNome(pos),
+                    atualizado_em: new Date().toISOString()
+                })
+            });
+        } catch (e) {
+            console.error('Falha telemetria VTR:', e);
         }
     }
 
@@ -615,7 +664,8 @@
             return;
         }
 
-        if (!atualizarBannerViatura()) {
+        const vtr = atualizarBannerViatura();
+        if (!vtr) {
             alert('Levante uma viatura na aba Viatura antes de iniciar o monitoramento.');
             return;
         }
@@ -638,6 +688,10 @@
                 document.getElementById('radar_coords').textContent =
                     `Lat: ${ultimaPos.lat.toFixed(6)} | Lng: ${ultimaPos.lng.toFixed(6)} (±${ultimaPos.acc}m)`;
                 await verificarGeofences(ultimaPos);
+                const vtrAtual = lerViaturaAtiva();
+                if (vtrAtual) {
+                    enviarTelemetriaVTR(ultimaPos, vtrAtual);
+                }
                 renderizarProximidade();
             },
             (err) => {
@@ -901,6 +955,10 @@
                     document.getElementById('radar_coords').textContent =
                         `Lat: ${ultimaPos.lat.toFixed(6)} | Lng: ${ultimaPos.lng.toFixed(6)} (±${ultimaPos.acc}m)`;
                     await verificarGeofences(ultimaPos);
+                    const vtrAtual = lerViaturaAtiva();
+                    if (vtrAtual) {
+                        enviarTelemetriaVTR(ultimaPos, vtrAtual, true);
+                    }
                     renderizarProximidade();
                 },
                 () => {},

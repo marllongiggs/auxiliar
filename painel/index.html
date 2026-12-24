@@ -103,7 +103,7 @@
             border: 1px solid rgba(255,255,255,0.14);
             border-radius: 10px;
             padding: 9px 11px;
-            max-width: 260px;
+            max-width: 270px;
             backdrop-filter: blur(6px);
         }
         .legenda-titulo {
@@ -305,6 +305,7 @@
         'Secretaria': '#06b6d4',
         'Gerência Operacional': '#14b8a6',
         'Posto de Combustível': '#f59e0b',
+        'Terminal': '#8b5cf6',
         'Praça': '#22c55e',
         'Parque': '#10b981',
         'Outros': '#94a3b8'
@@ -359,15 +360,16 @@
         select.innerHTML = '<option value="">Todas as classificações</option>' +
             tipos.map((t) => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
 
-        grid.innerHTML = tipos.map((t) => {
+        grid.innerHTML = '';
+        for (const t of tipos) {
             const cor = corDaUnidade(t);
-            return `
-                <div class="legenda-item" data-tipo="${escapeHTML(t)}" onclick="selecionarTipo('${escapeHTML(t)}')">
-                    <span class="ponto-cor" style="background:${cor};"></span>
-                    <span>${escapeHTML(t)}</span>
-                </div>
-            `;
-        }).join('');
+            const item = document.createElement('div');
+            item.className = 'legenda-item';
+            item.dataset.tipo = t;
+            item.innerHTML = `<span class="ponto-cor" style="background:${cor};"></span><span>${escapeHTML(t)}</span>`;
+            item.addEventListener('click', () => selecionarTipo(t));
+            grid.appendChild(item);
+        }
     }
 
     function selecionarTipo(tipo) {
@@ -483,7 +485,8 @@
             return;
         }
 
-        cont.innerHTML = ativas.map((v) => {
+        cont.innerHTML = '';
+        for (const v of ativas) {
             const prefixo = normalizarPrefixo(v.viatura_prefixo);
             const hora = v.atualizado_em ? new Date(v.atualizado_em).toLocaleTimeString('pt-BR') : '--:--';
             const eq = [
@@ -508,30 +511,30 @@
 
             marcadoresVtr.set(prefixo, marker);
 
-            return `
-                <div class="card" onclick="focarVtr('${encodeURIComponent(prefixo)}')">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <strong>🚓 ${escapeHTML(prefixo)}</strong>
-                        <span class="badge">${hora}</span>
-                    </div>
-                    ${eq ? `<div class="muted">${escapeHTML(eq)}</div>` : ''}
-                    ${v.posto_atual ? `<div class="muted"><span class="badge badge-posto">No posto: ${escapeHTML(v.posto_atual)}</span></div>` : ''}
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <strong>🚓 ${escapeHTML(prefixo)}</strong>
+                    <span class="badge">${hora}</span>
                 </div>
+                ${eq ? `<div class="muted">${escapeHTML(eq)}</div>` : ''}
+                ${v.posto_atual ? `<div class="muted"><span class="badge badge-posto">No posto: ${escapeHTML(v.posto_atual)}</span></div>` : ''}
             `;
-        }).join('');
+            card.addEventListener('click', () => focarVtr(prefixo));
+            cont.appendChild(card);
+        }
     }
 
-    function focarVtr(prefixoEnc) {
-        const prefixo = decodeURIComponent(prefixoEnc);
-        const marker = marcadoresVtr.get(prefixo);
+    function focarVtr(prefixo) {
+        const marker = marcadoresVtr.get(normalizarPrefixo(prefixo));
         if (marker) {
             mapa.setView(marker.getLatLng(), 15, { animate: true });
             marker.openPopup();
         }
     }
 
-    function alternarGrupoLog(chaveEnc) {
-        const chave = decodeURIComponent(chaveEnc);
+    function alternarGrupoLog(chave) {
         if (gruposAbertos.has(chave)) gruposAbertos.delete(chave);
         else gruposAbertos.add(chave);
         renderizarLogs(ultimoLogs);
@@ -582,13 +585,13 @@
         const ordenados = Array.from(grupos.values());
         document.getElementById('qtd_logs').textContent = ordenados.length;
 
-        cont.innerHTML = ordenados.map((g) => {
+        cont.innerHTML = '';
+        for (const g of ordenados) {
             const ultimo = g.passagens[0];
             const ultData = ultimo?.entrada_em ? new Date(ultimo.entrada_em).toLocaleDateString('pt-BR') : '--';
             const ultEnt = ultimo?.entrada_em ? new Date(ultimo.entrada_em).toLocaleTimeString('pt-BR') : '--:--';
             const ultSai = ultimo?.saida_em ? new Date(ultimo.saida_em).toLocaleTimeString('pt-BR') : 'No local';
             const aberto = gruposAbertos.has(g.chave);
-            const chaveEnc = encodeURIComponent(g.chave);
             const cor = corDaUnidade(g.tipo_unidade);
 
             const detalhesHtml = g.passagens.map((r) => {
@@ -607,22 +610,33 @@
                 `;
             }).join('');
 
-            return `
-                <div class="log-group ${aberto ? 'aberto' : ''}" style="border-left:3px solid ${cor};">
-                    <button type="button" class="log-toggle" onclick="alternarGrupoLog('${chaveEnc}')">
-                        <div class="log-head">
-                            <strong>${escapeHTML(g.posto_nome)}</strong>
-                            <span class="badge">${g.rondasHoje} hoje</span>
-                        </div>
-                        <div class="muted" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                            ${badgeTipoHTML(g.tipo_unidade)}
-                            <span>Último: ${ultData} • ${ultEnt} → ${ultSai} (${escapeHTML(normalizarPrefixo(ultimo?.viatura_prefixo) || 'VTR')})</span>
-                        </div>
-                    </button>
-                    <div class="log-detalhes">${detalhesHtml}</div>
+            const wrap = document.createElement('div');
+            wrap.className = `log-group ${aberto ? 'aberto' : ''}`;
+            wrap.style.borderLeft = `3px solid ${cor}`;
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'log-toggle';
+            btn.innerHTML = `
+                <div class="log-head">
+                    <strong>${escapeHTML(g.posto_nome)}</strong>
+                    <span class="badge">${g.rondasHoje} hoje</span>
+                </div>
+                <div class="muted" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    ${badgeTipoHTML(g.tipo_unidade)}
+                    <span>Último: ${ultData} • ${ultEnt} → ${ultSai} (${escapeHTML(normalizarPrefixo(ultimo?.viatura_prefixo) || 'VTR')})</span>
                 </div>
             `;
-        }).join('');
+            btn.addEventListener('click', () => alternarGrupoLog(g.chave));
+
+            const detalhes = document.createElement('div');
+            detalhes.className = 'log-detalhes';
+            detalhes.innerHTML = detalhesHtml;
+
+            wrap.appendChild(btn);
+            wrap.appendChild(detalhes);
+            cont.appendChild(wrap);
+        }
     }
 
     async function atualizarPainel() {

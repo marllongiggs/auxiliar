@@ -298,6 +298,44 @@
         return sessaoVtr;
     }
 
+    async function baixarTelemetriaVTR(prefixo, removerLinha = false) {
+        const p = String(prefixo || '').trim();
+        if (!p) return;
+
+        const endpoint = `viaturas_posicao?viatura_prefixo=eq.${encodeURIComponent(p)}`;
+        const payloadBaixa = JSON.stringify({
+            status: 'baixada',
+            posto_atual: null,
+            atualizado_em: new Date().toISOString()
+        });
+
+        try {
+            if (typeof novosicopFetch === 'function') {
+                await novosicopFetch(
+                    endpoint,
+                    removerLinha ? { method: 'DELETE' } : { method: 'PATCH', body: payloadBaixa }
+                );
+                return;
+            }
+
+            if (typeof NOVOSICOP_CONFIG !== 'undefined' && NOVOSICOP_CONFIG.SUPABASE_URL) {
+                const base = NOVOSICOP_CONFIG.SUPABASE_URL.replace(/\/+$/, '');
+                await fetch(`${base}/${endpoint}`, {
+                    method: removerLinha ? 'DELETE' : 'PATCH',
+                    headers: {
+                        'apikey': NOVOSICOP_CONFIG.SUPABASE_KEY,
+                        'Authorization': `Bearer ${NOVOSICOP_CONFIG.SUPABASE_KEY}`,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'return=minimal'
+                    },
+                    body: removerLinha ? undefined : payloadBaixa
+                });
+            }
+        } catch (e) {
+            console.error('Erro ao baixar telemetria da VTR:', e);
+        }
+    }
+
     function trocarAba(id, btn) {
         ['levantar', 'abastecer', 'baixar'].forEach(t => document.getElementById(t).style.display = 'none');
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -623,6 +661,8 @@ ${patsTexto}`;
                     body: JSON.stringify(patchPayload)
                 });
             }
+
+            await baixarTelemetriaVTR(vtrAtiva.prefixo, false);
 
             try {
                 await supabaseFetch('viaturas_historico', {

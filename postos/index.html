@@ -26,18 +26,18 @@
         }
         .tabs-row {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(4, 1fr);
             gap: 6px;
             margin-bottom: 14px;
         }
         .tab-btn {
-            padding: 9px 6px;
+            padding: 9px 5px;
             border-radius: 8px;
             border: 1px solid rgba(255,255,255,0.14);
             background: rgba(255,255,255,0.04);
             color: #e2e8f0;
             font-weight: 700;
-            font-size: 0.82rem;
+            font-size: 0.76rem;
             cursor: pointer;
         }
         .tab-btn.active {
@@ -106,9 +106,45 @@
             border: 1px solid rgba(255,255,255,0.2);
         }
         .log-item {
-            border-bottom: 1px solid rgba(255,255,255,0.08);
-            padding: 8px 0;
-            font-size: 0.84rem;
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 10px;
+            background: rgba(15, 23, 42, 0.55);
+            margin-bottom: 8px;
+            overflow: hidden;
+        }
+        .log-toggle {
+            width: 100%;
+            background: transparent;
+            border: 0;
+            color: #f3f4f6;
+            padding: 11px 12px;
+            text-align: left;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 0.88rem;
+            font-weight: 700;
+        }
+        .log-detalhes {
+            display: none;
+            padding: 0 12px 11px;
+            color: #cbd5e1;
+            font-size: 0.8rem;
+            border-top: 1px solid rgba(255,255,255,0.06);
+        }
+        .log-item.aberto .log-detalhes {
+            display: block;
+            padding-top: 8px;
+        }
+        .log-seta {
+            color: #9ca3af;
+            font-size: 0.78rem;
+            transition: transform 0.15s ease;
+        }
+        .log-item.aberto .log-seta {
+            transform: rotate(90deg);
         }
         .actions-inline {
             display: flex;
@@ -135,9 +171,10 @@
     </div>
 
     <div class="tabs-row">
-        <button type="button" class="tab-btn active" id="tab_ronda" onclick="trocarAba('ronda')">📡 Ronda GPS</button>
+        <button type="button" class="tab-btn active" id="tab_ronda" onclick="trocarAba('ronda')">📡 Ronda</button>
+        <button type="button" class="tab-btn" id="tab_logs" onclick="trocarAba('logs')">🕒 E/S</button>
         <button type="button" class="tab-btn" id="tab_lista" onclick="trocarAba('lista')">🏢 Postos</button>
-        <button type="button" class="tab-btn" id="tab_form" onclick="trocarAba('form')">➕ Cadastrar</button>
+        <button type="button" class="tab-btn" id="tab_form" onclick="trocarAba('form')">➕ Novo</button>
     </div>
 
     <!-- ABA 1: MONITORAMENTO GPS EM TEMPO REAL -->
@@ -154,19 +191,25 @@
 
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <label style="margin:0;">Postos Próximos / No Raio</label>
+                <label style="margin:0;">3 Postos Mais Próximos</label>
                 <button type="button" class="btn btn-secondary btn-small" onclick="carregarTudo()">🔄 Atualizar</button>
             </div>
             <div id="lista_proximidade"></div>
         </div>
+    </div>
 
-        <div class="card" style="margin-top:12px;">
-            <label>Últimas Entradas e Saídas (novosicop)</label>
+    <!-- ABA 2: ÚLTIMAS ENTRADAS E SAÍDAS (ACORDEÃO POR POSTO) -->
+    <div id="painel_logs" style="display:none;">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <label style="margin:0;">Últimas Entradas e Saídas (toque no posto)</label>
+                <button type="button" class="btn btn-secondary btn-small" onclick="carregarTudo()">🔄 Atualizar</button>
+            </div>
             <div id="lista_rondas_recentes"></div>
         </div>
     </div>
 
-    <!-- ABA 2: TODOS OS POSTOS CADASTRADOS (COMPARTILHADO) -->
+    <!-- ABA 3: TODOS OS POSTOS CADASTRADOS (COMPARTILHADO) -->
     <div id="painel_lista" style="display:none;">
         <div class="card">
             <div class="form-group">
@@ -176,7 +219,7 @@
         </div>
     </div>
 
-    <!-- ABA 3: CADASTRAR / EDITAR POSTO -->
+    <!-- ABA 4: CADASTRAR / EDITAR POSTO -->
     <div id="painel_form" style="display:none;">
         <div class="card">
             <h3 id="form_titulo" style="margin-top:0; color:#60a5fa;">➕ Cadastrar Novo Posto / Órgão</h3>
@@ -344,7 +387,7 @@
     }
 
     function trocarAba(aba) {
-        ['ronda', 'lista', 'form'].forEach((nome) => {
+        ['ronda', 'logs', 'lista', 'form'].forEach((nome) => {
             document.getElementById(`painel_${nome}`).style.display = (nome === aba) ? 'block' : 'none';
             document.getElementById(`tab_${nome}`).classList.toggle('active', nome === aba);
         });
@@ -386,7 +429,7 @@
         try {
             const [listaPostos, listaRondas] = await Promise.all([
                 chamarNovosicop('postos?select=*&order=nome.asc'),
-                chamarNovosicop('rondas_registros?select=*&saida_em=not.is.null&order=saida_em.desc&limit=20')
+                chamarNovosicop('rondas_registros?select=*&saida_em=not.is.null&order=saida_em.desc&limit=30')
             ]);
             postos = Array.isArray(listaPostos) ? listaPostos : [];
             rondasRecentes = Array.isArray(listaRondas) ? listaRondas : [];
@@ -436,7 +479,7 @@
     function renderizarProximidade() {
         const cont = document.getElementById('lista_proximidade');
         if (!postos.length) {
-            cont.innerHTML = '<small style="color:#9ca3af;">Cadastre postos na aba "Cadastrar" para monitorar.</small>';
+            cont.innerHTML = '<small style="color:#9ca3af;">Cadastre postos na aba "Novo" para monitorar.</small>';
             return;
         }
 
@@ -447,7 +490,9 @@
             const dentro = dist !== null && dist <= Number(p.raio_metros || 50);
             const aberto = Boolean(rondasAbertas[p.id]);
             return { p, dist, dentro, aberto };
-        }).sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9));
+        })
+            .sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9))
+            .slice(0, 3);
 
         cont.innerHTML = comDist.map(({ p, dist, dentro, aberto }) => `
             <div class="posto-item ${dentro || aberto ? 'dentro' : ''}">
@@ -469,6 +514,11 @@
         `).join('');
     }
 
+    function alternarDetalheLog(btn) {
+        const item = btn.closest('.log-item');
+        if (item) item.classList.toggle('aberto');
+    }
+
     function renderizarRondasRecentes() {
         const cont = document.getElementById('lista_rondas_recentes');
         const fechadas = (rondasRecentes || []).filter((r) => Boolean(r.saida_em));
@@ -480,13 +530,24 @@
         cont.innerHTML = fechadas.map((r) => {
             const ent = new Date(r.entrada_em).toLocaleString('pt-BR');
             const sai = new Date(r.saida_em).toLocaleTimeString('pt-BR');
+            const eq = [
+                r.viatura_motorista ? `Mot: ${r.viatura_motorista}` : null,
+                r.viatura_comandante ? `Cmt: ${r.viatura_comandante}` : null
+            ].filter(Boolean).join(' | ');
+
             return `
                 <div class="log-item">
-                    <strong>${escapeHTML(r.posto_nome)}</strong>
-                    <span class="pill pill-blue" style="margin-left:4px;">${escapeHTML(r.viatura_prefixo)}</span>
-                    <div style="color:#9ca3af; font-size:0.78rem; margin-top:2px;">
-                        Entrada: ${ent} | Saída: <b>${sai}</b>
-                        ${r.duracao_minutos != null ? ` (${r.duracao_minutos} min)` : ''}
+                    <button type="button" class="log-toggle" onclick="alternarDetalheLog(this)">
+                        <span>
+                            ${escapeHTML(r.posto_nome)}
+                            <span class="pill pill-blue" style="margin-left:6px;">${escapeHTML(r.viatura_prefixo)}</span>
+                        </span>
+                        <span class="log-seta">▸</span>
+                    </button>
+                    <div class="log-detalhes">
+                        <div>Entrada: ${escapeHTML(ent)}</div>
+                        <div>Saída: <b>${escapeHTML(sai)}</b>${r.duracao_minutos != null ? ` (${r.duracao_minutos} min)` : ''}</div>
+                        ${eq ? `<div style="margin-top:2px; color:#9ca3af;">${escapeHTML(eq)}</div>` : ''}
                     </div>
                 </div>
             `;

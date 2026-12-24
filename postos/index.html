@@ -246,6 +246,7 @@
     let fotoBase64Atual = null;
     let watchId = null;
     let ultimaPos = null;
+    let wakeLock = null;
     const emRegistroEntrada = new Set();
 
     // Controle local das rondas abertas pelo operador nesta sessão: Map<posto_id, { registro_id, entrada_em }>
@@ -360,6 +361,27 @@
         return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
     }
 
+    async function ativarWakeLock() {
+        try {
+            if ('wakeLock' in navigator && watchId !== null) {
+                wakeLock = await navigator.wakeLock.request('screen');
+            }
+        } catch {
+            // Ignora se o navegador bloquear wake lock
+        }
+    }
+
+    async function liberarWakeLock() {
+        try {
+            if (wakeLock) {
+                await wakeLock.release();
+                wakeLock = null;
+            }
+        } catch {
+            // Ignora falhas na liberação
+        }
+    }
+
     async function carregarTudo() {
         try {
             const [listaPostos, listaRondas] = await Promise.all([
@@ -472,7 +494,7 @@
     }
 
     // Monitoramento contínuo (watchPosition)
-    function alternarRadarGPS() {
+    async function alternarRadarGPS() {
         const btn = document.getElementById('btn_toggle_gps');
         const box = document.getElementById('radar_box');
         const st = document.getElementById('radar_status');
@@ -480,6 +502,7 @@
         if (watchId !== null) {
             navigator.geolocation.clearWatch(watchId);
             watchId = null;
+            await liberarWakeLock();
             box.classList.add('off');
             st.textContent = 'Radar GPS desligado';
             btn.textContent = '▶ Iniciar Monitoramento';
@@ -516,6 +539,8 @@
             },
             { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
         );
+
+        await ativarWakeLock();
     }
 
     async function verificarGeofences(pos) {
@@ -754,6 +779,29 @@
         document.getElementById('status_gps_cad').textContent = '';
         limparFotoPosto();
     }
+
+    document.addEventListener('visibilitychange', async () => {
+        if (document.visibilityState !== 'visible') return;
+        atualizarBannerViatura();
+        await ativarWakeLock();
+        if (watchId !== null && navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                async (pos) => {
+                    ultimaPos = {
+                        lat: pos.coords.latitude,
+                        lng: pos.coords.longitude,
+                        acc: Math.round(pos.coords.accuracy || 0)
+                    };
+                    document.getElementById('radar_coords').textContent =
+                        `Lat: ${ultimaPos.lat.toFixed(6)} | Lng: ${ultimaPos.lng.toFixed(6)} (±${ultimaPos.acc}m)`;
+                    await verificarGeofences(ultimaPos);
+                    renderizarProximidade();
+                },
+                () => {},
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+    });
 
     window.addEventListener('storage', (e) => {
         if (!e.key || e.key === 'auxiliar_vtr_ativa') atualizarBannerViatura();

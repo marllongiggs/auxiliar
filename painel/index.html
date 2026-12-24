@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#050608">
+    <title>Painel de Monitoramento — Base Operacional</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            background: #07090e;
+            color: #f3f4f6;
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        }
+        .topbar {
+            height: 58px;
+            padding: 0 16px;
+            background: #0d111a;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .topbar-left img {
+            width: 30px;
+            height: 30px;
+            object-fit: contain;
+            border-radius: 6px;
+        }
+        .topbar h1 {
+            margin: 0;
+            font-size: 1rem;
+            letter-spacing: 0.04em;
+        }
+        .topbar-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.82rem;
+            color: #9ca3af;
+        }
+        .btn {
+            padding: 7px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.16);
+            background: #161d2b;
+            color: #f9fafb;
+            font-weight: 700;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .btn.active {
+            background: #15803d;
+            border-color: #4ade80;
+        }
+        .layout {
+            height: calc(100% - 58px);
+            display: grid;
+            grid-template-columns: 1fr 390px;
+        }
+        #mapa {
+            width: 100%;
+            height: 100%;
+            background: #0b0f17;
+        }
+        .sidebar {
+            background: #0c1018;
+            border-left: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .sec {
+            padding: 12px 14px;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            overflow-y: auto;
+        }
+        .sec-vtrs { max-height: 44%; }
+        .sec-logs { flex: 1; }
+        .sec-title {
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #93c5fd;
+            font-weight: 800;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .card {
+            border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(17, 24, 39, 0.75);
+            border-radius: 10px;
+            padding: 10px;
+            margin-bottom: 8px;
+            cursor: pointer;
+        }
+        .card:hover { border-color: #60a5fa; }
+        .badge {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            background: rgba(34, 197, 94, 0.2);
+            color: #4ade80;
+        }
+        .badge-posto {
+            background: rgba(59, 130, 246, 0.2);
+            color: #93c5fd;
+        }
+        .muted { color: #9ca3af; font-size: 0.76rem; margin-top: 3px; }
+        @media (max-width: 900px) {
+            .layout { grid-template-columns: 1fr; grid-template-rows: 55vh 1fr; }
+            .sidebar { border-left: 0; border-top: 1px solid rgba(255,255,255,0.1); }
+        }
+    </style>
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-left">
+        <img src="../fundo.png" alt="Escudo" onerror="this.style.display='none'">
+        <h1>PAINEL DE MONITORAMENTO — RONDAS &amp; VTRS</h1>
+    </div>
+    <div class="topbar-controls">
+        <span id="status_sync">Sincronizando...</span>
+        <button type="button" class="btn active" id="btn_auto" onclick="alternarAuto()">AO VIVO (15s)</button>
+        <button type="button" class="btn" onclick="atualizarPainel()">Atualizar</button>
+    </div>
+</div>
+
+<div class="layout">
+    <div id="mapa"></div>
+
+    <aside class="sidebar">
+        <div class="sec sec-vtrs">
+            <div class="sec-title">
+                <span>Viaturas Levantadas</span>
+                <span id="qtd_vtrs">0</span>
+            </div>
+            <div id="lista_vtrs"></div>
+        </div>
+
+        <div class="sec sec-logs">
+            <div class="sec-title">
+                <span>Postos Visitados (Entradas / Saídas)</span>
+                <span id="qtd_logs">0</span>
+            </div>
+            <div id="lista_logs"></div>
+        </div>
+    </aside>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="../config.js"></script>
+<script>
+    const CAMPO_GRANDE_MS = [-20.4697, -54.6201];
+    const mapa = L.map('mapa').setView(CAMPO_GRANDE_MS, 12);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
+    }).addTo(mapa);
+
+    const camadaPostos = L.layerGroup().addTo(mapa);
+    const camadaVtrs = L.layerGroup().addTo(mapa);
+    const marcadoresVtr = new Map();
+
+    let timerAuto = null;
+    let autoAtivo = true;
+
+    function escapeHTML(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    async function fetchNovosicop(endpoint) {
+        const base = NOVOSICOP_CONFIG.SUPABASE_URL.replace(/\/+$/, '');
+        const res = await fetch(`${base}/${endpoint.replace(/^\/+/, '')}`, {
+            headers: {
+                'apikey': NOVOSICOP_CONFIG.SUPABASE_KEY,
+                'Authorization': `Bearer ${NOVOSICOP_CONFIG.SUPABASE_KEY}`
+            }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+    }
+
+    function renderizarPostosNoMapa(postos) {
+        camadaPostos.clearLayers();
+        for (const p of postos) {
+            if (!Number.isFinite(p.latitude) || !Number.isFinite(p.longitude)) continue;
+
+            L.circle([p.latitude, p.longitude], {
+                radius: Number(p.raio_metros || 50),
+                color: '#3b82f6',
+                fillColor: '#3b82f6',
+                fillOpacity: 0.12,
+                weight: 1.5
+            }).addTo(camadaPostos);
+
+            L.circleMarker([p.latitude, p.longitude], {
+                radius: 6,
+                color: '#ffffff',
+                weight: 1.5,
+                fillColor: '#2563eb',
+                fillOpacity: 1
+            })
+                .bindPopup(`<b>${escapeHTML(p.nome)}</b><br>Raio: ${p.raio_metros}m<br>${escapeHTML(p.endereco || '')}`)
+                .addTo(camadaPostos);
+        }
+    }
+
+    function renderizarVtrs(vtrs) {
+        const cont = document.getElementById('lista_vtrs');
+        const ativas = (vtrs || []).filter((v) => v.status !== 'baixada');
+        document.getElementById('qtd_vtrs').textContent = ativas.length;
+
+        camadaVtrs.clearLayers();
+        marcadoresVtr.clear();
+
+        if (!ativas.length) {
+            cont.innerHTML = '<div class="muted">Nenhuma viatura com telemetria ativa no momento.</div>';
+            return;
+        }
+
+        cont.innerHTML = ativas.map((v) => {
+            const hora = v.atualizado_em ? new Date(v.atualizado_em).toLocaleTimeString('pt-BR') : '--:--';
+            const eq = [v.motorista ? `Mot: ${v.motorista}` : null, v.comandante ? `Cmt: ${v.comandante}` : null]
+                .filter(Boolean).join(' | ');
+
+            const icone = L.divIcon({
+                className: '',
+                html: `<div style="background:#eab308;color:#050608;font-weight:900;padding:3px 7px;border-radius:6px;border:2px solid #fff;white-space:nowrap;font-size:12px;">🚓 ${escapeHTML(v.viatura_prefixo)}</div>`,
+                iconAnchor: [32, 14]
+            });
+
+            const marker = L.marker([v.latitude, v.longitude], { icon: icone })
+                .bindPopup(`<b>VTR ${escapeHTML(v.viatura_prefixo)}</b><br>${escapeHTML(eq)}<br>Atualizado: ${hora}`)
+                .addTo(camadaVtrs);
+
+            marcadoresVtr.set(v.viatura_prefixo, marker);
+
+            return `
+                <div class="card" onclick="focarVtr('${encodeURIComponent(v.viatura_prefixo)}')">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <strong>🚓 ${escapeHTML(v.viatura_prefixo)}</strong>
+                        <span class="badge">${hora}</span>
+                    </div>
+                    ${eq ? `<div class="muted">${escapeHTML(eq)}</div>` : ''}
+                    ${v.posto_atual ? `<div class="muted"><span class="badge badge-posto">No posto: ${escapeHTML(v.posto_atual)}</span></div>` : ''}
+                </div>
+            `;
+        }).join('');
+    }
+
+    function focarVtr(prefixoEnc) {
+        const prefixo = decodeURIComponent(prefixoEnc);
+        const marker = marcadoresVtr.get(prefixo);
+        if (marker) {
+            mapa.setView(marker.getLatLng(), 15, { animate: true });
+            marker.openPopup();
+        }
+    }
+
+    function renderizarLogs(logs) {
+        const cont = document.getElementById('lista_logs');
+        const lista = Array.isArray(logs) ? logs : [];
+        document.getElementById('qtd_logs').textContent = lista.length;
+
+        if (!lista.length) {
+            cont.innerHTML = '<div class="muted">Nenhuma passagem registrada ainda.</div>';
+            return;
+        }
+
+        cont.innerHTML = lista.map((r) => {
+            const ent = new Date(r.entrada_em).toLocaleTimeString('pt-BR');
+            const sai = r.saida_em ? new Date(r.saida_em).toLocaleTimeString('pt-BR') : 'No local';
+            const data = new Date(r.entrada_em).toLocaleDateString('pt-BR');
+            return `
+                <div class="card" style="cursor:default;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <strong>${escapeHTML(r.posto_nome)}</strong>
+                        <span class="badge badge-posto">${escapeHTML(r.viatura_prefixo)}</span>
+                    </div>
+                    <div class="muted">${data} • Entrada: <b>${ent}</b> • Saída: <b>${sai}</b>${r.duracao_minutos != null ? ` (${r.duracao_minutos} min)` : ''}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function atualizarPainel() {
+        const st = document.getElementById('status_sync');
+        try {
+            const [postos, vtrs, logs] = await Promise.all([
+                fetchNovosicop('postos?select=*'),
+                fetchNovosicop('viaturas_posicao?select=*&order=atualizado_em.desc'),
+                fetchNovosicop('rondas_registros?select=*&order=entrada_em.desc&limit=40')
+            ]);
+            renderizarPostosNoMapa(postos || []);
+            renderizarVtrs(vtrs || []);
+            renderizarLogs(logs || []);
+            st.textContent = `OK às ${new Date().toLocaleTimeString('pt-BR')}`;
+        } catch (err) {
+            st.textContent = `Erro: ${err.message}`;
+        }
+    }
+
+    function iniciarAuto() {
+        pararAuto();
+        timerAuto = setInterval(atualizarPainel, 15000);
+    }
+
+    function pararAuto() {
+        if (timerAuto) clearInterval(timerAuto);
+        timerAuto = null;
+    }
+
+    function alternarAuto() {
+        const btn = document.getElementById('btn_auto');
+        autoAtivo = !autoAtivo;
+        btn.classList.toggle('active', autoAtivo);
+        btn.textContent = autoAtivo ? 'AO VIVO (15s)' : 'PAUSADO';
+        if (autoAtivo) {
+            atualizarPainel();
+            iniciarAuto();
+        } else {
+            pararAuto();
+        }
+    }
+
+    atualizarPainel();
+    iniciarAuto();
+</script>
+</body>
+</html>

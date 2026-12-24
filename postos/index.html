@@ -92,6 +92,7 @@
         .pill-green { background: rgba(34, 197, 94, 0.22); color: #4ade80; }
         .pill-blue { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
         .pill-gray { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+        .pill-amber { background: rgba(251, 191, 36, 0.18); color: #fcd34d; }
         .preview-box {
             margin-top: 8px;
             display: flex;
@@ -220,8 +221,15 @@
     <!-- ABA 3: TODOS OS POSTOS CADASTRADOS (COMPARTILHADO) -->
     <div id="painel_lista" style="display:none;">
         <div class="card">
-            <div class="form-group">
-                <input type="text" id="busca_posto" placeholder="🔎 Filtrar posto por nome ou endereço..." oninput="renderizarPostos()">
+            <div class="row" style="margin-bottom:8px;">
+                <div class="form-group" style="margin-bottom:0;">
+                    <input type="text" id="busca_posto" placeholder="🔎 Filtrar posto por nome ou endereço..." oninput="renderizarPostos()">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <select id="filtro_tipo_posto" onchange="renderizarPostos()">
+                        <option value="">Todas as classificações</option>
+                    </select>
+                </div>
             </div>
             <div id="lista_postos_container"></div>
         </div>
@@ -236,6 +244,11 @@
             <div class="form-group">
                 <label for="p_nome">Nome do Órgão / Posto *</label>
                 <input type="text" id="p_nome" placeholder="Ex.: UBSF Aero Rancho, Escola Municipal...">
+            </div>
+
+            <div class="form-group">
+                <label for="p_tipo">Classificação da Unidade *</label>
+                <select id="p_tipo"></select>
             </div>
 
             <div class="form-group">
@@ -292,6 +305,21 @@
 <script>
     const sessao = typeof exigirLogin === 'function' ? exigirLogin('../login/') : null;
 
+    const TIPOS_UNIDADE = [
+        'Unidade de Saúde',
+        'Unidade de Ensino',
+        'Unidade de acolhimento',
+        'Unidade de Assistência Social',
+        'Conselho Tutelar',
+        'Comando Geral',
+        'Secretaria',
+        'Gerência Operacional',
+        'Posto de Combustível',
+        'Praça',
+        'Parque',
+        'Outros'
+    ];
+
     let postos = [];
     let rondasRecentes = [];
     let fotoBase64Atual = null;
@@ -306,6 +334,19 @@
     // Controle local das rondas abertas pelo operador nesta sessão: Map<posto_id, { registro_id, entrada_em }>
     const RONDAS_ABERTAS_KEY = 'novosicop_rondas_abertas';
     let rondasAbertas = carregarRondasAbertas();
+
+    function inicializarClassificacoes() {
+        const selectForm = document.getElementById('p_tipo');
+        const selectFiltro = document.getElementById('filtro_tipo_posto');
+
+        selectForm.innerHTML = TIPOS_UNIDADE
+            .map((t) => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`)
+            .join('');
+        selectForm.value = 'Outros';
+
+        selectFiltro.innerHTML = '<option value="">Todas as classificações</option>' +
+            TIPOS_UNIDADE.map((t) => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
+    }
 
     function carregarRondasAbertas() {
         try {
@@ -328,14 +369,18 @@
             .replace(/'/g, '&#39;');
     }
 
+    function normalizarPrefixo(prefixo) {
+        return String(prefixo || '').trim().toUpperCase();
+    }
+
     function lerViaturaAtiva() {
         try {
             const raw = localStorage.getItem('auxiliar_vtr_ativa');
             if (!raw) return null;
             const v = JSON.parse(raw);
-            if (!v || !String(v.prefixo || '').trim()) return null;
+            if (!v || !normalizarPrefixo(v.prefixo)) return null;
             if (v.status && String(v.status).toLowerCase() === 'baixada') return null;
-            return v;
+            return { ...v, prefixo: normalizarPrefixo(v.prefixo) };
         } catch {
             return null;
         }
@@ -450,7 +495,8 @@
     }
 
     async function enviarTelemetriaVTR(pos, vtr, forcar = false) {
-        if (!vtr?.prefixo || !pos) return;
+        const prefixo = normalizarPrefixo(vtr?.prefixo);
+        if (!prefixo || !pos) return;
         const agoraMs = Date.now();
         const mudouDistancia = !ultimaPosTelemetria
             || calcularDistanciaMetros(ultimaPosTelemetria.lat, ultimaPosTelemetria.lng, pos.lat, pos.lng) >= 15;
@@ -466,7 +512,7 @@
                 method: 'POST',
                 headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
                 body: JSON.stringify({
-                    viatura_prefixo: vtr.prefixo,
+                    viatura_prefixo: prefixo,
                     motorista: vtr.motorista || null,
                     comandante: vtr.comandante || null,
                     operador_email: obterEmailOperador(),
@@ -503,14 +549,19 @@
     function renderizarPostos() {
         const cont = document.getElementById('lista_postos_container');
         const termo = (document.getElementById('busca_posto').value || '').trim().toLowerCase();
-        const filtrados = postos.filter((p) =>
-            !termo ||
-            String(p.nome || '').toLowerCase().includes(termo) ||
-            String(p.endereco || '').toLowerCase().includes(termo)
-        );
+        const tipoFiltro = (document.getElementById('filtro_tipo_posto').value || '').trim();
+
+        const filtrados = postos.filter((p) => {
+            const tipo = p.tipo_unidade || 'Outros';
+            if (tipoFiltro && tipo !== tipoFiltro) return false;
+            if (!termo) return true;
+            return String(p.nome || '').toLowerCase().includes(termo) ||
+                String(p.endereco || '').toLowerCase().includes(termo) ||
+                tipo.toLowerCase().includes(termo);
+        });
 
         if (!filtrados.length) {
-            cont.innerHTML = '<small style="color:#9ca3af;">Nenhum posto cadastrado.</small>';
+            cont.innerHTML = '<small style="color:#9ca3af;">Nenhum posto cadastrado para o filtro atual.</small>';
             return;
         }
 
@@ -518,7 +569,8 @@
             <div class="posto-item">
                 <div class="posto-header">
                     <div style="flex:1;">
-                        <strong>${escapeHTML(p.nome)}</strong><br>
+                        <strong>${escapeHTML(p.nome)}</strong>
+                        <span class="pill pill-amber" style="margin-left:6px;">${escapeHTML(p.tipo_unidade || 'Outros')}</span><br>
                         <small style="color:#9ca3af;">${escapeHTML(p.endereco || 'Sem endereço informado')}</small><br>
                         <small style="color:#93c5fd;">📍 ${Number(p.latitude).toFixed(6)}, ${Number(p.longitude).toFixed(6)} • Raio: <b>${p.raio_metros}m</b></small>
                         ${p.descricao ? `<div style="font-size:0.8rem; color:#cbd5e1; margin-top:4px;">${escapeHTML(p.descricao)}</div>` : ''}
@@ -557,6 +609,7 @@
                 <div class="posto-header">
                     <div style="flex:1;">
                         <strong>${escapeHTML(p.nome)}</strong>
+                        <span class="pill pill-amber" style="margin-left:6px;">${escapeHTML(p.tipo_unidade || 'Outros')}</span>
                         ${aberto
                             ? '<span class="pill pill-green" style="margin-left:6px;">🟢 NO LOCAL</span>'
                             : '<span class="pill pill-gray" style="margin-left:6px;">FORA</span>'}
@@ -582,6 +635,13 @@
         renderizarRondasRecentes();
     }
 
+    function resolverTipoPosto(r) {
+        const porId = postos.find((p) => String(p.id) === String(r.posto_id));
+        if (porId?.tipo_unidade) return porId.tipo_unidade;
+        const porNome = postos.find((p) => String(p.nome || '').toLowerCase() === String(r.posto_nome || '').toLowerCase());
+        return porNome?.tipo_unidade || r.tipo_unidade || 'Outros';
+    }
+
     function renderizarRondasRecentes() {
         const cont = document.getElementById('lista_rondas_recentes');
         const fechadas = (rondasRecentes || []).filter((r) => Boolean(r.saida_em));
@@ -598,6 +658,7 @@
                 grupos.set(chave, {
                     chave,
                     posto_nome: r.posto_nome || 'Posto',
+                    tipo_unidade: resolverTipoPosto(r),
                     passagens: []
                 });
             }
@@ -618,7 +679,7 @@
                 return `
                     <div class="log-passagem">
                         <div>
-                            <span class="pill pill-blue">${escapeHTML(r.viatura_prefixo || 'VTR')}</span>
+                            <span class="pill pill-blue">${escapeHTML(normalizarPrefixo(r.viatura_prefixo) || 'VTR')}</span>
                             <span style="margin-left:6px;">Entrada: ${escapeHTML(ent)}</span>
                         </div>
                         <div style="margin-top:2px;">
@@ -636,6 +697,7 @@
                     <button type="button" class="log-toggle" onclick="alternarDetalheLog('${chaveEnc}')">
                         <span>
                             ${escapeHTML(grupo.posto_nome)}
+                            <span class="pill pill-amber" style="margin-left:6px;">${escapeHTML(grupo.tipo_unidade)}</span>
                             <span class="pill pill-green" style="margin-left:6px;">${grupo.passagens.length}x</span>
                         </span>
                         <span class="log-seta">▸</span>
@@ -723,6 +785,7 @@
                         body: JSON.stringify({
                             posto_id: p.id,
                             posto_nome: p.nome,
+                            tipo_unidade: p.tipo_unidade || 'Outros',
                             viatura_prefixo: vtr.prefixo,
                             viatura_motorista: vtr.motorista || null,
                             viatura_comandante: vtr.comandante || null,
@@ -843,6 +906,7 @@
     async function salvarPosto() {
         const idEdit = document.getElementById('posto_id_edit').value.trim();
         const nome = document.getElementById('p_nome').value.trim();
+        const tipo_unidade = document.getElementById('p_tipo').value || 'Outros';
         const endereco = document.getElementById('p_endereco').value.trim();
         const latitude = parseFloat(document.getElementById('p_lat').value);
         const longitude = parseFloat(document.getElementById('p_lng').value);
@@ -856,6 +920,7 @@
 
         const payload = {
             nome,
+            tipo_unidade,
             endereco: endereco || null,
             latitude,
             longitude,
@@ -899,6 +964,7 @@
         document.getElementById('form_titulo').textContent = `✏️ Editar Posto: ${p.nome}`;
         document.getElementById('posto_id_edit').value = p.id;
         document.getElementById('p_nome').value = p.nome || '';
+        document.getElementById('p_tipo').value = TIPOS_UNIDADE.includes(p.tipo_unidade) ? p.tipo_unidade : 'Outros';
         document.getElementById('p_endereco').value = p.endereco || '';
         document.getElementById('p_lat').value = p.latitude;
         document.getElementById('p_lng').value = p.longitude;
@@ -931,6 +997,7 @@
         document.getElementById('form_titulo').textContent = '➕ Cadastrar Novo Posto / Órgão';
         document.getElementById('posto_id_edit').value = '';
         document.getElementById('p_nome').value = '';
+        document.getElementById('p_tipo').value = 'Outros';
         document.getElementById('p_endereco').value = '';
         document.getElementById('p_lat').value = '';
         document.getElementById('p_lng').value = '';
@@ -971,6 +1038,7 @@
         if (!e.key || e.key === 'auxiliar_vtr_ativa') atualizarBannerViatura();
     });
 
+    inicializarClassificacoes();
     atualizarBannerViatura();
     carregarTudo();
 </script>

@@ -30,24 +30,39 @@
             display: flex;
             align-items: center;
             gap: 10px;
+            min-width: 0;
         }
         .topbar-left img {
             width: 30px;
             height: 30px;
             object-fit: contain;
             border-radius: 6px;
+            flex-shrink: 0;
         }
         .topbar h1 {
             margin: 0;
-            font-size: 1rem;
+            font-size: 0.98rem;
             letter-spacing: 0.04em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .topbar-controls {
             display: flex;
             align-items: center;
             gap: 8px;
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             color: #9ca3af;
+            flex-shrink: 0;
+        }
+        .select-filtro {
+            padding: 6px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.16);
+            background: #161d2b;
+            color: #f9fafb;
+            font-size: 0.78rem;
+            font-weight: 600;
         }
         .btn {
             padding: 7px 12px;
@@ -66,12 +81,64 @@
         .layout {
             height: calc(100% - 58px);
             display: grid;
-            grid-template-columns: 1fr 400px;
+            grid-template-columns: 1fr 410px;
+            position: relative;
+        }
+        .map-wrap {
+            position: relative;
+            width: 100%;
+            height: 100%;
         }
         #mapa {
             width: 100%;
             height: 100%;
             background: #0b0f17;
+        }
+        .legenda-mapa {
+            position: absolute;
+            left: 12px;
+            bottom: 18px;
+            z-index: 500;
+            background: rgba(11, 15, 23, 0.92);
+            border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 10px;
+            padding: 9px 11px;
+            max-width: 260px;
+            backdrop-filter: blur(6px);
+        }
+        .legenda-titulo {
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #93c5fd;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .legenda-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 4px 10px;
+        }
+        .legenda-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.69rem;
+            color: #e5e7eb;
+            cursor: pointer;
+            user-select: none;
+        }
+        .legenda-item.inativa { opacity: 0.4; }
+        .ponto-cor {
+            width: 10px;
+            height: 10px;
+            border-radius: 999px;
+            border: 1.5px solid #ffffff;
+            flex-shrink: 0;
         }
         .sidebar {
             background: #0c1018;
@@ -85,7 +152,7 @@
             border-bottom: 1px solid rgba(255,255,255,0.08);
             overflow-y: auto;
         }
-        .sec-vtrs { max-height: 40%; }
+        .sec-vtrs { max-height: 36%; }
         .sec-logs { flex: 1; }
         .sec-title {
             font-size: 0.78rem;
@@ -96,6 +163,7 @@
             margin-bottom: 8px;
             display: flex;
             justify-content: space-between;
+            align-items: center;
         }
         .card {
             border: 1px solid rgba(255,255,255,0.1);
@@ -114,10 +182,15 @@
             font-weight: 700;
             background: rgba(34, 197, 94, 0.2);
             color: #4ade80;
+            white-space: nowrap;
         }
         .badge-posto {
             background: rgba(59, 130, 246, 0.2);
             color: #93c5fd;
+        }
+        .badge-tipo {
+            border: 1px solid transparent;
+            white-space: nowrap;
         }
         .muted { color: #9ca3af; font-size: 0.76rem; margin-top: 3px; }
         .log-group {
@@ -162,8 +235,10 @@
             padding-bottom: 0;
         }
         @media (max-width: 900px) {
-            .layout { grid-template-columns: 1fr; grid-template-rows: 55vh 1fr; }
+            .topbar { flex-wrap: wrap; height: auto; padding: 8px 12px; }
+            .layout { height: calc(100% - 96px); grid-template-columns: 1fr; grid-template-rows: 52vh 1fr; }
             .sidebar { border-left: 0; border-top: 1px solid rgba(255,255,255,0.1); }
+            .legenda-mapa { max-width: 215px; bottom: 10px; }
         }
     </style>
 </head>
@@ -174,6 +249,9 @@
         <h1>PAINEL DE MONITORAMENTO — RONDAS &amp; VTRS</h1>
     </div>
     <div class="topbar-controls">
+        <select id="filtro_tipo" class="select-filtro" onchange="aplicarFiltros()">
+            <option value="">Todas as classificações</option>
+        </select>
         <span id="status_sync">Sincronizando...</span>
         <button type="button" class="btn active" id="btn_auto" onclick="alternarAuto()">AO VIVO (15s)</button>
         <button type="button" class="btn" onclick="atualizarPainel()">Atualizar</button>
@@ -181,7 +259,16 @@
 </div>
 
 <div class="layout">
-    <div id="mapa"></div>
+    <div class="map-wrap">
+        <div id="mapa"></div>
+        <div class="legenda-mapa">
+            <div class="legenda-titulo">
+                <span>Classificações</span>
+                <span id="btn_limpar_tipo" style="cursor:pointer;color:#fbbf24;" onclick="selecionarTipo('')">Todas</span>
+            </div>
+            <div id="legenda_grid" class="legenda-grid"></div>
+        </div>
+    </div>
 
     <aside class="sidebar">
         <div class="sec sec-vtrs">
@@ -206,6 +293,23 @@
 <script src="../config.js"></script>
 <script>
     const CAMPO_GRANDE_MS = [-20.4697, -54.6201];
+    const TTL_VTR_MS = 15 * 60 * 1000;
+
+    const CORES_UNIDADE = {
+        'Unidade de Saúde': '#ef4444',
+        'Unidade de Ensino': '#3b82f6',
+        'Unidade de acolhimento': '#ec4899',
+        'Unidade de Assistência Social': '#a855f7',
+        'Conselho Tutelar': '#f97316',
+        'Comando Geral': '#eab308',
+        'Secretaria': '#06b6d4',
+        'Gerência Operacional': '#14b8a6',
+        'Posto de Combustível': '#f59e0b',
+        'Praça': '#22c55e',
+        'Parque': '#10b981',
+        'Outros': '#94a3b8'
+    };
+
     const mapa = L.map('mapa').setView(CAMPO_GRANDE_MS, 12);
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -218,6 +322,10 @@
     const marcadoresVtr = new Map();
     const gruposAbertos = new Set();
 
+    let ultimoPostos = [];
+    let ultimoVtrs = [];
+    let ultimoLogs = [];
+    let tipoSelecionado = '';
     let timerAuto = null;
     let autoAtivo = true;
 
@@ -228,6 +336,59 @@
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+    }
+
+    function normalizarPrefixo(prefixo) {
+        return String(prefixo || '').trim().toUpperCase();
+    }
+
+    function corDaUnidade(tipo) {
+        return CORES_UNIDADE[tipo] || CORES_UNIDADE['Outros'];
+    }
+
+    function badgeTipoHTML(tipo) {
+        const cor = corDaUnidade(tipo);
+        return `<span class="badge badge-tipo" style="background:${cor}26;color:${cor};border-color:${cor}66;">${escapeHTML(tipo)}</span>`;
+    }
+
+    function inicializarLegendaEFiltro() {
+        const select = document.getElementById('filtro_tipo');
+        const grid = document.getElementById('legenda_grid');
+        const tipos = Object.keys(CORES_UNIDADE);
+
+        select.innerHTML = '<option value="">Todas as classificações</option>' +
+            tipos.map((t) => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
+
+        grid.innerHTML = tipos.map((t) => {
+            const cor = corDaUnidade(t);
+            return `
+                <div class="legenda-item" data-tipo="${escapeHTML(t)}" onclick="selecionarTipo('${escapeHTML(t)}')">
+                    <span class="ponto-cor" style="background:${cor};"></span>
+                    <span>${escapeHTML(t)}</span>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function selecionarTipo(tipo) {
+        tipoSelecionado = tipoSelecionado === tipo && tipo !== '' ? '' : tipo;
+        document.getElementById('filtro_tipo').value = tipoSelecionado;
+        document.querySelectorAll('.legenda-item').forEach((el) => {
+            const ativo = !tipoSelecionado || el.dataset.tipo === tipoSelecionado;
+            el.classList.toggle('inativa', !ativo);
+        });
+        aplicarFiltros();
+    }
+
+    function aplicarFiltros() {
+        tipoSelecionado = document.getElementById('filtro_tipo').value || '';
+        document.querySelectorAll('.legenda-item').forEach((el) => {
+            const ativo = !tipoSelecionado || el.dataset.tipo === tipoSelecionado;
+            el.classList.toggle('inativa', !ativo);
+        });
+        renderizarPostosNoMapa(ultimoPostos);
+        renderizarVtrs(ultimoVtrs);
+        renderizarLogs(ultimoLogs);
     }
 
     async function fetchNovosicop(endpoint) {
@@ -242,41 +403,78 @@
         return res.json();
     }
 
+    function resolverTipoPosto(r) {
+        const porId = ultimoPostos.find((p) => String(p.id) === String(r.posto_id));
+        if (porId?.tipo_unidade) return porId.tipo_unidade;
+        const porNome = ultimoPostos.find(
+            (p) => String(p.nome || '').toLowerCase() === String(r.posto_nome || '').toLowerCase()
+        );
+        return porNome?.tipo_unidade || r.tipo_unidade || 'Outros';
+    }
+
     function renderizarPostosNoMapa(postos) {
         camadaPostos.clearLayers();
-        for (const p of postos) {
-            if (!Number.isFinite(p.latitude) || !Number.isFinite(p.longitude)) continue;
+        const lista = (postos || []).filter((p) => {
+            const tipo = p.tipo_unidade || 'Outros';
+            if (tipoSelecionado && tipo !== tipoSelecionado) return false;
+            return Number.isFinite(Number(p.latitude)) && Number.isFinite(Number(p.longitude));
+        });
 
-            L.circle([p.latitude, p.longitude], {
+        for (const p of lista) {
+            const tipo = p.tipo_unidade || 'Outros';
+            const cor = corDaUnidade(tipo);
+
+            L.circle([Number(p.latitude), Number(p.longitude)], {
                 radius: Number(p.raio_metros || 50),
-                color: '#3b82f6',
-                fillColor: '#3b82f6',
-                fillOpacity: 0.12,
-                weight: 1.5
+                color: cor,
+                fillColor: cor,
+                fillOpacity: 0.14,
+                weight: 1.6
             }).addTo(camadaPostos);
 
-            L.circleMarker([p.latitude, p.longitude], {
-                radius: 6,
+            L.circleMarker([Number(p.latitude), Number(p.longitude)], {
+                radius: 6.5,
                 color: '#ffffff',
                 weight: 1.5,
-                fillColor: '#2563eb',
+                fillColor: cor,
                 fillOpacity: 1
             })
-                .bindPopup(`<b>${escapeHTML(p.nome)}</b><br>Raio: ${p.raio_metros}m<br>${escapeHTML(p.endereco || '')}`)
+                .bindPopup(
+                    `<b>${escapeHTML(p.nome)}</b><br>` +
+                    `${badgeTipoHTML(tipo)}<br>` +
+                    `Raio: ${p.raio_metros}m<br>${escapeHTML(p.endereco || '')}`
+                )
                 .addTo(camadaPostos);
         }
     }
 
     function renderizarVtrs(vtrs) {
         const cont = document.getElementById('lista_vtrs');
-        const ativas = (vtrs || []).filter((v) =>
-            String(v.status || '').toLowerCase() !== 'baixada' &&
-            Number.isFinite(Number(v.latitude)) &&
-            Number.isFinite(Number(v.longitude))
-        );
-        document.getElementById('qtd_vtrs').textContent = ativas.length;
+        const agoraMs = Date.now();
 
-        // Garante remoção total de viaturas baixadas ou ausentes do banco
+        const ativas = (vtrs || []).filter((v) => {
+            const prefixo = normalizarPrefixo(v.viatura_prefixo);
+            const statusBaixada = String(v.status || '').toLowerCase() === 'baixada';
+            const lat = Number(v.latitude);
+            const lng = Number(v.longitude);
+            const atualizadoMs = v.atualizado_em ? new Date(v.atualizado_em).getTime() : 0;
+            const dentroTtl = atualizadoMs > 0 && (agoraMs - atualizadoMs) <= TTL_VTR_MS;
+
+            if (!prefixo || statusBaixada || !dentroTtl || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+                return false;
+            }
+            if (tipoSelecionado) {
+                const postoMatch = ultimoPostos.find(
+                    (p) => String(p.nome || '').toLowerCase() === String(v.posto_atual || '').toLowerCase()
+                );
+                if (postoMatch && (postoMatch.tipo_unidade || 'Outros') !== tipoSelecionado) {
+                    return false;
+                }
+            }
+            return true;
+        });
+
+        document.getElementById('qtd_vtrs').textContent = ativas.length;
         camadaVtrs.clearLayers();
         marcadoresVtr.clear();
 
@@ -286,26 +484,34 @@
         }
 
         cont.innerHTML = ativas.map((v) => {
+            const prefixo = normalizarPrefixo(v.viatura_prefixo);
             const hora = v.atualizado_em ? new Date(v.atualizado_em).toLocaleTimeString('pt-BR') : '--:--';
-            const eq = [v.motorista ? `Mot: ${v.motorista}` : null, v.comandante ? `Cmt: ${v.comandante}` : null]
-                .filter(Boolean).join(' | ');
+            const eq = [
+                v.motorista ? `Mot: ${v.motorista}` : null,
+                v.comandante ? `Cmt: ${v.comandante}` : null
+            ].filter(Boolean).join(' | ');
+
+            const postoMatch = ultimoPostos.find(
+                (p) => String(p.nome || '').toLowerCase() === String(v.posto_atual || '').toLowerCase()
+            );
+            const corVtr = postoMatch ? corDaUnidade(postoMatch.tipo_unidade || 'Outros') : '#eab308';
 
             const icone = L.divIcon({
                 className: '',
-                html: `<div style="background:#eab308;color:#050608;font-weight:900;padding:3px 7px;border-radius:6px;border:2px solid #fff;white-space:nowrap;font-size:12px;">🚓 ${escapeHTML(v.viatura_prefixo)}</div>`,
+                html: `<div style="background:${corVtr};color:#050608;font-weight:900;padding:3px 7px;border-radius:6px;border:2px solid #fff;white-space:nowrap;font-size:12px;">🚓 ${escapeHTML(prefixo)}</div>`,
                 iconAnchor: [32, 14]
             });
 
             const marker = L.marker([Number(v.latitude), Number(v.longitude)], { icon: icone })
-                .bindPopup(`<b>VTR ${escapeHTML(v.viatura_prefixo)}</b><br>${escapeHTML(eq)}<br>Atualizado: ${hora}`)
+                .bindPopup(`<b>VTR ${escapeHTML(prefixo)}</b><br>${escapeHTML(eq)}<br>Atualizado: ${hora}`)
                 .addTo(camadaVtrs);
 
-            marcadoresVtr.set(v.viatura_prefixo, marker);
+            marcadoresVtr.set(prefixo, marker);
 
             return `
-                <div class="card" onclick="focarVtr('${encodeURIComponent(v.viatura_prefixo)}')">
+                <div class="card" onclick="focarVtr('${encodeURIComponent(prefixo)}')">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <strong>🚓 ${escapeHTML(v.viatura_prefixo)}</strong>
+                        <strong>🚓 ${escapeHTML(prefixo)}</strong>
                         <span class="badge">${hora}</span>
                     </div>
                     ${eq ? `<div class="muted">${escapeHTML(eq)}</div>` : ''}
@@ -328,7 +534,7 @@
         const chave = decodeURIComponent(chaveEnc);
         if (gruposAbertos.has(chave)) gruposAbertos.delete(chave);
         else gruposAbertos.add(chave);
-        if (window.__ultimoLogs) renderizarLogs(window.__ultimoLogs);
+        renderizarLogs(ultimoLogs);
     }
 
     function mesmaDataLocal(isoA, isoB) {
@@ -340,13 +546,15 @@
     }
 
     function renderizarLogs(logs) {
-        window.__ultimoLogs = logs;
         const cont = document.getElementById('lista_logs');
-        const lista = Array.isArray(logs) ? logs : [];
+        const lista = (Array.isArray(logs) ? logs : []).filter((r) => {
+            if (!tipoSelecionado) return true;
+            return resolverTipoPosto(r) === tipoSelecionado;
+        });
 
         if (!lista.length) {
             document.getElementById('qtd_logs').textContent = '0';
-            cont.innerHTML = '<div class="muted">Nenhuma passagem registrada ainda.</div>';
+            cont.innerHTML = '<div class="muted">Nenhuma passagem registrada para o filtro atual.</div>';
             return;
         }
 
@@ -359,6 +567,7 @@
                 grupos.set(chave, {
                     chave,
                     posto_nome: r.posto_nome || 'Posto',
+                    tipo_unidade: resolverTipoPosto(r),
                     passagens: [],
                     rondasHoje: 0
                 });
@@ -380,15 +589,18 @@
             const ultSai = ultimo?.saida_em ? new Date(ultimo.saida_em).toLocaleTimeString('pt-BR') : 'No local';
             const aberto = gruposAbertos.has(g.chave);
             const chaveEnc = encodeURIComponent(g.chave);
+            const cor = corDaUnidade(g.tipo_unidade);
 
             const detalhesHtml = g.passagens.map((r) => {
                 const ent = new Date(r.entrada_em).toLocaleString('pt-BR');
                 const sai = r.saida_em ? new Date(r.saida_em).toLocaleTimeString('pt-BR') : 'No local';
-                const eq = [r.viatura_motorista ? `Mot: ${r.viatura_motorista}` : null, r.viatura_comandante ? `Cmt: ${r.viatura_comandante}` : null]
-                    .filter(Boolean).join(' | ');
+                const eq = [
+                    r.viatura_motorista ? `Mot: ${r.viatura_motorista}` : null,
+                    r.viatura_comandante ? `Cmt: ${r.viatura_comandante}` : null
+                ].filter(Boolean).join(' | ');
                 return `
                     <div class="log-row">
-                        <div><span class="badge badge-posto">${escapeHTML(r.viatura_prefixo || 'VTR')}</span> Entrada: ${escapeHTML(ent)}</div>
+                        <div><span class="badge badge-posto">${escapeHTML(normalizarPrefixo(r.viatura_prefixo) || 'VTR')}</span> Entrada: ${escapeHTML(ent)}</div>
                         <div class="muted">Saída: <b>${escapeHTML(sai)}</b>${r.duracao_minutos != null ? ` (${r.duracao_minutos} min)` : ''}</div>
                         ${eq ? `<div class="muted">${escapeHTML(eq)}</div>` : ''}
                     </div>
@@ -396,13 +608,16 @@
             }).join('');
 
             return `
-                <div class="log-group ${aberto ? 'aberto' : ''}">
+                <div class="log-group ${aberto ? 'aberto' : ''}" style="border-left:3px solid ${cor};">
                     <button type="button" class="log-toggle" onclick="alternarGrupoLog('${chaveEnc}')">
                         <div class="log-head">
                             <strong>${escapeHTML(g.posto_nome)}</strong>
                             <span class="badge">${g.rondasHoje} hoje</span>
                         </div>
-                        <div class="muted">Último: ${ultData} • ${ultEnt} → ${ultSai} (${escapeHTML(ultimo?.viatura_prefixo || 'VTR')})</div>
+                        <div class="muted" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            ${badgeTipoHTML(g.tipo_unidade)}
+                            <span>Último: ${ultData} • ${ultEnt} → ${ultSai} (${escapeHTML(normalizarPrefixo(ultimo?.viatura_prefixo) || 'VTR')})</span>
+                        </div>
                     </button>
                     <div class="log-detalhes">${detalhesHtml}</div>
                 </div>
@@ -418,9 +633,10 @@
                 fetchNovosicop('viaturas_posicao?select=*&status=neq.baixada&order=atualizado_em.desc'),
                 fetchNovosicop('rondas_registros?select=*&order=entrada_em.desc&limit=120')
             ]);
-            renderizarPostosNoMapa(postos || []);
-            renderizarVtrs(vtrs || []);
-            renderizarLogs(logs || []);
+            ultimoPostos = Array.isArray(postos) ? postos : [];
+            ultimoVtrs = Array.isArray(vtrs) ? vtrs : [];
+            ultimoLogs = Array.isArray(logs) ? logs : [];
+            aplicarFiltros();
             st.textContent = `OK às ${new Date().toLocaleTimeString('pt-BR')}`;
         } catch (err) {
             st.textContent = `Erro: ${err.message}`;
@@ -450,6 +666,7 @@
         }
     }
 
+    inicializarLegendaEFiltro();
     atualizarPainel();
     iniciarAuto();
 </script>

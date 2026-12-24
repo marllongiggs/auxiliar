@@ -117,19 +117,19 @@
             background: transparent;
             border: 0;
             color: #f3f4f6;
-            padding: 11px 12px;
+            padding: 12px;
             text-align: left;
             display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 8px;
             cursor: pointer;
-            font-size: 0.88rem;
+            font-size: 0.9rem;
             font-weight: 700;
         }
         .log-detalhes {
             display: none;
-            padding: 0 12px 11px;
+            padding: 0 12px 12px;
             color: #cbd5e1;
             font-size: 0.8rem;
             border-top: 1px solid rgba(255,255,255,0.06);
@@ -137,6 +137,14 @@
         .log-item.aberto .log-detalhes {
             display: block;
             padding-top: 8px;
+        }
+        .log-passagem {
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .log-passagem:last-child {
+            border-bottom: 0;
+            padding-bottom: 0;
         }
         .log-seta {
             color: #9ca3af;
@@ -198,11 +206,11 @@
         </div>
     </div>
 
-    <!-- ABA 2: ÚLTIMAS ENTRADAS E SAÍDAS (ACORDEÃO POR POSTO) -->
+    <!-- ABA 2: ÚLTIMAS ENTRADAS E SAÍDAS (AGRUPADO POR ÓRGÃO) -->
     <div id="painel_logs" style="display:none;">
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <label style="margin:0;">Últimas Entradas e Saídas (toque no posto)</label>
+                <label style="margin:0;">Órgãos Visitados (toque para ver passagens)</label>
                 <button type="button" class="btn btn-secondary btn-small" onclick="carregarTudo()">🔄 Atualizar</button>
             </div>
             <div id="lista_rondas_recentes"></div>
@@ -291,6 +299,7 @@
     let ultimaPos = null;
     let wakeLock = null;
     const emRegistroEntrada = new Set();
+    const postosLogsAbertos = new Set();
 
     // Controle local das rondas abertas pelo operador nesta sessão: Map<posto_id, { registro_id, entrada_em }>
     const RONDAS_ABERTAS_KEY = 'novosicop_rondas_abertas';
@@ -429,7 +438,7 @@
         try {
             const [listaPostos, listaRondas] = await Promise.all([
                 chamarNovosicop('postos?select=*&order=nome.asc'),
-                chamarNovosicop('rondas_registros?select=*&saida_em=not.is.null&order=saida_em.desc&limit=30')
+                chamarNovosicop('rondas_registros?select=*&saida_em=not.is.null&order=saida_em.desc&limit=100')
             ]);
             postos = Array.isArray(listaPostos) ? listaPostos : [];
             rondasRecentes = Array.isArray(listaRondas) ? listaRondas : [];
@@ -514,9 +523,14 @@
         `).join('');
     }
 
-    function alternarDetalheLog(btn) {
-        const item = btn.closest('.log-item');
-        if (item) item.classList.toggle('aberto');
+    function alternarDetalheLog(chaveEncoded) {
+        const chave = decodeURIComponent(chaveEncoded);
+        if (postosLogsAbertos.has(chave)) {
+            postosLogsAbertos.delete(chave);
+        } else {
+            postosLogsAbertos.add(chave);
+        }
+        renderizarRondasRecentes();
     }
 
     function renderizarRondasRecentes() {
@@ -527,27 +541,58 @@
             cont.innerHTML = '<small style="color:#9ca3af;">Nenhuma ronda concluída ainda.</small>';
             return;
         }
-        cont.innerHTML = fechadas.map((r) => {
-            const ent = new Date(r.entrada_em).toLocaleString('pt-BR');
-            const sai = new Date(r.saida_em).toLocaleTimeString('pt-BR');
-            const eq = [
-                r.viatura_motorista ? `Mot: ${r.viatura_motorista}` : null,
-                r.viatura_comandante ? `Cmt: ${r.viatura_comandante}` : null
-            ].filter(Boolean).join(' | ');
+
+        const grupos = new Map();
+        for (const r of fechadas) {
+            const chave = String(r.posto_id || r.posto_nome || 'posto');
+            if (!grupos.has(chave)) {
+                grupos.set(chave, {
+                    chave,
+                    posto_nome: r.posto_nome || 'Posto',
+                    passagens: []
+                });
+            }
+            grupos.get(chave).passagens.push(r);
+        }
+
+        cont.innerHTML = Array.from(grupos.values()).map((grupo) => {
+            const aberto = postosLogsAbertos.has(grupo.chave);
+            const chaveEnc = encodeURIComponent(grupo.chave);
+            const passagensHtml = grupo.passagens.map((r) => {
+                const ent = new Date(r.entrada_em).toLocaleString('pt-BR');
+                const sai = new Date(r.saida_em).toLocaleTimeString('pt-BR');
+                const eq = [
+                    r.viatura_motorista ? `Mot: ${r.viatura_motorista}` : null,
+                    r.viatura_comandante ? `Cmt: ${r.viatura_comandante}` : null
+                ].filter(Boolean).join(' | ');
+
+                return `
+                    <div class="log-passagem">
+                        <div>
+                            <span class="pill pill-blue">${escapeHTML(r.viatura_prefixo || 'VTR')}</span>
+                            <span style="margin-left:6px;">Entrada: ${escapeHTML(ent)}</span>
+                        </div>
+                        <div style="margin-top:2px;">
+                            Saída: <b>${escapeHTML(sai)}</b>
+                            ${r.duracao_minutos != null ? ` (${r.duracao_minutos} min)` : ''}
+                        </div>
+                        ${eq ? `<div style="margin-top:2px; color:#9ca3af;">${escapeHTML(eq)}</div>` : ''}
+                        ${r.operador_email ? `<div style="margin-top:2px; color:#64748b; font-size:0.74rem;">Operador: ${escapeHTML(r.operador_email)}</div>` : ''}
+                    </div>
+                `;
+            }).join('');
 
             return `
-                <div class="log-item">
-                    <button type="button" class="log-toggle" onclick="alternarDetalheLog(this)">
+                <div class="log-item ${aberto ? 'aberto' : ''}">
+                    <button type="button" class="log-toggle" onclick="alternarDetalheLog('${chaveEnc}')">
                         <span>
-                            ${escapeHTML(r.posto_nome)}
-                            <span class="pill pill-blue" style="margin-left:6px;">${escapeHTML(r.viatura_prefixo)}</span>
+                            ${escapeHTML(grupo.posto_nome)}
+                            <span class="pill pill-green" style="margin-left:6px;">${grupo.passagens.length}x</span>
                         </span>
                         <span class="log-seta">▸</span>
                     </button>
                     <div class="log-detalhes">
-                        <div>Entrada: ${escapeHTML(ent)}</div>
-                        <div>Saída: <b>${escapeHTML(sai)}</b>${r.duracao_minutos != null ? ` (${r.duracao_minutos} min)` : ''}</div>
-                        ${eq ? `<div style="margin-top:2px; color:#9ca3af;">${escapeHTML(eq)}</div>` : ''}
+                        ${passagensHtml}
                     </div>
                 </div>
             `;

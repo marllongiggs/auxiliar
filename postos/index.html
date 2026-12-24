@@ -246,6 +246,7 @@
     let fotoBase64Atual = null;
     let watchId = null;
     let ultimaPos = null;
+    const emRegistroEntrada = new Set();
 
     // Controle local das rondas abertas pelo operador nesta sessão: Map<posto_id, { registro_id, entrada_em }>
     const RONDAS_ABERTAS_KEY = 'novosicop_rondas_abertas';
@@ -313,8 +314,11 @@
             || 'operador';
     }
 
-    // Cliente REST exclusivo para o projeto Supabase "novosicop"
-    async function novosicopFetch(endpoint, options = {}) {
+    // Fallback caso o usuário use um config.js sem novosicopFetch
+    async function chamarNovosicop(endpoint, options = {}) {
+        if (typeof novosicopFetch === 'function') {
+            return novosicopFetch(endpoint, options);
+        }
         if (typeof NOVOSICOP_CONFIG === 'undefined' || !NOVOSICOP_CONFIG.SUPABASE_URL) {
             throw new Error('NOVOSICOP_CONFIG não encontrado no config.js.');
         }
@@ -359,8 +363,8 @@
     async function carregarTudo() {
         try {
             const [listaPostos, listaRondas] = await Promise.all([
-                novosicopFetch('postos?select=*&order=nome.asc'),
-                novosicopFetch('rondas_registros?select=*&order=entrada_em.desc&limit=20')
+                chamarNovosicop('postos?select=*&order=nome.asc'),
+                chamarNovosicop('rondas_registros?select=*&saida_em=not.is.null&order=saida_em.desc&limit=20')
             ]);
             postos = Array.isArray(listaPostos) ? listaPostos : [];
             rondasRecentes = Array.isArray(listaRondas) ? listaRondas : [];
@@ -445,13 +449,15 @@
 
     function renderizarRondasRecentes() {
         const cont = document.getElementById('lista_rondas_recentes');
-        if (!rondasRecentes.length) {
-            cont.innerHTML = '<small style="color:#9ca3af;">Nenhuma ronda registrada ainda.</small>';
+        const fechadas = (rondasRecentes || []).filter((r) => Boolean(r.saida_em));
+
+        if (!fechadas.length) {
+            cont.innerHTML = '<small style="color:#9ca3af;">Nenhuma ronda concluída ainda.</small>';
             return;
         }
-        cont.innerHTML = rondasRecentes.map((r) => {
+        cont.innerHTML = fechadas.map((r) => {
             const ent = new Date(r.entrada_em).toLocaleString('pt-BR');
-            const sai = r.saida_em ? new Date(r.saida_em).toLocaleTimeString('pt-BR') : 'Em andamento';
+            const sai = new Date(r.saida_em).toLocaleTimeString('pt-BR');
             return `
                 <div class="log-item">
                     <strong>${escapeHTML(r.posto_nome)}</strong>
@@ -522,10 +528,11 @@
             const aberto = rondasAbertas[p.id];
 
             // ENTROU no raio e não tinha ronda aberta
-            if (dentro && !aberto) {
+            if (dentro && !aberto && !emRegistroEntrada.has(p.id)) {
+                emRegistroEntrada.add(p.id);
                 try {
                     const agoraIso = new Date().toISOString();
-                    const res = await novosicopFetch('rondas_registros', {
+                    const res = await chamarNovosicop('rondas_registros', {
                         method: 'POST',
                         headers: { 'Prefer': 'return=representation' },
                         body: JSON.stringify({
@@ -544,21 +551,22 @@
                     if (salvo?.id) {
                         rondasAbertas[p.id] = { registro_id: salvo.id, entrada_em: agoraIso };
                         salvarRondasAbertas();
-                        await carregarTudo();
                     }
                 } catch (e) {
                     console.error('Erro ao registrar entrada:', e);
+                } finally {
+                    emRegistroEntrada.delete(p.id);
                 }
             }
 
-            // SAIU do raio e tinha ronda aberta
+            // SAIU do raio e tinha ronda aberta -> fecha e só então atualiza a lista de concluídas
             if (!dentro && aberto) {
                 try {
                     const saidaDate = new Date();
                     const entradaDate = new Date(aberto.entrada_em);
                     const duracaoMin = Math.max(0, Math.round((saidaDate - entradaDate) / 60000));
 
-                    await novosicopFetch(`rondas_registros?id=eq.${encodeURIComponent(aberto.registro_id)}`, {
+                    await chamarNovosicop(`rondas_registros?id=eq.${encodeURIComponent(aberto.registro_id)}`, {
                         method: 'PATCH',
                         body: JSON.stringify({
                             saida_em: saidaDate.toISOString(),
@@ -677,14 +685,14 @@
         btn.disabled = true;
         try {
             if (idEdit) {
-                await novosicopFetch(`postos?id=eq.${encodeURIComponent(idEdit)}`, {
+                await chamarNovosicop(`postos?id=eq.${encodeURIComponent(idEdit)}`, {
                     method: 'PATCH',
                     body: JSON.stringify(payload)
                 });
                 alert('Posto atualizado com sucesso!');
             } else {
                 payload.criado_por = obterEmailOperador();
-                await novosicopFetch('postos', {
+                await chamarNovosicop('postos', {
                     method: 'POST',
                     body: JSON.stringify(payload)
                 });
@@ -725,7 +733,7 @@
     async function excluirPosto(id) {
         if (!confirm('Excluir este posto e o histórico de rondas vinculado a ele?')) return;
         try {
-            await novosicopFetch(`postos?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+            await chamarNovosicop(`postos?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
             delete rondasAbertas[id];
             salvarRondasAbertas();
             await carregarTudo();

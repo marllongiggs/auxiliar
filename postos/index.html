@@ -315,6 +315,7 @@
         'Secretaria',
         'Gerência Operacional',
         'Posto de Combustível',
+        'Terminal',
         'Praça',
         'Parque',
         'Outros'
@@ -414,7 +415,6 @@
             || 'operador';
     }
 
-    // Fallback caso o usuário use um config.js sem novosicopFetch
     async function chamarNovosicop(endpoint, options = {}) {
         if (typeof novosicopFetch === 'function') {
             return novosicopFetch(endpoint, options);
@@ -449,7 +449,6 @@
         });
     }
 
-    // Fórmula de Haversine (distância em metros entre dois pontos lat/lng)
     function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
         const R = 6371000;
         const rad = Math.PI / 180;
@@ -710,7 +709,6 @@
         }).join('');
     }
 
-    // Monitoramento contínuo (watchPosition)
     async function alternarRadarGPS() {
         const btn = document.getElementById('btn_toggle_gps');
         const box = document.getElementById('radar_box');
@@ -774,27 +772,38 @@
             const dentro = dist <= Number(p.raio_metros || 50);
             const aberto = rondasAbertas[p.id];
 
-            // ENTROU no raio e não tinha ronda aberta
             if (dentro && !aberto && !emRegistroEntrada.has(p.id)) {
                 emRegistroEntrada.add(p.id);
                 try {
                     const agoraIso = new Date().toISOString();
-                    const res = await chamarNovosicop('rondas_registros', {
-                        method: 'POST',
-                        headers: { 'Prefer': 'return=representation' },
-                        body: JSON.stringify({
-                            posto_id: p.id,
-                            posto_nome: p.nome,
-                            tipo_unidade: p.tipo_unidade || 'Outros',
-                            viatura_prefixo: vtr.prefixo,
-                            viatura_motorista: vtr.motorista || null,
-                            viatura_comandante: vtr.comandante || null,
-                            operador_email: obterEmailOperador(),
-                            entrada_em: agoraIso,
-                            lat_entrada: pos.lat,
-                            lng_entrada: pos.lng
-                        })
-                    });
+                    const payload = {
+                        posto_id: p.id,
+                        posto_nome: p.nome,
+                        tipo_unidade: p.tipo_unidade || 'Outros',
+                        viatura_prefixo: vtr.prefixo,
+                        viatura_motorista: vtr.motorista || null,
+                        viatura_comandante: vtr.comandante || null,
+                        operador_email: obterEmailOperador(),
+                        entrada_em: agoraIso,
+                        lat_entrada: pos.lat,
+                        lng_entrada: pos.lng
+                    };
+                    let res;
+                    try {
+                        res = await chamarNovosicop('rondas_registros', {
+                            method: 'POST',
+                            headers: { 'Prefer': 'return=representation' },
+                            body: JSON.stringify(payload)
+                        });
+                    } catch (err) {
+                        if (!String(err?.message || '').includes('PGRST204')) throw err;
+                        const { tipo_unidade, ...payloadSemTipo } = payload;
+                        res = await chamarNovosicop('rondas_registros', {
+                            method: 'POST',
+                            headers: { 'Prefer': 'return=representation' },
+                            body: JSON.stringify(payloadSemTipo)
+                        });
+                    }
                     const salvo = Array.isArray(res) ? res[0] : res;
                     if (salvo?.id) {
                         rondasAbertas[p.id] = { registro_id: salvo.id, entrada_em: agoraIso };
@@ -807,7 +816,6 @@
                 }
             }
 
-            // SAIU do raio e tinha ronda aberta -> fecha e só então atualiza a lista de concluídas
             if (!dentro && aberto) {
                 try {
                     const saidaDate = new Date();
@@ -833,7 +841,6 @@
         }
     }
 
-    // Cadastro: capturar GPS atual
     function capturarGPSParaCadastro() {
         const st = document.getElementById('status_gps_cad');
         if (!navigator.geolocation) {
@@ -854,7 +861,6 @@
         );
     }
 
-    // Compressão de foto em baixa qualidade para economizar banco
     function comprimirFotoLeve(file) {
         return new Promise((resolve, reject) => {
             const url = URL.createObjectURL(file);
@@ -934,20 +940,37 @@
         const btn = document.getElementById('btn_salvar_posto');
         btn.disabled = true;
         try {
-            if (idEdit) {
-                await chamarNovosicop(`postos?id=eq.${encodeURIComponent(idEdit)}`, {
-                    method: 'PATCH',
-                    body: JSON.stringify(payload)
-                });
-                alert('Posto atualizado com sucesso!');
-            } else {
-                payload.criado_por = obterEmailOperador();
-                await chamarNovosicop('postos', {
-                    method: 'POST',
-                    body: JSON.stringify(payload)
-                });
-                alert('Posto cadastrado com sucesso!');
+            const enviar = async (dados) => {
+                if (idEdit) {
+                    await chamarNovosicop(`postos?id=eq.${encodeURIComponent(idEdit)}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify(dados)
+                    });
+                } else {
+                    await chamarNovosicop('postos', {
+                        method: 'POST',
+                        body: JSON.stringify({ ...dados, criado_por: obterEmailOperador() })
+                    });
+                }
+            };
+
+            let semColunaTipo = false;
+            try {
+                await enviar(payload);
+            } catch (err) {
+                if (!String(err?.message || '').includes('PGRST204')) throw err;
+                const { tipo_unidade: _omit, ...payloadFallback } = payload;
+                await enviar(payloadFallback);
+                semColunaTipo = true;
             }
+
+            alert(
+                idEdit
+                    ? 'Posto atualizado com sucesso!'
+                    : (semColunaTipo
+                        ? 'Posto cadastrado! (Atenção: rode o SQL de tipo_unidade no novosicop para salvar a classificação.)'
+                        : 'Posto cadastrado com sucesso!')
+            );
             cancelarEdicao();
             await carregarTudo();
             trocarAba('lista');

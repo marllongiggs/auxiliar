@@ -99,24 +99,54 @@
             left: 12px;
             bottom: 18px;
             z-index: 500;
-            background: rgba(11, 15, 23, 0.92);
-            border: 1px solid rgba(255,255,255,0.14);
+            background: rgba(11, 15, 23, 0.36);
+            border: 1px solid rgba(255,255,255,0.18);
             border-radius: 10px;
             padding: 9px 11px;
             max-width: 270px;
-            backdrop-filter: blur(6px);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            transition: background 0.2s ease, border-color 0.2s ease;
+        }
+        .legenda-mapa:hover,
+        .legenda-mapa:focus-within {
+            background: rgba(11, 15, 23, 0.88);
+            border-color: rgba(255,255,255,0.28);
         }
         .legenda-titulo {
             font-size: 0.7rem;
             font-weight: 800;
             text-transform: uppercase;
             letter-spacing: 0.06em;
-            color: #93c5fd;
+            color: #bae6fd;
             margin-bottom: 6px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 8px;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.95);
+        }
+        .legenda-acoes {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .legenda-btn {
+            background: rgba(11, 15, 23, 0.55);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #f9fafb;
+            border-radius: 5px;
+            padding: 0 6px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            line-height: 1.4;
+            cursor: pointer;
+        }
+        .legenda-mapa.recolhida .legenda-grid {
+            display: none;
+        }
+        .legenda-mapa.recolhida .legenda-titulo {
+            margin-bottom: 0;
         }
         .legenda-grid {
             display: grid;
@@ -128,16 +158,19 @@
             align-items: center;
             gap: 6px;
             font-size: 0.69rem;
-            color: #e5e7eb;
+            font-weight: 600;
+            color: #f9fafb;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.95);
             cursor: pointer;
             user-select: none;
         }
-        .legenda-item.inativa { opacity: 0.4; }
+        .legenda-item.inativa { opacity: 0.42; }
         .ponto-cor {
             width: 10px;
             height: 10px;
             border-radius: 999px;
             border: 1.5px solid #ffffff;
+            box-shadow: 0 0 3px rgba(0,0,0,0.85);
             flex-shrink: 0;
         }
         .sidebar {
@@ -261,10 +294,13 @@
 <div class="layout">
     <div class="map-wrap">
         <div id="mapa"></div>
-        <div class="legenda-mapa">
+        <div id="legenda_mapa" class="legenda-mapa">
             <div class="legenda-titulo">
                 <span>Classificações</span>
-                <span id="btn_limpar_tipo" style="cursor:pointer;color:#fbbf24;" onclick="selecionarTipo('')">Todas</span>
+                <div class="legenda-acoes">
+                    <span id="btn_limpar_tipo" style="cursor:pointer;color:#fbbf24;" onclick="selecionarTipo('')">Todas</span>
+                    <button type="button" id="btn_toggle_legenda" class="legenda-btn" title="Recolher/expandir legenda" onclick="alternarLegenda()">−</button>
+                </div>
             </div>
             <div id="legenda_grid" class="legenda-grid"></div>
         </div>
@@ -350,6 +386,13 @@
     function badgeTipoHTML(tipo) {
         const cor = corDaUnidade(tipo);
         return `<span class="badge badge-tipo" style="background:${cor}26;color:${cor};border-color:${cor}66;">${escapeHTML(tipo)}</span>`;
+    }
+
+    function alternarLegenda() {
+        const box = document.getElementById('legenda_mapa');
+        const btn = document.getElementById('btn_toggle_legenda');
+        const recolhida = box.classList.toggle('recolhida');
+        btn.textContent = recolhida ? '+' : '−';
     }
 
     function inicializarLegendaEFiltro() {

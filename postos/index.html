@@ -86,8 +86,9 @@
             display: inline-block;
             padding: 2px 8px;
             border-radius: 999px;
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             font-weight: 700;
+            white-space: nowrap;
         }
         .pill-green { background: rgba(34, 197, 94, 0.22); color: #4ade80; }
         .pill-blue { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
@@ -106,6 +107,20 @@
             border-radius: 8px;
             border: 1px solid rgba(255,255,255,0.2);
         }
+        .plantao-info {
+            font-size: 0.76rem;
+            color: #93c5fd;
+            background: rgba(37, 99, 235, 0.12);
+            border: 1px solid rgba(96, 165, 250, 0.25);
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
         .log-item {
             border: 1px solid rgba(255,255,255,0.08);
             border-radius: 10px;
@@ -118,15 +133,40 @@
             background: transparent;
             border: 0;
             color: #f3f4f6;
-            padding: 12px;
+            padding: 11px 12px;
             text-align: left;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .log-top {
             display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 8px;
-            cursor: pointer;
+            width: 100%;
+        }
+        .log-nome {
             font-size: 0.9rem;
             font-weight: 700;
+            color: #f8fafc;
+            line-height: 1.25;
+            min-width: 0;
+        }
+        .log-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .log-sub {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            font-size: 0.74rem;
+            color: #9ca3af;
         }
         .log-detalhes {
             display: none;
@@ -207,12 +247,16 @@
         </div>
     </div>
 
-    <!-- ABA 2: ÚLTIMAS ENTRADAS E SAÍDAS (AGRUPADO POR ÓRGÃO) -->
+    <!-- ABA 2: ENTRADAS E SAÍDAS DO PLANTÃO VIGENTE (07:00 -> 07:00) -->
     <div id="painel_logs" style="display:none;">
         <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <label style="margin:0;">Órgãos Visitados (toque para ver passagens)</label>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px;">
+                <label style="margin:0;">Órgãos Visitados no Plantão</label>
                 <button type="button" class="btn btn-secondary btn-small" onclick="carregarTudo()">🔄 Atualizar</button>
+            </div>
+            <div class="plantao-info">
+                <span id="periodo_plantao">Plantão: 07:00 → 07:00</span>
+                <span style="color:#9ca3af;">Anteriores salvos nos relatórios</span>
             </div>
             <div id="lista_rondas_recentes"></div>
         </div>
@@ -336,6 +380,29 @@
     // Controle local das rondas abertas pelo operador: { [posto_id]: { registro_id, entrada_em } }
     const RONDAS_ABERTAS_KEY = 'novosicop_rondas_abertas';
     let rondasAbertas = carregarRondasAbertas();
+
+    // Calcula o plantão vigente: sempre das 07:00 às 07:00 do dia seguinte (horário local)
+    function obterJanelaPlantao(dataRef = new Date()) {
+        const inicio = new Date(dataRef);
+        inicio.setHours(7, 0, 0, 0);
+        if (dataRef.getHours() < 7) {
+            inicio.setDate(inicio.getDate() - 1);
+        }
+        const fim = new Date(inicio);
+        fim.setDate(fim.getDate() + 1);
+        return { inicio, fim };
+    }
+
+    function formatarDataCurta(d) {
+        return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    }
+
+    function atualizarTextoPlantao() {
+        const el = document.getElementById('periodo_plantao');
+        if (!el) return;
+        const { inicio, fim } = obterJanelaPlantao();
+        el.textContent = `🕒 Plantão: ${formatarDataCurta(inicio)} 07:00 → ${formatarDataCurta(fim)} 07:00`;
+    }
 
     function inicializarClassificacoes() {
         const selectForm = document.getElementById('p_tipo');
@@ -533,8 +600,9 @@
         const vtr = lerViaturaAtiva();
         if (!vtr) return;
         try {
+            const { inicio } = obterJanelaPlantao();
             const abertasDb = await chamarNovosicop(
-                `rondas_registros?select=id,posto_id,entrada_em&saida_em=is.null&viatura_prefixo=eq.${encodeURIComponent(vtr.prefixo)}&order=entrada_em.desc&limit=50`
+                `rondas_registros?select=id,posto_id,entrada_em&saida_em=is.null&viatura_prefixo=eq.${encodeURIComponent(vtr.prefixo)}&entrada_em=gte.${encodeURIComponent(inicio.toISOString())}&order=entrada_em.desc&limit=50`
             );
             if (!Array.isArray(abertasDb)) return;
             const mapaDb = {};
@@ -543,7 +611,15 @@
                     mapaDb[String(r.posto_id)] = { registro_id: r.id, entrada_em: r.entrada_em };
                 }
             }
-            rondasAbertas = { ...mapaDb, ...rondasAbertas };
+            // Mantém apenas rondas abertas pertencentes ao plantão atual
+            const locaisPlantao = {};
+            const inicioMs = inicio.getTime();
+            for (const [k, val] of Object.entries(rondasAbertas)) {
+                if (val?.entrada_em && new Date(val.entrada_em).getTime() >= inicioMs) {
+                    locaisPlantao[k] = val;
+                }
+            }
+            rondasAbertas = { ...mapaDb, ...locaisPlantao };
             salvarRondasAbertas();
         } catch (e) {
             console.error('Falha ao sincronizar rondas abertas:', e);
@@ -552,9 +628,16 @@
 
     async function carregarTudo() {
         try {
+            atualizarTextoPlantao();
+            const { inicio, fim } = obterJanelaPlantao();
+            const inicioIso = encodeURIComponent(inicio.toISOString());
+            const fimIso = encodeURIComponent(fim.toISOString());
+
             const [listaPostos, listaRondas] = await Promise.all([
                 chamarNovosicop('postos?select=*&order=nome.asc'),
-                chamarNovosicop('rondas_registros?select=*&saida_em=not.is.null&order=saida_em.desc&limit=100')
+                chamarNovosicop(
+                    `rondas_registros?select=*&saida_em=not.is.null&entrada_em=gte.${inicioIso}&entrada_em=lt.${fimIso}&order=saida_em.desc&limit=200`
+                )
             ]);
             postos = Array.isArray(listaPostos) ? listaPostos : [];
             rondasRecentes = Array.isArray(listaRondas) ? listaRondas : [];
@@ -666,15 +749,23 @@
 
     function renderizarRondasRecentes() {
         const cont = document.getElementById('lista_rondas_recentes');
-        const fechadas = (rondasRecentes || []).filter((r) => Boolean(r.saida_em));
+        const { inicio, fim } = obterJanelaPlantao();
+        const inicioMs = inicio.getTime();
+        const fimMs = fim.getTime();
 
-        if (!fechadas.length) {
-            cont.innerHTML = '<small style="color:#9ca3af;">Nenhuma ronda concluída ainda.</small>';
+        const fechadasPlantao = (rondasRecentes || []).filter((r) => {
+            if (!r.saida_em || !r.entrada_em) return false;
+            const entMs = new Date(r.entrada_em).getTime();
+            return entMs >= inicioMs && entMs < fimMs;
+        });
+
+        if (!fechadasPlantao.length) {
+            cont.innerHTML = '<small style="color:#9ca3af;">Nenhuma ronda concluída neste plantão (07:00 → 07:00).</small>';
             return;
         }
 
         const grupos = new Map();
-        for (const r of fechadas) {
+        for (const r of fechadasPlantao) {
             const chave = String(r.posto_id || r.posto_nome || 'posto');
             if (!grupos.has(chave)) {
                 grupos.set(chave, {
@@ -690,9 +781,18 @@
         cont.innerHTML = Array.from(grupos.values()).map((grupo) => {
             const aberto = postosLogsAbertos.has(grupo.chave);
             const chaveEnc = encodeURIComponent(grupo.chave);
+            const ultima = grupo.passagens[0];
+            const ultEnt = ultima?.entrada_em
+                ? new Date(ultima.entrada_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                : '--:--';
+            const ultSai = ultima?.saida_em
+                ? new Date(ultima.saida_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                : '--:--';
+            const ultVtr = normalizarPrefixo(ultima?.viatura_prefixo) || 'VTR';
+
             const passagensHtml = grupo.passagens.map((r) => {
-                const ent = new Date(r.entrada_em).toLocaleString('pt-BR');
-                const sai = new Date(r.saida_em).toLocaleTimeString('pt-BR');
+                const ent = new Date(r.entrada_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                const sai = new Date(r.saida_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
                 const eq = [
                     r.viatura_motorista ? `Mot: ${r.viatura_motorista}` : null,
                     r.viatura_comandante ? `Cmt: ${r.viatura_comandante}` : null
@@ -702,13 +802,10 @@
                     <div class="log-passagem">
                         <div>
                             <span class="pill pill-blue">${escapeHTML(normalizarPrefixo(r.viatura_prefixo) || 'VTR')}</span>
-                            <span style="margin-left:6px;">Entrada: ${escapeHTML(ent)}</span>
+                            <span style="margin-left:6px;">${escapeHTML(ent)} → <b>${escapeHTML(sai)}</b></span>
+                            ${r.duracao_minutos != null ? `<span style="color:#9ca3af;"> (${r.duracao_minutos} min)</span>` : ''}
                         </div>
-                        <div style="margin-top:2px;">
-                            Saída: <b>${escapeHTML(sai)}</b>
-                            ${r.duracao_minutos != null ? ` (${r.duracao_minutos} min)` : ''}
-                        </div>
-                        ${eq ? `<div style="margin-top:2px; color:#9ca3af;">${escapeHTML(eq)}</div>` : ''}
+                        ${eq ? `<div style="margin-top:3px; color:#9ca3af;">${escapeHTML(eq)}</div>` : ''}
                         ${r.operador_email ? `<div style="margin-top:2px; color:#64748b; font-size:0.74rem;">Operador: ${escapeHTML(r.operador_email)}</div>` : ''}
                     </div>
                 `;
@@ -717,12 +814,17 @@
             return `
                 <div class="log-item ${aberto ? 'aberto' : ''}">
                     <button type="button" class="log-toggle" onclick="alternarDetalheLog('${chaveEnc}')">
-                        <span>
-                            ${escapeHTML(grupo.posto_nome)}
-                            <span class="pill pill-amber" style="margin-left:6px;">${escapeHTML(grupo.tipo_unidade)}</span>
-                            <span class="pill pill-green" style="margin-left:6px;">${grupo.passagens.length}x</span>
-                        </span>
-                        <span class="log-seta">▸</span>
+                        <div class="log-top">
+                            <span class="log-nome">${escapeHTML(grupo.posto_nome)}</span>
+                            <span class="log-right">
+                                <span class="pill pill-green">${grupo.passagens.length}x</span>
+                                <span class="log-seta">▸</span>
+                            </span>
+                        </div>
+                        <div class="log-sub">
+                            <span class="pill pill-amber">${escapeHTML(grupo.tipo_unidade)}</span>
+                            <span>Última: ${ultEnt} → ${ultSai} • ${escapeHTML(ultVtr)}</span>
+                        </div>
                     </button>
                     <div class="log-detalhes">
                         ${passagensHtml}
@@ -1099,6 +1201,7 @@
 
     inicializarClassificacoes();
     atualizarBannerViatura();
+    atualizarTextoPlantao();
     carregarTudo();
 </script>
 </body>

@@ -187,7 +187,7 @@ async function verificarOperadorAutorizado(session) {
     if (isEmailAdmin(email)) return true;
 
     try {
-        const url = `${getSupabaseRestUrl()}/operadores_autorizados?email=eq.${encodeURIComponent(email)}&ativo=eq.true&select=email,ativo,nome_assinatura&limit=1`;
+        const url = `${getSupabaseRestUrl()}/operadores_autorizados?email=ilike.${encodeURIComponent(email)}&ativo=eq.true&select=email,ativo,nome_assinatura&limit=1`;
         const res = await fetch(url, {
             method: 'GET',
             headers: {
@@ -196,10 +196,20 @@ async function verificarOperadorAutorizado(session) {
             }
         });
 
-        if (!res.ok) return false;
+        if (!res.ok) {
+            const corpo = await res.text().catch(() => '');
+            console.warn('[auth] falha ao consultar operadores_autorizados:', res.status, corpo);
+            return false;
+        }
+
         const rows = await res.json();
-        return Array.isArray(rows) && rows.length > 0;
-    } catch {
+        const liberado = Array.isArray(rows) && rows.length > 0;
+        if (!liberado) {
+            console.warn('[auth] e-mail não encontrado ou inativo na whitelist:', email);
+        }
+        return liberado;
+    } catch (err) {
+        console.warn('[auth] erro de rede na whitelist:', err);
         return false;
     }
 }

@@ -13,8 +13,14 @@
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 10px;
         }
+        .calib-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
         @media (max-width: 640px) {
-            .form-grid { grid-template-columns: 1fr; }
+            .form-grid, .calib-grid { grid-template-columns: 1fr; }
         }
         .actions-bar {
             display: flex;
@@ -24,142 +30,18 @@
         }
         .preview-wrap {
             margin-top: 16px;
-            overflow-x: auto;
             background: #1f2937;
             padding: 12px;
             border-radius: 10px;
-        }
-
-        /* ================= FOLHA A4 (1 PÁGINA) ================= */
-        .folha-a4 {
-            position: relative;
-            width: 210mm;
-            height: 297mm;
-            background: #fff;
-            color: #000;
-            margin: 0 auto;
-            box-sizing: border-box;
-            font-family: Arial, Helvetica, sans-serif;
-            overflow: hidden;
-            box-shadow: 0 6px 24px rgba(0,0,0,0.5);
-        }
-        .folha-bg-overlay {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            object-fit: fill;
-            pointer-events: none;
-            z-index: 1;
-        }
-        .folha-a4.sem-base .folha-bg-overlay {
-            display: none;
-        }
-
-        .camada-dados {
-            position: relative;
-            z-index: 2;
-            width: 100%;
-            height: 100%;
-        }
-        .campo-txt {
-            position: absolute;
-            font-size: 7.2pt;
-            font-weight: 700;
-            text-transform: uppercase;
-            color: #000;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            line-height: 1.15;
-            background: #fff;
-            padding: 0 1mm;
-        }
-        .folha-a4.sem-base .campo-txt {
-            background: transparent;
-        }
-
-        /* Cabeçalho (valores variáveis) */
-        .pos-nome          { top: 35.2mm; left: 11.5mm; width: 103mm; }
-        .pos-telefone      { top: 35.2mm; left: 118mm;  width: 40mm; }
-        .pos-cadastro      { top: 35.2mm; left: 161mm;  width: 37mm; }
-        .pos-gerencia      { top: 43.8mm; left: 11.5mm; width: 64mm; }
-        .pos-lotacao       { top: 43.8mm; left: 78.5mm; width: 42mm; }
-        .pos-escala-posto  { top: 43.8mm; left: 123.5mm; width: 35mm; }
-        .pos-desc-lotacao  { top: 52.4mm; left: 11.5mm; width: 147mm; }
-        .pos-mes-ano       { top: 52.4mm; left: 161mm;  width: 37mm; }
-        .pos-cargo         { top: 61.0mm; left: 11.5mm; width: 72mm; }
-        .pos-unid-servico  { top: 69.6mm; left: 11.5mm; width: 186.5mm; }
-
-        /* Grade diária ajustada para 31 linhas caberem dentro da área útil */
-        .grade-dias {
-            position: absolute;
-            top: 88.2mm;
-            left: 9.2mm;
-            width: 191.6mm;
-            height: 156.5mm;
-            border-collapse: collapse;
-            table-layout: fixed;
-        }
-        .grade-dias tr {
-            height: 5.04mm;
-        }
-        .grade-dias td {
-            padding: 0;
             text-align: center;
-            vertical-align: middle;
-            font-size: 6.5pt;
-            font-weight: 700;
-            color: #000;
         }
-        .folha-a4:not(.sem-base) .grade-dias td.cel-turno {
-            background: rgba(255, 255, 255, 0.92);
-        }
-        .col-dia     { width: 7.2mm; }
-        .col-sem     { width: 9.5mm; }
-        .col-semana  { width: 22.8mm; }
-        .col-entrada { width: 18.8mm; }
-        .col-saida   { width: 18.8mm; }
-        .col-noturno { width: 24.5mm; }
-        .col-rubrica { width: 89.2mm; }
-
-        .cel-inp {
+        #canvas_folha {
             width: 100%;
-            height: 100%;
-            border: 0;
-            background: transparent;
-            text-align: center;
-            font-family: Arial, Helvetica, sans-serif;
-            font-size: 6.5pt;
-            font-weight: 700;
-            color: #000;
-            padding: 0;
-            outline: none;
-        }
-
-        /* Rodapé */
-        .pos-desc-exercicio { top: 251.2mm; left: 11.5mm; width: 186.5mm; }
-        .pos-data-rodape    { top: 263.8mm; left: 104mm;  width: 94mm; text-align: right; }
-
-        /* Modo grade limpa caso o PNG não esteja disponível */
-        .folha-a4.sem-base .camada-dados {
-            padding: 7mm 8mm;
-        }
-        .folha-a4.sem-base .campo-txt {
-            position: static;
-            width: auto !important;
-            text-align: left !important;
-            margin-bottom: 2px;
-        }
-        .folha-a4.sem-base .grade-dias {
-            position: static;
-            width: 100%;
+            max-width: 794px;
             height: auto;
-            border: 1px solid #000;
-            margin: 6px 0;
-        }
-        .folha-a4.sem-base .grade-dias td {
-            border: 0.7px solid #000;
+            background: #fff;
+            border-radius: 4px;
+            box-shadow: 0 8px 28px rgba(0,0,0,0.55);
         }
 
         @page { size: A4 portrait; margin: 0; }
@@ -167,19 +49,16 @@
             body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
             .container { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
             header, .no-print { display: none !important; }
-            .preview-wrap { margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: visible !important; }
-            .folha-a4 {
+            .preview-wrap { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+            #canvas_folha {
                 width: 210mm !important;
                 height: 297mm !important;
+                max-width: none !important;
                 box-shadow: none !important;
-                margin: 0 !important;
+                border-radius: 0 !important;
                 page-break-before: avoid;
                 page-break-after: avoid;
                 break-inside: avoid;
-            }
-            .folha-bg-overlay {
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
             }
         }
     </style>
@@ -197,7 +76,7 @@
         <div class="form-grid">
             <div class="form-group">
                 <label for="in_mes">Mês de Referência</label>
-                <select id="in_mes" onchange="atualizarFolha()">
+                <select id="in_mes" onchange="renderizarTudo()">
                     <option value="0">JANEIRO</option><option value="1">FEVEREIRO</option>
                     <option value="2">MARÇO</option><option value="3">ABRIL</option>
                     <option value="4">MAIO</option><option value="5">JUNHO</option>
@@ -208,11 +87,11 @@
             </div>
             <div class="form-group">
                 <label for="in_ano">Ano</label>
-                <input type="number" id="in_ano" min="2020" max="2040" value="2026" onchange="atualizarFolha()">
+                <input type="number" id="in_ano" min="2020" max="2040" value="2026" onchange="renderizarTudo()">
             </div>
             <div class="form-group">
                 <label for="in_escala_tipo">Escala Salva / Padrão</label>
-                <select id="in_escala_tipo" onchange="atualizarFolha()">
+                <select id="in_escala_tipo" onchange="renderizarTudo()">
                     <option value="24x72">24x72 (24h trabalho / 72h folga)</option>
                     <option value="12x60">12x60 (12h trabalho / 60h folga)</option>
                     <option value="24x96">24x96 (24h trabalho / 96h folga)</option>
@@ -222,15 +101,15 @@
             </div>
             <div class="form-group">
                 <label for="in_primeiro_plantao">1º Plantão de Referência</label>
-                <input type="date" id="in_primeiro_plantao" value="2026-12-02" onchange="atualizarFolha()">
+                <input type="date" id="in_primeiro_plantao" value="2026-12-02" onchange="renderizarTudo()">
             </div>
             <div class="form-group">
                 <label for="in_hora_ent">Entrada</label>
-                <input type="text" id="in_hora_ent" value="07:00" onchange="atualizarFolha()">
+                <input type="text" id="in_hora_ent" value="07:00" onchange="renderizarTudo()">
             </div>
             <div class="form-group">
                 <label for="in_hora_sai">Saída (dia seguinte)</label>
-                <input type="text" id="in_hora_sai" value="07:00" onchange="atualizarFolha()">
+                <input type="text" id="in_hora_sai" value="07:00" onchange="renderizarTudo()">
             </div>
         </div>
 
@@ -239,82 +118,74 @@
         <div class="form-grid">
             <div class="form-group">
                 <label for="in_nome">Nome do Servidor</label>
-                <input type="text" id="in_nome" oninput="sincronizarCampos()">
+                <input type="text" id="in_nome" oninput="renderizarTudo()">
             </div>
             <div class="form-group">
                 <label for="in_telefone">Telefone</label>
-                <input type="text" id="in_telefone" oninput="sincronizarCampos()">
+                <input type="text" id="in_telefone" oninput="renderizarTudo()">
             </div>
             <div class="form-group">
                 <label for="in_cadastro">Cadastro / Vínculo</label>
-                <input type="text" id="in_cadastro" oninput="sincronizarCampos()">
+                <input type="text" id="in_cadastro" oninput="renderizarTudo()">
             </div>
             <div class="form-group">
                 <label for="in_gerencia">Gerência Operacional</label>
-                <input type="text" id="in_gerencia" value="ANHANDUIZINHO" oninput="sincronizarCampos()">
+                <input type="text" id="in_gerencia" value="ANHANDUIZINHO" oninput="renderizarTudo()">
             </div>
             <div class="form-group">
                 <label for="in_lotacao">Unidade de Lotação</label>
-                <input type="text" id="in_lotacao" value="0460100000" oninput="sincronizarCampos()">
+                <input type="text" id="in_lotacao" value="0460100000" oninput="renderizarTudo()">
             </div>
             <div class="form-group">
                 <label for="in_escala_posto">Escala do Posto</label>
-                <input type="text" id="in_escala_posto" value="24X72" oninput="sincronizarCampos()">
+                <input type="text" id="in_escala_posto" value="24X72" oninput="renderizarTudo()">
             </div>
             <div class="form-group">
                 <label for="in_desc_lotacao">Descrição da Unidade de Lotação</label>
-                <input type="text" id="in_desc_lotacao" value="0460100000 SECRETARIA ESPECIAL DE SEGURANÇA E DEFESA SOCIAL" oninput="sincronizarCampos()">
+                <input type="text" id="in_desc_lotacao" value="0460100000 SECRETARIA ESPECIAL DE SEGURANÇA E DEFESA SOCIAL" oninput="renderizarTudo()">
             </div>
             <div class="form-group">
                 <label for="in_unidade_servico">Unidade de Serviço</label>
-                <input type="text" id="in_unidade_servico" oninput="sincronizarCampos()">
+                <input type="text" id="in_unidade_servico" oninput="renderizarTudo()">
             </div>
             <div class="form-group">
                 <label for="in_cargo">Cargo</label>
-                <input type="text" id="in_cargo" value="GUARDA CIVIL METROPOLITANA" oninput="sincronizarCampos()">
+                <input type="text" id="in_cargo" value="GUARDA CIVIL METROPOLITANA" oninput="renderizarTudo()">
             </div>
             <div class="form-group">
                 <label for="in_desc_exercicio">Descrição da Unidade de Exercício</label>
-                <input type="text" id="in_desc_exercicio" value="GUARDA CIVIL METROPOLITANA" oninput="sincronizarCampos()">
+                <input type="text" id="in_desc_exercicio" value="GUARDA CIVIL METROPOLITANA" oninput="renderizarTudo()">
             </div>
         </div>
 
-        <label style="display:flex; align-items:center; gap:6px; margin-top:10px; font-weight:normal; cursor:pointer;">
-            <input type="checkbox" id="chk_usar_base" checked onchange="alternarBase()">
-            Usar modelo PNG original (<code>modelo-base.png</code>) na tela e no PDF
-        </label>
+        <details style="margin-top:10px;">
+            <summary style="cursor:pointer; color:#93c5fd; font-size:0.85rem;">Calibração fina da grade (se precisar ajustar milímetros)</summary>
+            <div class="calib-grid">
+                <div class="form-group">
+                    <label for="cal_top">Topo da grade (%)</label>
+                    <input type="number" step="0.1" id="cal_top" value="30.2" oninput="renderizarTudo()">
+                </div>
+                <div class="form-group">
+                    <label for="cal_height">Altura total da grade (%)</label>
+                    <input type="number" step="0.1" id="cal_height" value="53.5" oninput="renderizarTudo()">
+                </div>
+                <div class="form-group">
+                    <label for="cal_font">Tamanho fonte (px)</label>
+                    <input type="number" step="0.5" id="cal_font" value="11.5" oninput="renderizarTudo()">
+                </div>
+            </div>
+        </details>
 
         <div class="actions-bar">
             <button type="button" class="btn btn-primary" onclick="emitirPDF()">🖨️ Emitir PDF</button>
-            <button type="button" class="btn btn-secondary" onclick="atualizarFolha()">🔄 Reaplicar Escala</button>
+            <button type="button" class="btn btn-secondary" onclick="baixarPNG()">⬇️ Baixar PNG</button>
             <button type="button" class="btn btn-danger" onclick="limparDados()">🗑️ Limpar</button>
         </div>
+        <small id="status_base" style="display:block; margin-top:8px; color:#9ca3af;"></small>
     </div>
 
     <div class="preview-wrap">
-        <div class="folha-a4" id="folha_a4">
-            <img src="modelo-base.png" alt="Modelo oficial da folha de frequência" class="folha-bg-overlay" onerror="document.getElementById('folha_a4').classList.add('sem-base')">
-
-            <div class="camada-dados">
-                <div class="campo-txt pos-nome" id="out_nome"></div>
-                <div class="campo-txt pos-telefone" id="out_telefone"></div>
-                <div class="campo-txt pos-cadastro" id="out_cadastro"></div>
-                <div class="campo-txt pos-gerencia" id="out_gerencia"></div>
-                <div class="campo-txt pos-lotacao" id="out_lotacao"></div>
-                <div class="campo-txt pos-escala-posto" id="out_escala_posto"></div>
-                <div class="campo-txt pos-desc-lotacao" id="out_desc_lotacao"></div>
-                <div class="campo-txt pos-mes-ano" id="out_mes_ano"></div>
-                <div class="campo-txt pos-cargo" id="out_cargo"></div>
-                <div class="campo-txt pos-unid-servico" id="out_unidade_servico"></div>
-
-                <table class="grade-dias">
-                    <tbody id="tbody_dias"></tbody>
-                </table>
-
-                <div class="campo-txt pos-desc-exercicio" id="out_desc_exercicio"></div>
-                <div class="campo-txt pos-data-rodape" id="out_data_rodape"></div>
-            </div>
-        </div>
+        <canvas id="canvas_folha" width="1240" height="1754"></canvas>
     </div>
 </div>
 
@@ -323,24 +194,57 @@
 <script>
     if (typeof exigirLogin === 'function') exigirLogin('../login/');
 
-    const STORAGE_KEY = 'auxiliar_folha_frequencia_v4';
+    const STORAGE_KEY = 'auxiliar_folha_frequencia_v5';
     const MESES = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
     const DIAS_SEMANA = ['DOM','SEG','TER','QUA','QUI','SEX','SAB'];
     const CAMPOS = ['nome','telefone','cadastro','gerencia','lotacao','escala_posto','desc_lotacao','unidade_servico','cargo','desc_exercicio'];
 
-    function alternarBase() {
-        const ativo = document.getElementById('chk_usar_base').checked;
-        document.getElementById('folha_a4').classList.toggle('sem-base', !ativo);
-    }
+    // Coordenadas percentuais calibradas para o modelo A4 SESDES/GCM
+    const COORDS = {
+        nome:          { x: 0.055, y: 0.119, w: 0.49,  h: 0.018 },
+        telefone:      { x: 0.558, y: 0.119, w: 0.19,  h: 0.018 },
+        cadastro:      { x: 0.762, y: 0.119, w: 0.18,  h: 0.018 },
+        gerencia:      { x: 0.055, y: 0.148, w: 0.30,  h: 0.018 },
+        lotacao:       { x: 0.375, y: 0.148, w: 0.20,  h: 0.018 },
+        escala_posto:  { x: 0.588, y: 0.148, w: 0.165, h: 0.018 },
+        desc_lotacao:  { x: 0.055, y: 0.177, w: 0.695, h: 0.018 },
+        mes_ano:       { x: 0.762, y: 0.177, w: 0.18,  h: 0.018 },
+        cargo:         { x: 0.055, y: 0.206, w: 0.34,  h: 0.018 },
+        unidade_servico:{x: 0.055, y: 0.235, w: 0.885, h: 0.018 },
+        desc_exercicio:{ x: 0.055, y: 0.848, w: 0.885, h: 0.018 },
+        data_rodape:   { x: 0.48,  y: 0.892, w: 0.46,  h: 0.020, align: 'right' },
+
+        col_dia:       { x: 0.046, w: 0.034 },
+        col_sem:       { x: 0.082, w: 0.046 },
+        col_entrada:   { x: 0.244, w: 0.088 },
+        col_saida:     { x: 0.334, w: 0.088 },
+        col_noturno:   { x: 0.425, w: 0.115 }
+    };
+
+    const canvas = document.getElementById('canvas_folha');
+    const ctx = canvas.getContext('2d');
+    const imgBase = new Image();
+    let baseCarregada = false;
+
+    imgBase.onload = () => {
+        baseCarregada = true;
+        document.getElementById('status_base').textContent = 'Modelo PNG original carregado (assinaturas preservadas em branco).';
+        renderizarTudo();
+    };
+    imgBase.onerror = () => {
+        baseCarregada = false;
+        document.getElementById('status_base').textContent = 'Aviso: modelo-base.png não encontrado na pasta folha/.';
+        renderizarTudo();
+    };
+    imgBase.src = 'modelo-base.png';
 
     function carregarSalvos() {
         try {
             const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
             CAMPOS.forEach((c) => { if (s[c] !== undefined) document.getElementById(`in_${c}`).value = s[c]; });
-            if (s.escala_tipo) document.getElementById('in_escala_tipo').value = s.escala_tipo;
-            if (s.primeiro_plantao) document.getElementById('in_primeiro_plantao').value = s.primeiro_plantao;
-            if (s.hora_ent) document.getElementById('in_hora_ent').value = s.hora_ent;
-            if (s.hora_sai) document.getElementById('in_hora_sai').value = s.hora_sai;
+            ['escala_tipo','primeiro_plantao','hora_ent','hora_sai','cal_top','cal_height','cal_font'].forEach((k) => {
+                if (s[k] !== undefined) document.getElementById(k).value = s[k];
+            });
         } catch {}
     }
 
@@ -349,17 +253,13 @@
             escala_tipo: document.getElementById('in_escala_tipo').value,
             primeiro_plantao: document.getElementById('in_primeiro_plantao').value,
             hora_ent: document.getElementById('in_hora_ent').value,
-            hora_sai: document.getElementById('in_hora_sai').value
+            hora_sai: document.getElementById('in_hora_sai').value,
+            cal_top: document.getElementById('cal_top').value,
+            cal_height: document.getElementById('cal_height').value,
+            cal_font: document.getElementById('cal_font').value
         };
         CAMPOS.forEach((c) => { obj[c] = document.getElementById(`in_${c}`).value; });
         localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
-    }
-
-    function sincronizarCampos() {
-        CAMPOS.forEach((c) => {
-            document.getElementById(`out_${c}`).textContent = document.getElementById(`in_${c}`).value.trim().toUpperCase();
-        });
-        salvarLocal();
     }
 
     function ehPlantao(dt, ref, tipo) {
@@ -370,13 +270,68 @@
         return ciclos[tipo] ? (diff % ciclos[tipo] === 0) : false;
     }
 
-    function atualizarFolha() {
+    function desenharCampo(cfg, texto, fontPx) {
+        if (!texto) return;
+        const x = cfg.x * canvas.width;
+        const y = cfg.y * canvas.height;
+        const w = cfg.w * canvas.width;
+        const h = cfg.h * canvas.height;
+
+        ctx.save();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x, y, w, h);
+        ctx.beginPath();
+        ctx.rect(x + 2, y, w - 4, h);
+        ctx.clip();
+
+        ctx.fillStyle = '#000000';
+        ctx.font = `700 ${fontPx}px Arial, Helvetica, sans-serif`;
+        ctx.textBaseline = 'middle';
+        if (cfg.align === 'right') {
+            ctx.textAlign = 'right';
+            ctx.fillText(texto, x + w - 4, y + h / 2);
+        } else {
+            ctx.textAlign = 'left';
+            ctx.fillText(texto, x + 4, y + h / 2);
+        }
+        ctx.restore();
+    }
+
+    function desenharCelula(xFrac, wFrac, yPx, hPx, texto, fontPx, limparFundo = true) {
+        if (!texto) return;
+        const x = xFrac * canvas.width;
+        const w = wFrac * canvas.width;
+
+        ctx.save();
+        if (limparFundo) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x + 1, yPx + 1, w - 2, hPx - 2);
+        }
+        ctx.fillStyle = '#000000';
+        ctx.font = `700 ${fontPx}px Arial, Helvetica, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(texto, x + w / 2, yPx + hPx / 2);
+        ctx.restore();
+    }
+
+    function renderizarTudo() {
+        salvarLocal();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        if (baseCarregada) {
+            ctx.drawImage(imgBase, 0, 0, canvas.width, canvas.height);
+        }
+
         const mes = parseInt(document.getElementById('in_mes').value, 10);
         const ano = parseInt(document.getElementById('in_ano').value, 10) || new Date().getFullYear();
         const tipo = document.getElementById('in_escala_tipo').value;
         const refStr = document.getElementById('in_primeiro_plantao').value;
         const ent = document.getElementById('in_hora_ent').value.trim();
         const sai = document.getElementById('in_hora_sai').value.trim();
+        const fontPx = parseFloat(document.getElementById('cal_font').value) || 11.5;
 
         let ref = null;
         if (refStr) {
@@ -385,68 +340,74 @@
         }
 
         const totalDias = new Date(ano, mes + 1, 0).getDate();
-        document.getElementById('out_mes_ano').textContent = `${MESES[mes]}/${ano}`;
-        document.getElementById('out_data_rodape').textContent = `CAMPO GRANDE, ${String(totalDias).padStart(2,'0')} DE ${MESES[mes]} DE ${ano}.`;
 
-        // Entrada no dia D; saída no dia D+1 para escalas de 24h; horas noturnas vazias por padrão
-        const entradasPorDia = new Map();
-        const saidasPorDia = new Map();
+        CAMPOS.forEach((c) => {
+            const val = document.getElementById(`in_${c}`).value.trim().toUpperCase();
+            desenharCampo(COORDS[c], val, fontPx);
+        });
+        desenharCampo(COORDS.mes_ano, `${MESES[mes]}/${ano}`, fontPx);
+        desenharCampo(COORDS.data_rodape, `CAMPO GRANDE, ${String(totalDias).padStart(2,'0')} DE ${MESES[mes]} DE ${ano}.`, fontPx);
+
+        const entradas = new Map();
+        const saidas = new Map();
 
         for (let dia = 1; dia <= totalDias; dia++) {
             const dt = new Date(ano, mes, dia);
             if (!ehPlantao(dt, ref, tipo)) continue;
-
-            entradasPorDia.set(dia, ent);
+            entradas.set(dia, ent);
             if (tipo === '24x72' || tipo === '24x96') {
-                if (dia + 1 <= totalDias) {
-                    saidasPorDia.set(dia + 1, sai);
-                }
+                if (dia + 1 <= totalDias) saidas.set(dia + 1, sai);
             } else {
-                saidasPorDia.set(dia, sai);
+                saidas.set(dia, sai);
             }
         }
 
-        const html = [];
+        const topPx = (parseFloat(document.getElementById('cal_top').value) || 30.2) / 100 * canvas.height;
+        const altTotalPx = (parseFloat(document.getElementById('cal_height').value) || 53.5) / 100 * canvas.height;
+        const altLinha = altTotalPx / 31;
+
         for (let dia = 1; dia <= totalDias; dia++) {
             const dt = new Date(ano, mes, dia);
             const sem = DIAS_SEMANA[dt.getDay()];
-            const valEnt = entradasPorDia.get(dia) || '';
-            const valSai = saidasPorDia.get(dia) || '';
+            const yPx = topPx + (dia - 1) * altLinha;
 
-            html.push(`
-                <tr>
-                    <td class="col-dia">${String(dia).padStart(2,'0')}</td>
-                    <td class="col-sem">${sem}</td>
-                    <td class="col-semana"></td>
-                    <td class="col-entrada cel-turno"><input class="cel-inp" value="${valEnt}"></td>
-                    <td class="col-saida cel-turno"><input class="cel-inp" value="${valSai}"></td>
-                    <td class="col-noturno cel-turno"><input class="cel-inp" value=""></td>
-                    <td class="col-rubrica"></td>
-                </tr>
-            `);
+            desenharCelula(COORDS.col_dia.x, COORDS.col_dia.w, yPx, altLinha, String(dia).padStart(2,'0'), fontPx - 1, false);
+            desenharCelula(COORDS.col_sem.x, COORDS.col_sem.w, yPx, altLinha, sem, fontPx - 1.5, false);
+
+            if (entradas.has(dia)) {
+                desenharCelula(COORDS.col_entrada.x, COORDS.col_entrada.w, yPx, altLinha, entradas.get(dia), fontPx - 0.5, true);
+            }
+            if (saidas.has(dia)) {
+                desenharCelula(COORDS.col_saida.x, COORDS.col_saida.w, yPx, altLinha, saidas.get(dia), fontPx - 0.5, true);
+            }
         }
-
-        document.getElementById('tbody_dias').innerHTML = html.join('');
-        sincronizarCampos();
     }
 
     function emitirPDF() {
-        sincronizarCampos();
+        renderizarTudo();
         window.print();
+    }
+
+    function baixarPNG() {
+        renderizarTudo();
+        const link = document.createElement('a');
+        link.download = `folha-frequencia-${document.getElementById('in_ano').value}-${Number(document.getElementById('in_mes').value)+1}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
     }
 
     function limparDados() {
         if (!confirm('Limpar os campos da folha?')) return;
         localStorage.removeItem(STORAGE_KEY);
         CAMPOS.forEach((c) => { document.getElementById(`in_${c}`).value = ''; });
-        atualizarFolha();
+        renderizarTudo();
     }
 
     const hoje = new Date();
     document.getElementById('in_mes').value = String(hoje.getMonth());
     document.getElementById('in_ano').value = String(hoje.getFullYear());
     carregarSalvos();
-    atualizarFolha();
+    renderizarTudo();
 </script>
 </body>
 </html>

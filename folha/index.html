@@ -7,16 +7,13 @@
     <title>Folha de Frequência — Auxiliar Operacional</title>
     <link rel="stylesheet" href="../style.css">
     <style>
-        body {
-            background: #0b0e14;
-            color: #f3f4f6;
-        }
+        body { background: #0b0e14; color: #f3f4f6; }
         .form-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 10px;
         }
-        @media (max-width: 600px) {
+        @media (max-width: 640px) {
             .form-grid { grid-template-columns: 1fr; }
         }
         .actions-bar {
@@ -33,184 +30,128 @@
             border-radius: 10px;
         }
 
-        /* ================= FOLHA OFICIAL (IMPRESSÃO / PDF) ================= */
+        /* ================= FOLHA A4 — BASE PNG ORIGINAL ================= */
         .folha-a4 {
+            position: relative;
             width: 210mm;
-            min-height: 297mm;
+            height: 297mm;
             background: #fff;
             color: #000;
             margin: 0 auto;
-            padding: 8mm 10mm;
             box-sizing: border-box;
             font-family: Arial, Helvetica, sans-serif;
-            font-size: 9px;
-            line-height: 1.15;
-            box-shadow: 0 4px 18px rgba(0,0,0,0.45);
+            overflow: hidden;
+            box-shadow: 0 6px 24px rgba(0,0,0,0.5);
         }
-        .folha-header {
-            display: grid;
-            grid-template-columns: 28mm 1fr 24mm;
-            align-items: center;
-            border: 1.2px solid #000;
-            padding: 4px 6px;
-            margin-bottom: 4px;
-            text-align: center;
-        }
-        .folha-header .org-box {
-            font-weight: bold;
-            font-size: 10px;
-        }
-        .folha-header .org-box small {
-            display: block;
-            font-size: 8.5px;
-            font-weight: bold;
-            margin-top: 1px;
-        }
-        .folha-header .doc-title {
-            font-size: 11px;
-            font-weight: bold;
-            margin-top: 3px;
-            letter-spacing: 0.3px;
-        }
-        .folha-header .badge-side {
-            font-size: 8px;
-            font-weight: bold;
-            line-height: 1.2;
-        }
-        .info-table {
+        .folha-bg-overlay {
+            position: absolute;
+            inset: 0;
             width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 4px;
+            height: 100%;
+            object-fit: fill;
+            pointer-events: none;
+            z-index: 1;
         }
-        .info-table td {
-            border: 1px solid #000;
-            padding: 2px 4px;
-            vertical-align: top;
-        }
-        .field-label {
-            display: block;
-            font-size: 6.8px;
-            font-weight: bold;
-            text-transform: uppercase;
-            margin-bottom: 1px;
-        }
-        .field-val {
-            font-size: 9px;
-            font-weight: bold;
-            min-height: 10px;
-            text-transform: uppercase;
+        .folha-a4.sem-base .folha-bg-overlay {
+            display: none;
         }
 
-        .freq-table {
+        /* Camada de dados posicionada sobre o modelo original */
+        .camada-dados {
+            position: relative;
+            z-index: 2;
             width: 100%;
+            height: 100%;
+        }
+        .campo-txt {
+            position: absolute;
+            font-size: 7.4pt;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #000;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.1;
+        }
+
+        /* Cabeçalho superior (alinhado ao modelo SESDES/GCM) */
+        .pos-nome          { top: 34.5mm; left: 12mm; width: 102mm; }
+        .pos-telefone      { top: 34.5mm; left: 117mm; width: 42mm; }
+        .pos-cadastro      { top: 34.5mm; left: 162mm; width: 36mm; }
+        .pos-gerencia      { top: 43.2mm; left: 12mm; width: 64mm; }
+        .pos-lotacao       { top: 43.2mm; left: 79mm; width: 42mm; }
+        .pos-escala-posto  { top: 43.2mm; left: 124mm; width: 35mm; }
+        .pos-desc-lotacao  { top: 51.8mm; left: 12mm; width: 147mm; }
+        .pos-mes-ano       { top: 51.8mm; left: 162mm; width: 36mm; }
+        .pos-cargo         { top: 60.5mm; left: 12mm; width: 72mm; }
+        .pos-unid-servico  { top: 69.2mm; left: 12mm; width: 186mm; }
+
+        /* Grade diária (01 a 31) */
+        .grade-dias {
+            position: absolute;
+            top: 88.5mm;
+            left: 9.2mm;
+            width: 191.6mm;
             border-collapse: collapse;
-            margin-top: 4px;
+            table-layout: fixed;
         }
-        .freq-table th,
-        .freq-table td {
-            border: 1px solid #000;
+        .grade-dias tr {
+            height: 5.18mm;
+        }
+        .grade-dias td {
+            padding: 0;
             text-align: center;
-            padding: 1.6px 2px;
-            font-size: 8.2px;
+            vertical-align: middle;
+            font-size: 6.7pt;
+            font-weight: 700;
+            color: #000;
         }
-        .freq-table th {
-            font-size: 7px;
-            font-weight: bold;
-            background: #f2f2f2;
-        }
-        .freq-table tbody tr {
-            height: 6.45mm;
-        }
-        .freq-table tbody tr.plantao-row td {
-            background: #f7f7f7;
-            font-weight: bold;
-        }
-        .freq-table tbody tr.fds-row td.col-dia,
-        .freq-table tbody tr.fds-row td.col-sem {
-            background: #ececec;
-        }
-        .freq-table td input.cell-edit {
+        .col-dia     { width: 7.2mm; }
+        .col-sem     { width: 9.5mm; }
+        .col-semana  { width: 22.8mm; }
+        .col-entrada { width: 18.8mm; }
+        .col-saida   { width: 18.8mm; }
+        .col-noturno { width: 24.5mm; }
+        .col-rubrica { width: 89.2mm; }
+
+        .cel-inp {
             width: 100%;
+            height: 100%;
             border: 0;
             background: transparent;
             text-align: center;
             font-family: Arial, Helvetica, sans-serif;
-            font-size: 8.2px;
+            font-size: 6.7pt;
+            font-weight: 700;
             color: #000;
             padding: 0;
-            margin: 0;
             outline: none;
         }
-        .folha-declaracao {
-            border: 1px solid #000;
-            padding: 4px 6px;
-            margin-top: 4px;
-            font-size: 7.5px;
-            font-weight: bold;
-            text-align: center;
-        }
-        .folha-data {
-            text-align: right;
-            font-size: 8.5px;
-            font-weight: bold;
-            margin: 6px 2px 14px;
-            text-transform: uppercase;
-        }
-        .folha-assinaturas {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 24px;
-            margin-top: 16px;
-            padding: 0 12px;
-        }
-        .assinatura-box {
-            border-top: 1px solid #000;
-            padding-top: 3px;
-            text-align: center;
-            font-size: 8px;
-            font-weight: bold;
+
+        /* Rodapé */
+        .pos-desc-exercicio { top: 252.5mm; left: 12mm; width: 186mm; }
+        .pos-data-rodape    { top: 264.8mm; left: 105mm; width: 93mm; text-align: right; }
+
+        /* Fallback sem imagem base */
+        .folha-a4.sem-base .camada-dados {
+            padding: 8mm 9mm;
         }
 
-        /* ================= MODO IMPRESSÃO (EMITIR PDF) ================= */
-        @page {
-            size: A4 portrait;
-            margin: 0;
-        }
+        @page { size: A4 portrait; margin: 0; }
         @media print {
-            body {
-                background: #fff !important;
-                margin: 0 !important;
-                padding: 0 !important;
-            }
-            .container {
-                max-width: none !important;
-                width: 100% !important;
-                margin: 0 !important;
-                padding: 0 !important;
-            }
-            header,
-            .no-print {
-                display: none !important;
-            }
-            .preview-wrap {
-                margin: 0 !important;
-                padding: 0 !important;
-                background: #fff !important;
-                overflow: visible !important;
-                border-radius: 0 !important;
-            }
+            body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+            .container { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+            header, .no-print { display: none !important; }
+            .preview-wrap { margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: visible !important; }
             .folha-a4 {
                 width: 210mm !important;
-                min-height: 297mm !important;
+                height: 297mm !important;
                 box-shadow: none !important;
                 margin: 0 !important;
-                padding: 7mm 9mm !important;
                 page-break-after: avoid;
             }
-            .freq-table tbody tr.plantao-row td,
-            .freq-table th,
-            .freq-table tbody tr.fds-row td.col-dia,
-            .freq-table tbody tr.fds-row td.col-sem {
+            .folha-bg-overlay {
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
@@ -224,54 +165,45 @@
         <a href="../" class="btn-voltar">⬅ Voltar</a>
     </header>
 
-    <!-- CONTROLES E DADOS EDITÁVEIS -->
     <div class="card no-print">
-        <h3 style="margin-top:0; color:#60a5fa;">Configuração da Folha e Escala</h3>
+        <h3 style="margin-top:0; color:#60a5fa;">Preenchimento e Escala</h3>
 
         <div class="form-grid">
             <div class="form-group">
                 <label for="in_mes">Mês de Referência</label>
                 <select id="in_mes" onchange="atualizarFolha()">
-                    <option value="0">JANEIRO</option>
-                    <option value="1">FEVEREIRO</option>
-                    <option value="2">MARÇO</option>
-                    <option value="3">ABRIL</option>
-                    <option value="4">MAIO</option>
-                    <option value="5">JUNHO</option>
-                    <option value="6">JULHO</option>
-                    <option value="7">AGOSTO</option>
-                    <option value="8">SETEMBRO</option>
-                    <option value="9">OUTUBRO</option>
-                    <option value="10">NOVEMBRO</option>
-                    <option value="11" selected>DEZEMBRO</option>
+                    <option value="0">JANEIRO</option><option value="1">FEVEREIRO</option>
+                    <option value="2">MARÇO</option><option value="3">ABRIL</option>
+                    <option value="4">MAIO</option><option value="5">JUNHO</option>
+                    <option value="6">JULHO</option><option value="7">AGOSTO</option>
+                    <option value="8">SETEMBRO</option><option value="9">OUTUBRO</option>
+                    <option value="10">NOVEMBRO</option><option value="11" selected>DEZEMBRO</option>
                 </select>
             </div>
             <div class="form-group">
                 <label for="in_ano">Ano</label>
                 <input type="number" id="in_ano" min="2020" max="2040" value="2026" onchange="atualizarFolha()">
             </div>
-
             <div class="form-group">
-                <label for="in_escala_tipo">Tipo de Escala</label>
+                <label for="in_escala_tipo">Escala Salva / Padrão</label>
                 <select id="in_escala_tipo" onchange="atualizarFolha()">
                     <option value="24x72">24x72 (24h trabalho / 72h folga)</option>
                     <option value="12x60">12x60 (12h trabalho / 60h folga)</option>
                     <option value="24x96">24x96 (24h trabalho / 96h folga)</option>
                     <option value="12x36">12x36 (12h trabalho / 36h folga)</option>
-                    <option value="manual">Manual (não preencher automático)</option>
+                    <option value="manual">Manual</option>
                 </select>
             </div>
             <div class="form-group">
-                <label for="in_primeiro_plantao">Data de Referência (1º plantão da escala)</label>
+                <label for="in_primeiro_plantao">1º Plantão de Referência</label>
                 <input type="date" id="in_primeiro_plantao" value="2026-12-02" onchange="atualizarFolha()">
             </div>
-
             <div class="form-group">
-                <label for="in_hora_ent">Entrada Padrão</label>
+                <label for="in_hora_ent">Entrada</label>
                 <input type="text" id="in_hora_ent" value="07:00" onchange="atualizarFolha()">
             </div>
             <div class="form-group">
-                <label for="in_hora_sai">Saída Padrão</label>
+                <label for="in_hora_sai">Saída (dia seguinte)</label>
                 <input type="text" id="in_hora_sai" value="07:00" onchange="atualizarFolha()">
             </div>
         </div>
@@ -281,172 +213,80 @@
         <div class="form-grid">
             <div class="form-group">
                 <label for="in_nome">Nome do Servidor</label>
-                <input type="text" id="in_nome" placeholder="Nome completo" oninput="sincronizarCabecalho()">
+                <input type="text" id="in_nome" oninput="sincronizarCampos()">
             </div>
             <div class="form-group">
                 <label for="in_telefone">Telefone</label>
-                <input type="text" id="in_telefone" placeholder="(67) 9xxxx-xxxx" oninput="sincronizarCabecalho()">
+                <input type="text" id="in_telefone" oninput="sincronizarCampos()">
             </div>
             <div class="form-group">
                 <label for="in_cadastro">Cadastro / Vínculo</label>
-                <input type="text" id="in_cadastro" placeholder="Ex.: 123456/01" oninput="sincronizarCabecalho()">
+                <input type="text" id="in_cadastro" oninput="sincronizarCampos()">
             </div>
             <div class="form-group">
                 <label for="in_gerencia">Gerência Operacional</label>
-                <input type="text" id="in_gerencia" value="ANHANDUIZINHO" oninput="sincronizarCabecalho()">
+                <input type="text" id="in_gerencia" value="ANHANDUIZINHO" oninput="sincronizarCampos()">
             </div>
             <div class="form-group">
                 <label for="in_lotacao">Unidade de Lotação</label>
-                <input type="text" id="in_lotacao" value="0460100000" oninput="sincronizarCabecalho()">
+                <input type="text" id="in_lotacao" value="0460100000" oninput="sincronizarCampos()">
             </div>
             <div class="form-group">
                 <label for="in_escala_posto">Escala do Posto</label>
-                <input type="text" id="in_escala_posto" value="24X72" oninput="sincronizarCabecalho()">
+                <input type="text" id="in_escala_posto" value="24X72" oninput="sincronizarCampos()">
             </div>
             <div class="form-group">
                 <label for="in_desc_lotacao">Descrição da Unidade de Lotação</label>
-                <input type="text" id="in_desc_lotacao" value="0460100000 SECRETARIA ESPECIAL DE SEGURANÇA E DEFESA SOCIAL" oninput="sincronizarCabecalho()">
+                <input type="text" id="in_desc_lotacao" value="0460100000 SECRETARIA ESPECIAL DE SEGURANÇA E DEFESA SOCIAL" oninput="sincronizarCampos()">
             </div>
             <div class="form-group">
                 <label for="in_unidade_servico">Unidade de Serviço</label>
-                <input type="text" id="in_unidade_servico" placeholder="Ex.: EQUIPE ECO" oninput="sincronizarCabecalho()">
+                <input type="text" id="in_unidade_servico" oninput="sincronizarCampos()">
             </div>
             <div class="form-group">
                 <label for="in_cargo">Cargo</label>
-                <input type="text" id="in_cargo" value="GUARDA CIVIL METROPOLITANA" oninput="sincronizarCabecalho()">
+                <input type="text" id="in_cargo" value="GUARDA CIVIL METROPOLITANA" oninput="sincronizarCampos()">
             </div>
             <div class="form-group">
                 <label for="in_desc_exercicio">Descrição da Unidade de Exercício</label>
-                <input type="text" id="in_desc_exercicio" value="GUARDA CIVIL METROPOLITANA - ANHANDUIZINHO" oninput="sincronizarCabecalho()">
+                <input type="text" id="in_desc_exercicio" value="GUARDA CIVIL METROPOLITANA" oninput="sincronizarCampos()">
             </div>
         </div>
+
+        <label style="display:flex; align-items:center; gap:6px; margin-top:10px; font-weight:normal; cursor:pointer;">
+            <input type="checkbox" id="chk_usar_base" checked onchange="alternarBase()">
+            Usar modelo PNG original (<code>modelo-base.png</code>) na tela e no PDF
+        </label>
 
         <div class="actions-bar">
-            <button type="button" class="btn btn-primary" onclick="emitirPDF()">🖨️ Emitir / Salvar PDF</button>
+            <button type="button" class="btn btn-primary" onclick="emitirPDF()">🖨️ Emitir PDF</button>
             <button type="button" class="btn btn-secondary" onclick="atualizarFolha()">🔄 Reaplicar Escala</button>
-            <button type="button" class="btn btn-danger" onclick="limparDadosSalvos()">🗑️ Limpar Campos</button>
+            <button type="button" class="btn btn-danger" onclick="limparDados()">🗑️ Limpar</button>
         </div>
-        <small style="display:block; margin-top:8px; color:#9ca3af;">
-            Dica: na janela de impressão, escolha <b>Salvar como PDF</b>, papel <b>A4</b> e desmarque "Cabeçalhos e rodapés". Você também pode clicar diretamente nas células da folha abaixo para ajustar algum dia específico.
-        </small>
     </div>
 
-    <!-- VISUALIZAÇÃO FIEL / ÁREA DE IMPRESSÃO -->
     <div class="preview-wrap">
         <div class="folha-a4" id="folha_a4">
-            <div class="folha-header">
-                <div class="badge-side">
-                    GCM<br>
-                    GUARDA CIVIL<br>
-                    METROPOLITANA
-                </div>
-                <div class="org-box">
-                    PREFEITURA MUNICIPAL DE CAMPO GRANDE
-                    <small>SECRETARIA ESPECIAL DE SEGURANÇA E DEFESA SOCIAL</small>
-                    <div class="doc-title">FOLHA DE FREQUÊNCIA MENSAL</div>
-                </div>
-                <div class="badge-side">
-                    SESDES<br>
-                    CAMPO GRANDE<br>
-                    MS
-                </div>
-            </div>
+            <img src="modelo-base.png" alt="Modelo oficial da folha de frequência" class="folha-bg-overlay" onerror="document.getElementById('folha_a4').classList.add('sem-base')">
 
-            <table class="info-table">
-                <tr>
-                    <td style="width:52%;">
-                        <span class="field-label">Nome do Servidor</span>
-                        <div class="field-val" id="out_nome"></div>
-                    </td>
-                    <td style="width:24%;">
-                        <span class="field-label">Telefone</span>
-                        <div class="field-val" id="out_telefone"></div>
-                    </td>
-                    <td style="width:24%;">
-                        <span class="field-label">Cadastro/Vínculo</span>
-                        <div class="field-val" id="out_cadastro"></div>
-                    </td>
-                </tr>
-                <tr>
-                    <td>
-                        <span class="field-label">Gerência Operacional</span>
-                        <div class="field-val" id="out_gerencia"></div>
-                    </td>
-                    <td>
-                        <span class="field-label">Unidade de Lotação</span>
-                        <div class="field-val" id="out_lotacao"></div>
-                    </td>
-                    <td>
-                        <span class="field-label">Escala do Posto</span>
-                        <div class="field-val" id="out_escala_posto"></div>
-                    </td>
-                </tr>
-                <tr>
-                    <td colspan="2">
-                        <span class="field-label">Descrição da Unidade de Lotação</span>
-                        <div class="field-val" id="out_desc_lotacao"></div>
-                    </td>
-                    <td>
-                        <span class="field-label">Mês/Ano</span>
-                        <div class="field-val" id="out_mes_ano"></div>
-                    </td>
-                </tr>
-                <tr>
-                    <td>
-                        <span class="field-label">Cargo</span>
-                        <div class="field-val" id="out_cargo"></div>
-                    </td>
-                    <td>
-                        <span class="field-label">Sigla da Secretaria de Lotação</span>
-                        <div class="field-val">SESDES</div>
-                    </td>
-                    <td>
-                        <span class="field-label">Sigla da Secretaria de Exercício</span>
-                        <div class="field-val">SESDES</div>
-                    </td>
-                </tr>
-                <tr>
-                    <td colspan="3">
-                        <span class="field-label">Unidade de Serviço</span>
-                        <div class="field-val" id="out_unidade_servico"></div>
-                    </td>
-                </tr>
-            </table>
+            <div class="camada-dados">
+                <div class="campo-txt pos-nome" id="out_nome"></div>
+                <div class="campo-txt pos-telefone" id="out_telefone"></div>
+                <div class="campo-txt pos-cadastro" id="out_cadastro"></div>
+                <div class="campo-txt pos-gerencia" id="out_gerencia"></div>
+                <div class="campo-txt pos-lotacao" id="out_lotacao"></div>
+                <div class="campo-txt pos-escala-posto" id="out_escala_posto"></div>
+                <div class="campo-txt pos-desc-lotacao" id="out_desc_lotacao"></div>
+                <div class="campo-txt pos-mes-ano" id="out_mes_ano"></div>
+                <div class="campo-txt pos-cargo" id="out_cargo"></div>
+                <div class="campo-txt pos-unid-servico" id="out_unidade_servico"></div>
 
-            <table class="freq-table">
-                <thead>
-                    <tr>
-                        <th style="width:7%;">DIA</th>
-                        <th style="width:8%;">SEM.</th>
-                        <th style="width:14%;">ESCALA<br>ENTRADA</th>
-                        <th style="width:14%;">DE TRABALHO<br>SAÍDA</th>
-                        <th style="width:17%;">HORAS NOTURNAS<br>19h às 07h</th>
-                        <th style="width:40%;">RUBRICA DO SERVIDOR</th>
-                    </tr>
-                </thead>
-                <tbody id="tbody_dias"></tbody>
-            </table>
+                <table class="grade-dias">
+                    <tbody id="tbody_dias"></tbody>
+                </table>
 
-            <table class="info-table" style="margin-top:4px;">
-                <tr>
-                    <td>
-                        <span class="field-label">Descrição da Unidade de Exercício</span>
-                        <div class="field-val" id="out_desc_exercicio"></div>
-                    </td>
-                </tr>
-            </table>
-
-            <div class="folha-declaracao">
-                ASSUMIMOS INTEIRA RESPONSABILIDADE SOBRE A VERACIDADE DAS INFORMAÇÕES AQUI EXPRESSAS, SOB AS PENAS DA LEI.
-            </div>
-
-            <div class="folha-data" id="out_data_rodape">
-                CAMPO GRANDE, 31 DE DEZEMBRO DE 2026.
-            </div>
-
-            <div class="folha-assinaturas">
-                <div class="assinatura-box">ASSINATURA DO SERVIDOR</div>
-                <div class="assinatura-box">CHEFIA IMEDIATA/CARIMBO</div>
+                <div class="campo-txt pos-desc-exercicio" id="out_desc_exercicio"></div>
+                <div class="campo-txt pos-data-rodape" id="out_data_rodape"></div>
             </div>
         </div>
     </div>
@@ -455,80 +295,53 @@
 <script src="../config.js"></script>
 <script src="../auth.js"></script>
 <script>
-    if (typeof exigirLogin === 'function') {
-        exigirLogin('../login/');
+    if (typeof exigirLogin === 'function') exigirLogin('../login/');
+
+    const STORAGE_KEY = 'auxiliar_folha_frequencia_v3';
+    const MESES = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+    const DIAS_SEMANA = ['DOM','SEG','TER','QUA','QUI','SEX','SAB'];
+    const CAMPOS = ['nome','telefone','cadastro','gerencia','lotacao','escala_posto','desc_lotacao','unidade_servico','cargo','desc_exercicio'];
+
+    function alternarBase() {
+        const ativo = document.getElementById('chk_usar_base').checked;
+        document.getElementById('folha_a4').classList.toggle('sem-base', !ativo);
     }
 
-    const STORAGE_KEY = 'auxiliar_folha_frequencia_v1';
-    const MESES = [
-        'JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO',
-        'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'
-    ];
-    const DIAS_SEMANA = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
-
-    const CAMPOS_TEXTO = [
-        'nome', 'telefone', 'cadastro', 'gerencia', 'lotacao',
-        'escala_posto', 'desc_lotacao', 'unidade_servico',
-        'cargo', 'desc_exercicio'
-    ];
-
-    function carregarPreferencias() {
+    function carregarSalvos() {
         try {
-            const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-            CAMPOS_TEXTO.forEach((campo) => {
-                if (saved[campo] !== undefined) {
-                    const el = document.getElementById(`in_${campo}`);
-                    if (el) el.value = saved[campo];
-                }
-            });
-            if (saved.escala_tipo) document.getElementById('in_escala_tipo').value = saved.escala_tipo;
-            if (saved.primeiro_plantao) document.getElementById('in_primeiro_plantao').value = saved.primeiro_plantao;
-            if (saved.hora_ent) document.getElementById('in_hora_ent').value = saved.hora_ent;
-            if (saved.hora_sai) document.getElementById('in_hora_sai').value = saved.hora_sai;
-        } catch {
-            // ignora JSON inválido
-        }
+            const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+            CAMPOS.forEach((c) => { if (s[c] !== undefined) document.getElementById(`in_${c}`).value = s[c]; });
+            if (s.escala_tipo) document.getElementById('in_escala_tipo').value = s.escala_tipo;
+            if (s.primeiro_plantao) document.getElementById('in_primeiro_plantao').value = s.primeiro_plantao;
+            if (s.hora_ent) document.getElementById('in_hora_ent').value = s.hora_ent;
+            if (s.hora_sai) document.getElementById('in_hora_sai').value = s.hora_sai;
+        } catch {}
     }
 
-    function salvarPreferencias() {
+    function salvarLocal() {
         const obj = {
             escala_tipo: document.getElementById('in_escala_tipo').value,
             primeiro_plantao: document.getElementById('in_primeiro_plantao').value,
             hora_ent: document.getElementById('in_hora_ent').value,
             hora_sai: document.getElementById('in_hora_sai').value
         };
-        CAMPOS_TEXTO.forEach((campo) => {
-            obj[campo] = document.getElementById(`in_${campo}`).value;
-        });
+        CAMPOS.forEach((c) => { obj[c] = document.getElementById(`in_${c}`).value; });
         localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
     }
 
-    function sincronizarCabecalho() {
-        CAMPOS_TEXTO.forEach((campo) => {
-            const inEl = document.getElementById(`in_${campo}`);
-            const outEl = document.getElementById(`out_${campo}`);
-            if (inEl && outEl) outEl.textContent = inEl.value.trim().toUpperCase();
+    function sincronizarCampos() {
+        CAMPOS.forEach((c) => {
+            document.getElementById(`out_${c}`).textContent = document.getElementById(`in_${c}`).value.trim().toUpperCase();
         });
-        salvarPreferencias();
+        salvarLocal();
     }
 
-    function ehDiaDePlantao(dataAtual, dataRef, tipo) {
-        if (tipo === 'manual' || !dataRef) return false;
-        const diffDias = Math.round((dataAtual.getTime() - dataRef.getTime()) / 86400000);
-        if (diffDias < 0) return false;
-
-        switch (tipo) {
-            case '24x72': return diffDias % 4 === 0;
-            case '12x60': return diffDias % 3 === 0;
-            case '24x96': return diffDias % 5 === 0;
-            case '12x36': return diffDias % 2 === 0;
-            default: return false;
-        }
-    }
-
-    function calcularHorasNoturnas(tipo) {
-        if (tipo === '24x72' || tipo === '24x96') return '12h';
-        return '';
+    function ehPlantao(dt, ref, tipo) {
+        if (!ref || tipo === 'manual') return false;
+        const diff = Math.round((dt.getTime() - ref.getTime()) / 86400000);
+        if (diff < 0) return false;
+        const ciclos = { '24x72': 4, '12x60': 3, '24x96': 5, '12x36': 2 };
+        return ciclos[tipo] ? (diff % ciclos[tipo] === 0) : false;
     }
 
     function atualizarFolha() {
@@ -536,69 +349,78 @@
         const ano = parseInt(document.getElementById('in_ano').value, 10) || new Date().getFullYear();
         const tipo = document.getElementById('in_escala_tipo').value;
         const refStr = document.getElementById('in_primeiro_plantao').value;
-        const horaEnt = document.getElementById('in_hora_ent').value.trim();
-        const horaSai = document.getElementById('in_hora_sai').value.trim();
+        const ent = document.getElementById('in_hora_ent').value.trim();
+        const sai = document.getElementById('in_hora_sai').value.trim();
 
-        let dataRef = null;
+        let ref = null;
         if (refStr) {
-            const [ry, rm, rd] = refStr.split('-').map(Number);
-            dataRef = new Date(ry, rm - 1, rd);
+            const [y, m, d] = refStr.split('-').map(Number);
+            ref = new Date(y, m - 1, d);
         }
 
         const totalDias = new Date(ano, mes + 1, 0).getDate();
         document.getElementById('out_mes_ano').textContent = `${MESES[mes]}/${ano}`;
-        document.getElementById('out_data_rodape').textContent =
-            `CAMPO GRANDE, ${String(totalDias).padStart(2, '0')} DE ${MESES[mes]} DE ${ano}.`;
+        document.getElementById('out_data_rodape').textContent = `CAMPO GRANDE, ${String(totalDias).padStart(2,'0')} DE ${MESES[mes]} DE ${ano}.`;
 
-        const tbody = document.getElementById('tbody_dias');
-        const rows = [];
+        // Mapeia entrada no dia D e saída no dia D+1 (para escalas de 24h)
+        const entradasPorDia = new Map();
+        const saidasPorDia = new Map();
+        const noturnoPorDia = new Map();
 
         for (let dia = 1; dia <= totalDias; dia++) {
             const dt = new Date(ano, mes, dia);
+            if (!ehPlantao(dt, ref, tipo)) continue;
+
+            entradasPorDia.set(dia, ent);
+            if (tipo === '24x72' || tipo === '24x96') {
+                saidasPorDia.set(dia + 1, sai);
+                noturnoPorDia.set(dia, '12h');
+            } else {
+                saidasPorDia.set(dia, sai);
+            }
+        }
+
+        const html = [];
+        for (let dia = 1; dia <= totalDias; dia++) {
+            const dt = new Date(ano, mes, dia);
             const sem = DIAS_SEMANA[dt.getDay()];
-            const fds = dt.getDay() === 0 || dt.getDay() === 6;
-            const plantao = ehDiaDePlantao(dt, dataRef, tipo);
+            const valEnt = entradasPorDia.get(dia) || '';
+            const valSai = saidasPorDia.get(dia) || '';
+            const valNot = noturnoPorDia.get(dia) || '';
 
-            const valEnt = plantao ? horaEnt : '';
-            const valSai = plantao ? horaSai : '';
-            const valNot = plantao ? calcularHorasNoturnas(tipo) : '';
-
-            rows.push(`
-                <tr class="${plantao ? 'plantao-row' : ''} ${fds ? 'fds-row' : ''}">
-                    <td class="col-dia">${String(dia).padStart(2, '0')}</td>
+            html.push(`
+                <tr>
+                    <td class="col-dia">${String(dia).padStart(2,'0')}</td>
                     <td class="col-sem">${sem}</td>
-                    <td><input type="text" class="cell-edit" value="${valEnt}"></td>
-                    <td><input type="text" class="cell-edit" value="${valSai}"></td>
-                    <td><input type="text" class="cell-edit" value="${valNot}"></td>
-                    <td></td>
+                    <td class="col-semana"></td>
+                    <td class="col-entrada"><input class="cel-inp" value="${valEnt}"></td>
+                    <td class="col-saida"><input class="cel-inp" value="${valSai}"></td>
+                    <td class="col-noturno"><input class="cel-inp" value="${valNot}"></td>
+                    <td class="col-rubrica"></td>
                 </tr>
             `);
         }
 
-        tbody.innerHTML = rows.join('');
-        sincronizarCabecalho();
+        document.getElementById('tbody_dias').innerHTML = html.join('');
+        sincronizarCampos();
     }
 
     function emitirPDF() {
-        sincronizarCabecalho();
+        sincronizarCampos();
         window.print();
     }
 
-    function limparDadosSalvos() {
-        if (!confirm('Limpar todos os campos salvos da folha de frequência?')) return;
+    function limparDados() {
+        if (!confirm('Limpar os campos da folha?')) return;
         localStorage.removeItem(STORAGE_KEY);
-        CAMPOS_TEXTO.forEach((campo) => {
-            const el = document.getElementById(`in_${campo}`);
-            if (el) el.value = '';
-        });
+        CAMPOS.forEach((c) => { document.getElementById(`in_${c}`).value = ''; });
         atualizarFolha();
     }
 
-    // Inicia no mês/ano atual e aplica preferências salvas
     const hoje = new Date();
     document.getElementById('in_mes').value = String(hoje.getMonth());
     document.getElementById('in_ano').value = String(hoje.getFullYear());
-    carregarPreferencias();
+    carregarSalvos();
     atualizarFolha();
 </script>
 </body>

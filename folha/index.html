@@ -30,7 +30,7 @@
             border-radius: 10px;
         }
 
-        /* ================= FOLHA A4 — BASE PNG ORIGINAL ================= */
+        /* ================= FOLHA A4 (1 PÁGINA) ================= */
         .folha-a4 {
             position: relative;
             width: 210mm;
@@ -56,7 +56,6 @@
             display: none;
         }
 
-        /* Camada de dados posicionada sobre o modelo original */
         .camada-dados {
             position: relative;
             z-index: 2;
@@ -65,47 +64,56 @@
         }
         .campo-txt {
             position: absolute;
-            font-size: 7.4pt;
+            font-size: 7.2pt;
             font-weight: 700;
             text-transform: uppercase;
             color: #000;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            line-height: 1.1;
+            line-height: 1.15;
+            background: #fff;
+            padding: 0 1mm;
+        }
+        .folha-a4.sem-base .campo-txt {
+            background: transparent;
         }
 
-        /* Cabeçalho superior (alinhado ao modelo SESDES/GCM) */
-        .pos-nome          { top: 34.5mm; left: 12mm; width: 102mm; }
-        .pos-telefone      { top: 34.5mm; left: 117mm; width: 42mm; }
-        .pos-cadastro      { top: 34.5mm; left: 162mm; width: 36mm; }
-        .pos-gerencia      { top: 43.2mm; left: 12mm; width: 64mm; }
-        .pos-lotacao       { top: 43.2mm; left: 79mm; width: 42mm; }
-        .pos-escala-posto  { top: 43.2mm; left: 124mm; width: 35mm; }
-        .pos-desc-lotacao  { top: 51.8mm; left: 12mm; width: 147mm; }
-        .pos-mes-ano       { top: 51.8mm; left: 162mm; width: 36mm; }
-        .pos-cargo         { top: 60.5mm; left: 12mm; width: 72mm; }
-        .pos-unid-servico  { top: 69.2mm; left: 12mm; width: 186mm; }
+        /* Cabeçalho (valores variáveis) */
+        .pos-nome          { top: 35.2mm; left: 11.5mm; width: 103mm; }
+        .pos-telefone      { top: 35.2mm; left: 118mm;  width: 40mm; }
+        .pos-cadastro      { top: 35.2mm; left: 161mm;  width: 37mm; }
+        .pos-gerencia      { top: 43.8mm; left: 11.5mm; width: 64mm; }
+        .pos-lotacao       { top: 43.8mm; left: 78.5mm; width: 42mm; }
+        .pos-escala-posto  { top: 43.8mm; left: 123.5mm; width: 35mm; }
+        .pos-desc-lotacao  { top: 52.4mm; left: 11.5mm; width: 147mm; }
+        .pos-mes-ano       { top: 52.4mm; left: 161mm;  width: 37mm; }
+        .pos-cargo         { top: 61.0mm; left: 11.5mm; width: 72mm; }
+        .pos-unid-servico  { top: 69.6mm; left: 11.5mm; width: 186.5mm; }
 
-        /* Grade diária (01 a 31) */
+        /* Grade diária ajustada para 31 linhas caberem dentro da área útil */
         .grade-dias {
             position: absolute;
-            top: 88.5mm;
+            top: 88.2mm;
             left: 9.2mm;
             width: 191.6mm;
+            height: 156.5mm;
             border-collapse: collapse;
             table-layout: fixed;
         }
         .grade-dias tr {
-            height: 5.18mm;
+            height: 5.04mm;
         }
         .grade-dias td {
             padding: 0;
             text-align: center;
             vertical-align: middle;
-            font-size: 6.7pt;
+            font-size: 6.5pt;
             font-weight: 700;
             color: #000;
+        }
+        .folha-a4:not(.sem-base) .grade-dias td.cel-turno {
+            background: rgba(255, 255, 255, 0.92);
         }
         .col-dia     { width: 7.2mm; }
         .col-sem     { width: 9.5mm; }
@@ -122,7 +130,7 @@
             background: transparent;
             text-align: center;
             font-family: Arial, Helvetica, sans-serif;
-            font-size: 6.7pt;
+            font-size: 6.5pt;
             font-weight: 700;
             color: #000;
             padding: 0;
@@ -130,12 +138,28 @@
         }
 
         /* Rodapé */
-        .pos-desc-exercicio { top: 252.5mm; left: 12mm; width: 186mm; }
-        .pos-data-rodape    { top: 264.8mm; left: 105mm; width: 93mm; text-align: right; }
+        .pos-desc-exercicio { top: 251.2mm; left: 11.5mm; width: 186.5mm; }
+        .pos-data-rodape    { top: 263.8mm; left: 104mm;  width: 94mm; text-align: right; }
 
-        /* Fallback sem imagem base */
+        /* Modo grade limpa caso o PNG não esteja disponível */
         .folha-a4.sem-base .camada-dados {
-            padding: 8mm 9mm;
+            padding: 7mm 8mm;
+        }
+        .folha-a4.sem-base .campo-txt {
+            position: static;
+            width: auto !important;
+            text-align: left !important;
+            margin-bottom: 2px;
+        }
+        .folha-a4.sem-base .grade-dias {
+            position: static;
+            width: 100%;
+            height: auto;
+            border: 1px solid #000;
+            margin: 6px 0;
+        }
+        .folha-a4.sem-base .grade-dias td {
+            border: 0.7px solid #000;
         }
 
         @page { size: A4 portrait; margin: 0; }
@@ -149,7 +173,9 @@
                 height: 297mm !important;
                 box-shadow: none !important;
                 margin: 0 !important;
+                page-break-before: avoid;
                 page-break-after: avoid;
+                break-inside: avoid;
             }
             .folha-bg-overlay {
                 -webkit-print-color-adjust: exact;
@@ -297,7 +323,7 @@
 <script>
     if (typeof exigirLogin === 'function') exigirLogin('../login/');
 
-    const STORAGE_KEY = 'auxiliar_folha_frequencia_v3';
+    const STORAGE_KEY = 'auxiliar_folha_frequencia_v4';
     const MESES = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
     const DIAS_SEMANA = ['DOM','SEG','TER','QUA','QUI','SEX','SAB'];
     const CAMPOS = ['nome','telefone','cadastro','gerencia','lotacao','escala_posto','desc_lotacao','unidade_servico','cargo','desc_exercicio'];
@@ -362,10 +388,9 @@
         document.getElementById('out_mes_ano').textContent = `${MESES[mes]}/${ano}`;
         document.getElementById('out_data_rodape').textContent = `CAMPO GRANDE, ${String(totalDias).padStart(2,'0')} DE ${MESES[mes]} DE ${ano}.`;
 
-        // Mapeia entrada no dia D e saída no dia D+1 (para escalas de 24h)
+        // Entrada no dia D; saída no dia D+1 para escalas de 24h; horas noturnas vazias por padrão
         const entradasPorDia = new Map();
         const saidasPorDia = new Map();
-        const noturnoPorDia = new Map();
 
         for (let dia = 1; dia <= totalDias; dia++) {
             const dt = new Date(ano, mes, dia);
@@ -373,8 +398,9 @@
 
             entradasPorDia.set(dia, ent);
             if (tipo === '24x72' || tipo === '24x96') {
-                saidasPorDia.set(dia + 1, sai);
-                noturnoPorDia.set(dia, '12h');
+                if (dia + 1 <= totalDias) {
+                    saidasPorDia.set(dia + 1, sai);
+                }
             } else {
                 saidasPorDia.set(dia, sai);
             }
@@ -386,16 +412,15 @@
             const sem = DIAS_SEMANA[dt.getDay()];
             const valEnt = entradasPorDia.get(dia) || '';
             const valSai = saidasPorDia.get(dia) || '';
-            const valNot = noturnoPorDia.get(dia) || '';
 
             html.push(`
                 <tr>
                     <td class="col-dia">${String(dia).padStart(2,'0')}</td>
                     <td class="col-sem">${sem}</td>
                     <td class="col-semana"></td>
-                    <td class="col-entrada"><input class="cel-inp" value="${valEnt}"></td>
-                    <td class="col-saida"><input class="cel-inp" value="${valSai}"></td>
-                    <td class="col-noturno"><input class="cel-inp" value="${valNot}"></td>
+                    <td class="col-entrada cel-turno"><input class="cel-inp" value="${valEnt}"></td>
+                    <td class="col-saida cel-turno"><input class="cel-inp" value="${valSai}"></td>
+                    <td class="col-noturno cel-turno"><input class="cel-inp" value=""></td>
                     <td class="col-rubrica"></td>
                 </tr>
             `);

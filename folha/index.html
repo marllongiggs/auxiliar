@@ -309,7 +309,7 @@
     <div class="page">
       <div class="header">
         <div class="header-left">
-          <img id="img_brasao_prefeitura" src="../assets/brasao-prefeitura-cg.png" alt="Brasão Prefeitura Municipal de Campo Grande">
+          <img id="img_brasao_prefeitura" src="./brasao-prefeitura-cg.png" alt="Brasão Prefeitura Municipal de Campo Grande">
         </div>
         <div class="header-center">
           <h1>PREFEITURA MUNICIPAL DE CAMPO GRANDE</h1>
@@ -317,7 +317,7 @@
           <h3>FOLHA DE FREQUÊNCIA MENSAL</h3>
         </div>
         <div class="header-right">
-          <img id="img_brasao_gcm" src="../assets/brasao-gcm.png" alt="Brasão GCM - Guarda Civil Metropolitana">
+          <img id="img_brasao_gcm" src="./brasao-gcm.png" alt="Brasão GCM - Guarda Civil Metropolitana">
         </div>
       </div>
 
@@ -420,15 +420,15 @@
   function configurarBrasoes() {
     const candidatos = {
       img_brasao_prefeitura: [
+        './brasao-prefeitura-cg.png',
         '../assets/brasao-prefeitura-cg.png',
         '../assets/brasao-cg.png',
-        '../img/brasao-prefeitura-cg.png',
-        '../brasao-prefeitura-cg.png'
+        '../img/brasao-prefeitura-cg.png'
       ],
       img_brasao_gcm: [
+        './brasao-gcm.png',
         '../assets/brasao-gcm.png',
-        '../img/brasao-gcm.png',
-        '../brasao-gcm.png'
+        '../img/brasao-gcm.png'
       ]
     };
 
@@ -449,7 +449,7 @@
       img.addEventListener('load', () => {
         img.style.visibility = 'visible';
       });
-      tentarProximo();
+      img.src = urls[idx++];
     });
   }
 

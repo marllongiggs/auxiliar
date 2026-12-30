@@ -158,20 +158,20 @@
             </div>
         </div>
 
-        <details style="margin-top:10px;">
-            <summary style="cursor:pointer; color:#93c5fd; font-size:0.85rem;">Calibração fina da grade (se precisar ajustar milímetros)</summary>
+        <details open style="margin-top:10px;">
+            <summary style="cursor:pointer; color:#93c5fd; font-size:0.85rem;">Calibração da grade (ajuste fino se necessário)</summary>
             <div class="calib-grid">
                 <div class="form-group">
                     <label for="cal_top">Topo da grade (%)</label>
-                    <input type="number" step="0.1" id="cal_top" value="30.2" oninput="renderizarTudo()">
+                    <input type="number" step="0.1" id="cal_top" value="34.4" oninput="renderizarTudo()">
                 </div>
                 <div class="form-group">
                     <label for="cal_height">Altura total da grade (%)</label>
-                    <input type="number" step="0.1" id="cal_height" value="53.5" oninput="renderizarTudo()">
+                    <input type="number" step="0.1" id="cal_height" value="48.0" oninput="renderizarTudo()">
                 </div>
                 <div class="form-group">
                     <label for="cal_font">Tamanho fonte (px)</label>
-                    <input type="number" step="0.5" id="cal_font" value="11.5" oninput="renderizarTudo()">
+                    <input type="number" step="0.5" id="cal_font" value="10" oninput="renderizarTudo()">
                 </div>
             </div>
         </details>
@@ -194,31 +194,27 @@
 <script>
     if (typeof exigirLogin === 'function') exigirLogin('../login/');
 
-    const STORAGE_KEY = 'auxiliar_folha_frequencia_v5';
+    const STORAGE_KEY = 'auxiliar_folha_frequencia_v6';
     const MESES = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
-    const DIAS_SEMANA = ['DOM','SEG','TER','QUA','QUI','SEX','SAB'];
     const CAMPOS = ['nome','telefone','cadastro','gerencia','lotacao','escala_posto','desc_lotacao','unidade_servico','cargo','desc_exercicio'];
 
-    // Coordenadas percentuais calibradas para o modelo A4 SESDES/GCM
+    // Coordenadas percentuais calibradas para a linha de resposta (sem cobrir rótulos)
     const COORDS = {
-        nome:          { x: 0.055, y: 0.119, w: 0.49,  h: 0.018 },
-        telefone:      { x: 0.558, y: 0.119, w: 0.19,  h: 0.018 },
-        cadastro:      { x: 0.762, y: 0.119, w: 0.18,  h: 0.018 },
-        gerencia:      { x: 0.055, y: 0.148, w: 0.30,  h: 0.018 },
-        lotacao:       { x: 0.375, y: 0.148, w: 0.20,  h: 0.018 },
-        escala_posto:  { x: 0.588, y: 0.148, w: 0.165, h: 0.018 },
-        desc_lotacao:  { x: 0.055, y: 0.177, w: 0.695, h: 0.018 },
-        mes_ano:       { x: 0.762, y: 0.177, w: 0.18,  h: 0.018 },
-        cargo:         { x: 0.055, y: 0.206, w: 0.34,  h: 0.018 },
-        unidade_servico:{x: 0.055, y: 0.235, w: 0.885, h: 0.018 },
-        desc_exercicio:{ x: 0.055, y: 0.848, w: 0.885, h: 0.018 },
-        data_rodape:   { x: 0.48,  y: 0.892, w: 0.46,  h: 0.020, align: 'right' },
+        nome:            { x: 0.145, y: 0.125, w: 0.395, h: 0.012 },
+        telefone:        { x: 0.565, y: 0.125, w: 0.175, h: 0.012 },
+        cadastro:        { x: 0.762, y: 0.125, w: 0.155, h: 0.012 },
+        gerencia:        { x: 0.145, y: 0.154, w: 0.245, h: 0.012 },
+        lotacao:         { x: 0.415, y: 0.154, w: 0.155, h: 0.012 },
+        escala_posto:    { x: 0.595, y: 0.154, w: 0.145, h: 0.012 },
+        mes_ano:         { x: 0.762, y: 0.183, w: 0.155, h: 0.012 },
+        desc_lotacao:    { x: 0.145, y: 0.183, w: 0.595, h: 0.012 },
+        cargo:           { x: 0.145, y: 0.212, w: 0.245, h: 0.012 },
+        unidade_servico: { x: 0.145, y: 0.241, w: 0.770, h: 0.012 },
+        desc_exercicio:  { x: 0.145, y: 0.858, w: 0.770, h: 0.012 },
+        data_rodape:     { x: 0.550, y: 0.903, w: 0.370, h: 0.014, align: 'right' },
 
-        col_dia:       { x: 0.046, w: 0.034 },
-        col_sem:       { x: 0.082, w: 0.046 },
-        col_entrada:   { x: 0.244, w: 0.088 },
-        col_saida:     { x: 0.334, w: 0.088 },
-        col_noturno:   { x: 0.425, w: 0.115 }
+        col_entrada:     { x: 0.246, w: 0.086 },
+        col_saida:       { x: 0.335, w: 0.086 }
     };
 
     const canvas = document.getElementById('canvas_folha');
@@ -271,7 +267,7 @@
     }
 
     function desenharCampo(cfg, texto, fontPx) {
-        if (!texto) return;
+        if (!cfg || !texto) return;
         const x = cfg.x * canvas.width;
         const y = cfg.y * canvas.height;
         const w = cfg.w * canvas.width;
@@ -281,7 +277,7 @@
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(x, y, w, h);
         ctx.beginPath();
-        ctx.rect(x + 2, y, w - 4, h);
+        ctx.rect(x + 1, y, w - 2, h);
         ctx.clip();
 
         ctx.fillStyle = '#000000';
@@ -289,24 +285,22 @@
         ctx.textBaseline = 'middle';
         if (cfg.align === 'right') {
             ctx.textAlign = 'right';
-            ctx.fillText(texto, x + w - 4, y + h / 2);
+            ctx.fillText(texto, x + w - 2, y + h / 2);
         } else {
             ctx.textAlign = 'left';
-            ctx.fillText(texto, x + 4, y + h / 2);
+            ctx.fillText(texto, x + 2, y + h / 2);
         }
         ctx.restore();
     }
 
-    function desenharCelula(xFrac, wFrac, yPx, hPx, texto, fontPx, limparFundo = true) {
+    function desenharCelula(xFrac, wFrac, yPx, hPx, texto, fontPx) {
         if (!texto) return;
         const x = xFrac * canvas.width;
         const w = wFrac * canvas.width;
 
         ctx.save();
-        if (limparFundo) {
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(x + 1, yPx + 1, w - 2, hPx - 2);
-        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 2, yPx + 2, w - 4, hPx - 4);
         ctx.fillStyle = '#000000';
         ctx.font = `700 ${fontPx}px Arial, Helvetica, sans-serif`;
         ctx.textAlign = 'center';
@@ -331,7 +325,7 @@
         const refStr = document.getElementById('in_primeiro_plantao').value;
         const ent = document.getElementById('in_hora_ent').value.trim();
         const sai = document.getElementById('in_hora_sai').value.trim();
-        const fontPx = parseFloat(document.getElementById('cal_font').value) || 11.5;
+        const fontPx = parseFloat(document.getElementById('cal_font').value) || 10;
 
         let ref = null;
         if (refStr) {
@@ -362,23 +356,17 @@
             }
         }
 
-        const topPx = (parseFloat(document.getElementById('cal_top').value) || 30.2) / 100 * canvas.height;
-        const altTotalPx = (parseFloat(document.getElementById('cal_height').value) || 53.5) / 100 * canvas.height;
+        const topPx = (parseFloat(document.getElementById('cal_top').value) || 34.4) / 100 * canvas.height;
+        const altTotalPx = (parseFloat(document.getElementById('cal_height').value) || 48.0) / 100 * canvas.height;
         const altLinha = altTotalPx / 31;
 
         for (let dia = 1; dia <= totalDias; dia++) {
-            const dt = new Date(ano, mes, dia);
-            const sem = DIAS_SEMANA[dt.getDay()];
             const yPx = topPx + (dia - 1) * altLinha;
-
-            desenharCelula(COORDS.col_dia.x, COORDS.col_dia.w, yPx, altLinha, String(dia).padStart(2,'0'), fontPx - 1, false);
-            desenharCelula(COORDS.col_sem.x, COORDS.col_sem.w, yPx, altLinha, sem, fontPx - 1.5, false);
-
             if (entradas.has(dia)) {
-                desenharCelula(COORDS.col_entrada.x, COORDS.col_entrada.w, yPx, altLinha, entradas.get(dia), fontPx - 0.5, true);
+                desenharCelula(COORDS.col_entrada.x, COORDS.col_entrada.w, yPx, altLinha, entradas.get(dia), fontPx - 1);
             }
             if (saidas.has(dia)) {
-                desenharCelula(COORDS.col_saida.x, COORDS.col_saida.w, yPx, altLinha, saidas.get(dia), fontPx - 0.5, true);
+                desenharCelula(COORDS.col_saida.x, COORDS.col_saida.w, yPx, altLinha, saidas.get(dia), fontPx - 1);
             }
         }
     }

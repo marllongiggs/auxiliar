@@ -3,369 +3,546 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Folha de Frequência Mensal - Dezembro/2026</title>
+<meta name="theme-color" content="#0b0e14">
+<title>Folha de Frequência Mensal</title>
+<link rel="stylesheet" href="../style.css">
 <style>
-  @page {
-    size: A4;
-    margin: 8mm;
+  body { background: #0b0e14; color: #f3f4f6; }
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
+  @media (max-width: 640px) {
+    .form-grid { grid-template-columns: 1fr; }
   }
-  body {
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 9.5px;
-    background: #fff;
-    color: #000;
-    line-height: 1.15;
+  .actions-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
   }
+  .preview-wrap {
+    margin-top: 16px;
+    overflow-x: auto;
+    background: #1f2937;
+    padding: 12px;
+    border-radius: 10px;
+  }
+
+  /* Layout base da folha (1 página A4 exata) */
   .page {
     width: 210mm;
-    max-width: 100%;
+    height: 297mm;
     margin: 0 auto;
     padding: 6mm 8mm;
     border: 1px solid #000;
     position: relative;
+    background: #fff;
+    color: #000;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 9.5px;
+    line-height: 1.15;
+    box-sizing: border-box;
+    overflow: hidden;
   }
-  /* Header */
   .header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     border-bottom: 2px solid #000;
-    padding-bottom: 4px;
-    margin-bottom: 4px;
+    padding-bottom: 3px;
+    margin-bottom: 3px;
   }
-  .header-left img,
-  .header-right img {
-    width: 64px;
-    height: 64px;
+  .header-left img, .header-right img {
+    width: 58px;
+    height: 58px;
     object-fit: contain;
+    display: block;
   }
   .header-center {
     flex: 1;
     text-align: center;
-    padding: 0 8px;
+    padding: 0 6px;
   }
-  .header-center h1 {
-    font-size: 12.5px;
-    font-weight: bold;
-    letter-spacing: 0.5px;
-    margin-bottom: 2px;
-  }
-  .header-center h2 {
-    font-size: 10.5px;
-    font-weight: bold;
-    margin-bottom: 2px;
-  }
-  .header-center h3 {
-    font-size: 13.5px;
-    font-weight: bold;
-    text-transform: uppercase;
-    margin-top: 3px;
-  }
-  /* Top info table */
-  .info-table {
+  .header-center h1 { font-size: 12px; font-weight: bold; letter-spacing: 0.4px; margin: 0 0 1px; }
+  .header-center h2 { font-size: 10px; font-weight: bold; margin: 0 0 1px; }
+  .header-center h3 { font-size: 12.5px; font-weight: bold; text-transform: uppercase; margin: 2px 0 0; }
+
+  .info-table, .lotacao-table, .exercicio-table, .freq-table {
     width: 100%;
     border-collapse: collapse;
-    margin-bottom: 2px;
+    table-layout: fixed;
   }
-  .info-table td, .info-table th {
+  .info-table, .lotacao-table, .exercicio-table { margin-bottom: 2px; }
+  .info-table td, .lotacao-table td, .exercicio-table td, .freq-table th, .freq-table td {
     border: 1px solid #000;
-    padding: 2.5px 4px;
+    padding: 2px 3px;
     vertical-align: middle;
   }
-  .info-table .label {
-    font-size: 7.5px;
+  .info-table .label, .lotacao-table .label, .exercicio-table .label {
+    font-size: 7px;
     font-weight: bold;
     background: #f5f5f5;
     text-align: center;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .info-table .value {
-    font-size: 9.5px;
+    font-size: 9px;
     font-weight: bold;
     text-align: left;
-    min-height: 16px;
+    height: 17px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .info-table .cargo {
-    font-size: 10px;
-    font-weight: bold;
-    text-align: center;
-  }
-  /* Lotacao row */
-  .lotacao-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 2px;
-  }
-  .lotacao-table td {
-    border: 1px solid #000;
-    padding: 2px 3px;
-    vertical-align: middle;
-  }
-  .lotacao-table .label {
-    font-size: 7px;
-    font-weight: bold;
-    background: #f5f5f5;
-    text-align: center;
-  }
-  .lotacao-table .value {
-    font-size: 8.5px;
+  .info-table .cargo { font-size: 9px; font-weight: bold; text-align: center; }
+  .lotacao-table .value, .exercicio-table .value {
+    font-size: 8.2px;
     text-align: center;
     font-weight: bold;
-  }
-  .lotacao-table .digits {
-    letter-spacing: 2px;
-    font-family: monospace;
-    font-size: 10.5px;
-  }
-  /* Exercicio row */
-  .exercicio-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 4px;
-  }
-  .exercicio-table td {
-    border: 1px solid #000;
-    padding: 2px 3px;
     height: 16px;
-    font-size: 8.5px;
-    font-weight: bold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .exercicio-table .label {
-    font-size: 7px;
-    font-weight: bold;
-    background: #f5f5f5;
-    text-align: center;
-  }
-  /* Main frequency table */
-  .freq-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 5px;
-  }
-  .freq-table th, .freq-table td {
-    border: 1px solid #000;
-    padding: 1px 2px;
-    text-align: center;
-    vertical-align: middle;
-  }
+  .lotacao-table .digits { letter-spacing: 1.5px; font-family: monospace; font-size: 9.5px; }
+
+  .freq-table { margin-top: 3px; margin-bottom: 5px; }
   .freq-table thead th {
-    font-size: 7.5px;
+    font-size: 7.2px;
     font-weight: bold;
     background: #e8e8e8;
+    text-align: center;
     height: 20px;
+    line-height: 1.05;
   }
-  .freq-table .dia-header {
-    width: 28px;
-  }
-  .freq-table .semana-header {
-    width: 34px;
-  }
-  .freq-table .escala-header {
-    width: auto;
-  }
-  .freq-table .horas-header {
-    width: 90px;
-  }
-  .freq-table .rubrica-header {
-    width: 140px;
-  }
+  .freq-table .dia-header { width: 34px; }
+  .freq-table .semana-header { width: 38px; }
+  .freq-table .entrada, .freq-table .saida { width: 58px; }
+  .freq-table .horas-header { width: 82px; }
+  .freq-table .rubrica-header { width: auto; }
   .freq-table tbody td {
-    height: 14.5px;
-    font-size: 8.5px;
+    height: 15.2px;
+    font-size: 8.3px;
+    text-align: center;
+    padding: 0 2px;
   }
-  .freq-table .dia {
+  .freq-table .dia { font-weight: bold; background: #f9f9f9; }
+  .freq-table .semana { font-size: 7.6px; }
+  .cel-edit {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    text-align: center;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 8.2px;
     font-weight: bold;
-    background: #f9f9f9;
+    color: #000;
+    outline: none;
+    padding: 0;
   }
-  .freq-table .semana {
-    font-size: 7.5px;
-  }
-  .freq-table .entrada, .freq-table .saida {
-    width: 55px;
-  }
-  /* Footer note */
+
   .footer-note {
     text-align: center;
     font-size: 7.5px;
     font-weight: bold;
-    margin: 6px 0 3px;
+    margin: 5px 0 3px;
     text-transform: uppercase;
   }
   .footer-date {
     text-align: center;
-    font-size: 10.5px;
+    font-size: 9.8px;
     font-weight: bold;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
   }
-  /* Signature area */
   .signatures {
     display: flex;
     justify-content: space-between;
-    margin-top: 14px;
-    padding: 0 20px;
+    margin-top: 12px;
+    padding: 0 18px;
   }
-  .sig-box {
-    width: 45%;
-    text-align: center;
-  }
+  .sig-box { width: 45%; text-align: center; }
   .sig-line {
     border-top: 1px solid #000;
-    margin-top: 28px;
+    margin-top: 26px;
     padding-top: 3px;
-    font-size: 8.5px;
+    font-size: 8.2px;
     font-weight: bold;
   }
-  /* Print styles */
+
+  @page { size: A4 portrait; margin: 0; }
   @media print {
-    body { margin: 0; }
+    body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+    .container { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+    header, .no-print { display: none !important; }
+    .preview-wrap { margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: visible !important; }
     .page {
-      border: none;
-      width: 100%;
-      min-height: auto;
-      padding: 4mm;
-      page-break-inside: avoid;
+      border: none !important;
+      width: 210mm !important;
+      height: 297mm !important;
+      padding: 6mm 8mm !important;
+      page-break-before: avoid;
+      page-break-after: avoid;
       break-inside: avoid;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
   }
 </style>
 </head>
 <body>
-  <div class="page">
-    <!-- Header with logos -->
-    <div class="header">
-      <div class="header-left">
-        <img src="data:image/png;base64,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" alt="GCM - Guarda Civil Metropolitana">
+<div class="container">
+  <header>
+    <h1>📄 Folha de Frequência</h1>
+    <a href="../" class="btn-voltar">⬅ Voltar</a>
+  </header>
+
+  <div class="card no-print">
+    <h3 style="margin-top:0; color:#60a5fa;">Preenchimento e Escala</h3>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="in_mes">Mês de Referência</label>
+        <select id="in_mes" onchange="atualizarFolha()">
+          <option value="0">JANEIRO</option><option value="1">FEVEREIRO</option>
+          <option value="2">MARÇO</option><option value="3">ABRIL</option>
+          <option value="4">MAIO</option><option value="5">JUNHO</option>
+          <option value="6">JULHO</option><option value="7">AGOSTO</option>
+          <option value="8">SETEMBRO</option><option value="9">OUTUBRO</option>
+          <option value="10">NOVEMBRO</option><option value="11" selected>DEZEMBRO</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="in_ano">Ano</label>
+        <input type="number" id="in_ano" min="2020" max="2040" value="2026" onchange="atualizarFolha()">
+      </div>
+      <div class="form-group">
+        <label for="in_escala_tipo">Escala</label>
+        <select id="in_escala_tipo" onchange="atualizarFolha()">
+          <option value="24x72">24x72 (24h trabalho / 72h folga)</option>
+          <option value="12x60">12x60 (12h trabalho / 60h folga)</option>
+          <option value="24x96">24x96 (24h trabalho / 96h folga)</option>
+          <option value="12x36">12x36 (12h trabalho / 36h folga)</option>
+          <option value="manual">Manual</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="in_primeiro_plantao">1º Plantão de Referência</label>
+        <input type="date" id="in_primeiro_plantao" value="2026-12-02" onchange="atualizarFolha()">
+      </div>
+      <div class="form-group">
+        <label for="in_hora_ent">Entrada</label>
+        <input type="text" id="in_hora_ent" value="07:00" onchange="atualizarFolha()">
+      </div>
+      <div class="form-group">
+        <label for="in_hora_sai">Saída (dia seguinte em 24h)</label>
+        <input type="text" id="in_hora_sai" value="07:00" onchange="atualizarFolha()">
       </div>
     </div>
 
-    <!-- Nome / Telefone / Cadastro -->
-    <table class="info-table">
-      <tr>
-        <td class="label" style="width:45%">NOME DO SERVIDOR</td>
-        <td class="label" style="width:25%">TELEFONE</td>
-        <td class="label" style="width:30%">CADASTRO/VÍNCULO</td>
-      </tr>
-      <tr>
-        <td class="value" style="height:20px;">MARLLON CARMO COSTA EVANGELISTA</td>
-        <td class="value"></td>
-        <td class="value"></td>
-      </tr>
-    </table>
+    <hr style="border-color:rgba(255,255,255,0.08); margin:12px 0;">
 
-    <!-- Cargo / Gerência / Escala / Mês -->
-    <table class="info-table">
-      <tr>
-        <td class="label" style="width:28%">CARGO</td>
-        <td class="label" style="width:28%">GERÊNCIA OPERACIONAL</td>
-        <td class="label" style="width:22%">ESCALA DO POSTO</td>
-        <td class="label" style="width:22%">MÊS/ANO</td>
-      </tr>
-      <tr>
-        <td class="cargo">GUARDA CIVIL METROPOLITANA</td>
-        <td class="value" style="text-align:center;">ANHANDUIZINHO / EQUIPE ECO</td>
-        <td class="value" style="text-align:center;">24/72</td>
-        <td class="value" style="text-align:center; font-size:11px;">DEZEMBRO/2026</td>
-      </tr>
-    </table>
-
-    <!-- Lotação -->
-    <table class="lotacao-table">
-      <tr>
-        <td class="label" style="width:18%">SIGLA DA SECRETARIA DE LOTAÇÃO</td>
-        <td class="label" style="width:28%">UNIDADE DE LOTAÇÃO</td>
-        <td class="label" style="width:54%">DESCRIÇÃO DA UNIDADE DE LOTAÇÃO</td>
-      </tr>
-      <tr>
-        <td class="value">SESDES</td>
-        <td class="value digits">0 4 6 0 1 0 0 0 0 0</td>
-        <td class="value" style="text-align:left; padding-left:6px;">SECRETARIA ESPECIAL DE SEGURANÇA E DEFESA SOCIAL</td>
-      </tr>
-    </table>
-
-    <!-- Exercício -->
-    <table class="exercicio-table">
-      <tr>
-        <td class="label" style="width:22%">SIGLA DA SECRETARIA DE EXERCÍCIO</td>
-        <td class="label" style="width:28%">UNIDADE DE SERVIÇO</td>
-        <td class="label" style="width:50%">DESCRIÇÃO DA UNIDADE DE EXERCÍCIO</td>
-      </tr>
-      <tr>
-        <td style="text-align:center;">SESDES</td>
-        <td style="text-align:center;">GCM - ANHANDUIZINHO</td>
-        <td style="padding-left:6px;">REGIÃO ANHANDUIZINHO - EQUIPE ECO</td>
-      </tr>
-    </table>
-
-    <!-- Main frequency table -->
-    <table class="freq-table">
-      <thead>
-        <tr>
-          <th rowspan="2" class="dia-header">DIA<br>MÊS</th>
-          <th rowspan="2" class="semana-header">SE<br>MA<br>NA</th>
-          <th colspan="2" class="escala-header">ESCALA DE TRABALHO</th>
-          <th rowspan="2" class="horas-header">HORAS<br>NOTURNAS<br>19h às 07h</th>
-          <th rowspan="2" class="rubrica-header">RUBRICA DO SERVIDOR</th>
-        </tr>
-        <tr>
-          <th class="entrada">ENTRADA</th>
-          <th class="saida">SAÍDA</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr><td class="dia">01</td><td class="semana">TER</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">02</td><td class="semana">QUA</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">03</td><td class="semana">QUI</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">04</td><td class="semana">SEX</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">05</td><td class="semana">SÁB</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">06</td><td class="semana">DOM</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">07</td><td class="semana">SEG</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">08</td><td class="semana">TER</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">09</td><td class="semana">QUA</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">10</td><td class="semana">QUI</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">11</td><td class="semana">SEX</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">12</td><td class="semana">SÁB</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">13</td><td class="semana">DOM</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">14</td><td class="semana">SEG</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">15</td><td class="semana">TER</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">16</td><td class="semana">QUA</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">17</td><td class="semana">QUI</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">18</td><td class="semana">SEX</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">19</td><td class="semana">SÁB</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">20</td><td class="semana">DOM</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">21</td><td class="semana">SEG</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">22</td><td class="semana">TER</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">23</td><td class="semana">QUA</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">24</td><td class="semana">QUI</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">25</td><td class="semana">SEX</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">26</td><td class="semana">SÁB</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">27</td><td class="semana">DOM</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">28</td><td class="semana">SEG</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">29</td><td class="semana">TER</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">30</td><td class="semana">QUA</td><td></td><td></td><td></td><td></td></tr>
-        <tr><td class="dia">31</td><td class="semana">QUI</td><td></td><td></td><td></td><td></td></tr>
-      </tbody>
-    </table>
-
-    <div class="footer-note">
-      ASSUMO INTEIRA RESPONSABILIDADE SOBRE A VERACIDADE DAS INFORMAÇÕES AQUI EXPRESSAS, SOB AS PENAS DA LEI.
-    </div>
-    <div class="footer-date">
-      CAMPO GRANDE, 31 DE DEZEMBRO DE 2026.
-    </div>
-
-    <div class="signatures">
-      <div class="sig-box">
-        <div class="sig-line">ASSINATURA DO SERVIDOR</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="in_nome">Nome do Servidor</label>
+        <input type="text" id="in_nome" oninput="sincronizarCampos()">
       </div>
-      <div class="sig-box">
-        <div class="sig-line">CHEFIA IMEDIATA/CARIMBO</div>
+      <div class="form-group">
+        <label for="in_telefone">Telefone</label>
+        <input type="text" id="in_telefone" oninput="sincronizarCampos()">
+      </div>
+      <div class="form-group">
+        <label for="in_cadastro">Cadastro / Vínculo</label>
+        <input type="text" id="in_cadastro" oninput="sincronizarCampos()">
+      </div>
+      <div class="form-group">
+        <label for="in_cargo">Cargo</label>
+        <input type="text" id="in_cargo" value="GUARDA CIVIL METROPOLITANA" oninput="sincronizarCampos()">
+      </div>
+      <div class="form-group">
+        <label for="in_gerencia">Gerência Operacional</label>
+        <input type="text" id="in_gerencia" value="ANHANDUIZINHO" oninput="sincronizarCampos()">
+      </div>
+      <div class="form-group">
+        <label for="in_escala_posto">Escala do Posto</label>
+        <input type="text" id="in_escala_posto" value="24X72" oninput="sincronizarCampos()">
+      </div>
+      <div class="form-group">
+        <label for="in_sigla_lotacao">Sigla Lotação</label>
+        <input type="text" id="in_sigla_lotacao" value="SESDES" oninput="sincronizarCampos()">
+      </div>
+      <div class="form-group">
+        <label for="in_lotacao">Unidade de Lotação</label>
+        <input type="text" id="in_lotacao" value="0460100000" oninput="sincronizarCampos()">
+      </div>
+      <div class="form-group">
+        <label for="in_desc_lotacao">Descrição Unidade de Lotação</label>
+        <input type="text" id="in_desc_lotacao" value="SECRETARIA ESPECIAL DE SEGURANÇA E DEFESA SOCIAL" oninput="sincronizarCampos()">
+      </div>
+      <div class="form-group">
+        <label for="in_sigla_exercicio">Sigla Exercício</label>
+        <input type="text" id="in_sigla_exercicio" value="SESDES" oninput="sincronizarCampos()">
+      </div>
+      <div class="form-group">
+        <label for="in_unidade_servico">Unidade de Serviço</label>
+        <input type="text" id="in_unidade_servico" oninput="sincronizarCampos()">
+      </div>
+      <div class="form-group">
+        <label for="in_desc_exercicio">Descrição Unidade de Exercício</label>
+        <input type="text" id="in_desc_exercicio" value="GUARDA CIVIL METROPOLITANA" oninput="sincronizarCampos()">
+      </div>
+    </div>
+
+    <div class="actions-bar">
+      <button type="button" class="btn btn-primary" onclick="emitirPDF()">🖨️ Emitir PDF</button>
+      <button type="button" class="btn btn-secondary" onclick="atualizarFolha()">🔄 Reaplicar Escala</button>
+      <button type="button" class="btn btn-danger" onclick="limparDados()">🗑️ Limpar</button>
+    </div>
+  </div>
+
+  <div class="preview-wrap">
+    <div class="page">
+      <div class="header">
+        <div class="header-left">
+          <img src="data:image/png;base64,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" alt="Brasão Prefeitura Municipal de Campo Grande">
+        </div>
+        <div class="header-center">
+          <h1>PREFEITURA MUNICIPAL DE CAMPO GRANDE</h1>
+          <h2>SECRETARIA ESPECIAL DE SEGURANÇA E DEFESA SOCIAL</h2>
+          <h3>FOLHA DE FREQUÊNCIA MENSAL</h3>
+        </div>
+        <div class="header-right">
+          <img src="data:image/png;base64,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" alt="Brasão">
+        </div>
+        <div class="header-center">
+          <h1>PREFEITURA MUNICIPAL DE CAMPO GRANDE</h1>
+          <h2>SECRETARIA ESPECIAL DE SEGURANÇA E DEFESA SOCIAL</h2>
+          <h3>FOLHA DE FREQUÊNCIA MENSAL</h3>
+        </div>
+        <div class="header-right">
+          <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAACl10lEQVR4nOy9dZhkZ5U/fs4r18rbu8cnI0lmIhNX4gnxQAgkhCWQZIHFF1kCCbbY4rAkuAS3EHfi7jaZjFvPtHeX17VXzu+P6p4EvhthWXaH38PnqaemuqbkrXvPPe+RzzkHiQj+gX/gvwL7v17AP7Dz4h/C8Q+8KP4hHP/Ai+IfwvEPvCj+IRz/wIviH8LxD7wo/iEc/8CL4h/C8Q+8KPD/egH/wP8q/qKYp2i/2kIKgGglEgC1ZUYDSwEsAAC5YCUwY2lSkwKe0ViIrBZMIWgGQuqMI5oIGigg6xCABSAAy4HAADQBLEJxRhan/7O9AAAAQAZWUhnIAGUAAgtMARADQEAAglSAFdoDCzGAcgAAGEy6sF2oQYg2lJ/8I28lhX1eB9gDPfMslhR0hZABkJysr40EAm3AcQEBmLFgLRgLjIAzkNwCWGAEAAbAtJc0/fXtW/uQMkgFGGz/AANgBBACcODcMLQMOGhGxsaMEsalso4iKTggADda8gaAJirO/Oo/B+Lf9lr9Sz9/xyrxz7cYnDkewAAw0QAArsw4Ai2JJDa+50SQcEAPXMEBCAkQiAgICBEAEZCAkAEEADSzrh2S05ZBDcABEAkAXEALINpfzBEAQWtgYBkiAlBi0WNJK0QgzzGMygJbcXnbxnuvLbKqCZOJ23/fPWefQtZhUkvJA2QpAFlgUoIlFcbS8QEsWEAkRJw+/0QIiLBDEhAIX3BAZiSjfTgIEMHA9AVIQGQtEoj2kTSQmpRzEMxDQEJm7PTrGGsfbfZ3pK2xrTmI2hqCYfsvJECNQAQIwIFYihaJSY3Yvq44aROD6yMCGiBjmCRAO3PiAYgjMCBBNC0JyAFYCgAzBxZhx1FHBEALwrSfBoOgkSwaQCsQJBCCActVaiOXh8Cr2NhUHlk5uu4BR0/mZZzPSavi1EIcYWyybvce2b69c3P3AdFrMR+RA9wx2uS5AwAABGgICNBiW2gtAjFgkHA0f37ynv9TADjGANhp4QFCYAQIFtEysACGtGfAaiRkCNYk6HBtFecOA0mGASEyfDHx+F/QHH/RtjLz6raAAxECgCG0AIDECdqXFrXYBFiWhy7QAM1hUGPQ0QG2C2wGUgDXgsMMAwBgkACoGSnhQA6AAwTECAj+7EIE2HHwiVkEAGJEmFowBFaABJI6QTAoGKA/AWYEzOTkU7dPrX8wYM2uDk+4UnZ3pZFysk6rMiQFxOVIJ87EeOwXdpm7x9Gw+CDgXQ3lAC/k0JvZNNu/FgAByQIYsAQMNPvz1cHzRwc5IJuWXwTkQKhTIxwOliC1IBhwCzyBtAk2AqGBWWAcwAPME/mp5owBZ/RiIrCzCodu/2RDTBMYAiTgCBLs9AWisI7U8CCF+vDIyutHtjw6b/d9Hb5Ltn9P9EvALbh9hD4hEgEhzYgBAZj2wRUgkDiQAGLPbzJtlYEagNDK9uVLaAjAoCJIARSStqhtWuNjD4QTz01tWpXBuOBa5rrA/e0Nu2lK3//0Ri+XE7ax15L+A/bdVTaGk6kRY4wyHs8u8Pr3zgws58WFwLsBPEBOJAmFJbTTokIAwIC43XHsCAAAZxTh9J9ooa0R20snqxMuOdgYIAHUFLXAJGFzQ722Rte3NivRnHkHZeccAt4Ca7xYCODgEr2Yi7hTCwcxDRhbIAIkcAEkUttMgzhJAr8C5fu3PXt9ZejOxfOyoyORZbNjnSXhLznwAKd3X6AOoAAoC5QBcED6llkLmkARaAcMgJi2bYE/fwVjAiwFMAQekAPtPR00YBPsFLAqwESrvnXl43dlxtd3CUIDnR29stjXbInLfnZjkplv8rusHm6t3zx8xAErXDvVm6vvudAevmeBWtuFjibHWyrNMtFZNaVlr3svsCyQBMwBZAl9g64FYQEtAAdwNfyJ6kCYMY8IAIBZwywCIRCCBkjARgAxqDLwyCblqfXrx9duZGKb9Ac5r6jIU9HiZUe8HzoPBC2jIJciZP/+hEMBsLZwRAaIQAB5RqNAZGjQEiYEsKW64ceD666fO0vkpK+gVKk2eYaHyWQURaC7spk5uf4lOs0Ue/cQ+QFgBeB5AAeAAUMDTZSCSDBwALnWVggGQJYSRG1tahhxYGBjATHoeji6ulXfrEaeTMOtYOpeVoDyevqXjJXVhsHm4CRftTmsqdJ406+Ebqg9AOEy8mU40GO7cuW5Pc1F/WZuh53X6UlSqlppxjhBPSn5sxbvAZDtXrQviBLwPKFP6BAxIBeNzxgDBDu9/RFrKw8G1hJBzLCGqgVogKXJ1GBrcjOwyDS318c3pmnZY6zolkBWg1xNBsrGzvigC5mDBl51IYiemBdjDHIg2YsYHTu5cKSAiQEi8ICkJLRaMWqCjEE3t6387eT6P3R28M783E99/KpG5H3+K5+qxZsAx/MeZeJqY2q80YpIOJb5XqYYp16UBvMX75dfsh9YFzIeMAZxApaBHwAXYDQkCRmFGQ+YgcYg2GZ5cO32DU8L0yi5ZKK6Y6GQybrFUpqQs3C/y6+888k1o+DNnWjlto8Zazus8Zh1BQrJScWVTFYCN/XG6EC/t2xJPsNHerJTKxYH83rQtRFGLAx1tdbygy4n6Fi3abzUv8u8pfs4ffNB+sA9sAKAgSuBMTDTGyLEISACYwAJNEdG1q6cHN0aSOOJWLVG0UaeozqKjnTIGB1rN9PZPzYxOjQ0uHjx/Jxw122oyI59Fhz6BsjtG9oej/kvZpH+HQiHBUHwMds23CPgU5Bsqa69YmzjvR09XcBKT62iX/5+7UjZK3SVmo0tZ5x8kEin+oPxI4/ci0MzVFNhOAFohBDGsDCkJBaSBaRRME5gMhkvm8tZwTmQDpNqvWEtgCUhU5U2XBddXzAAxn0hizKYs2FDZbgcDw9WnpiKajYTGX+0AhqKSmfIOIK4a0GQYRC7nm7FEZM5Jj2lNefN7o50Xn/aW6z2diSz8maBx3p7u12EsFkjawxAlJgoZallhA4KThi7jpsvFpnvaa3SZisJo1QlCAyAjFKcrCeZ6yFnmqs4Vwg4Q3TcNEqrzVYivFYqK60g1QFp3V8M5/aGaOqbttast3TeQe/I9RxGrAPw/yzO8VcKR2pBIrloABWAqIIcqW+4tfzcd/JBxoi90N/jgg9f/vQ20TFnWTPWvVm/gEqqmjEbDY03GxMXvvXEk07YN02mwFSYbeV9x3eFiWJWqYFOms2y1k3GjSXLGCeDRE420yllBjK5ONWenw0VxuRp3vXzK+5YtbHVPXfvRsRaqbNucLzUPUtbWW8YYH6aoOv4AMSBOGhEnaqm62csOVHLOk6AqD039dx62NgyMOAdtHxWL4262CTd2n1pX3eJB66S3ABaIKE0kYlrUxvTNERkrutyzrW2CNz3fc/zGBfAHJA5sDpJImO0my3Wm2psslWuoZMZAF7UIvPs1om77t9UqeLSXeac+qrubnxsyUDs5DOb11Z49sC5J3yQcDGg92In739ECF70ZP83hcMQABHTANaCQBJoAIkARyBaufrBXwbRk719B15zY/L7mzZOOAPNfK4KCXIXG7qL+SwJE48ZRsymTDc7A0pakwU/PWjv+b0dTCdTgiUOT5ct22XW7C5DLcCEMbAEYJng2TCkNc9tLLe0to7jljZumtq4tWJFUbF8JQIl/WoYacMDnWdGIjAA7npenFrDmEIwiJYz4IwhA4tgrAMkCBgZRgZsKhyGDNA2ekphf4+TRhMrdu8ita0jE3cXoJR3rU4ZYD7rFPIgwZIlay0iWgucSQIWhSpNUmIytoIYSw3VmolmOXT6Nm+vbh1Djf1bh+NtIw0QGQU5x82oxtgeA9XXH+H2ZzfP6dBc5jZvaXUuPTW31zsASoACgNO0Nw0ICATIdk7hsC1ABHIABBFYBLKp4HWIn33qys93+lPBwPwb725d/quxTOeB25pMewQyZEDMOMJKIDDcEhACARgOFskyUAxSBgrBMNAcU4IUUDMwjGvOGWcMERkyRIHADBcgJDJXax6nTGthyNEgCYUFhsSE9ZhlM/FLIrTEyDJrOBEDAmBgmeUMJJLDSAAhEgBqRItMW6aJRQhaoJUUOljfZX5h18U9vjTWxILxfEZLWi2YYQw5Z9NRVOREHtgMUtZgNsQsCb9cie+5/8lqHTTlDHgKshqyth3tsRLBIChJqUeTmDzy7guWzuvcMr/TLw+OMuqjgaM79zwLcC7JUkgJR2QgpeVIAPxvJRbTJ/svFI6ZzW/alWub6cAIgCeAU1Pr7uV6tJT3ROfCpzfdj7mBVBSYsIG0ykSCkIgBMYvTwXMAAOAWOAAYcJ9fFhAHhWSACNBw034nICIyYowBQJQo4ByZsAaVRgTBuUskgHg7+kHADQICMmhHrth0AofIEgAQJwsEiBzBArQjoIDIEAlQEKAB1l6ppYKF4tqt4cbt20g3BafZswYWzu2Y1bkHR40IIIgDWbDScX2vszqln3pi43Pr1rBCCbjHZaFS7ZROSZFvQVhwLQgCBsCJBGKEhEAyhUKha/nKrfVarTqrp6erH0fWDEfwaOeyw4AyKUnuOAB/4izvVNixraSADIC3A9UAltS6bRuurm69s+S0SsXe391T//X1o4bvVan7IlNUtia44pYRuYYxyxSSfUmdSBwtkAEgQOIIBBYstfNqiAiIBiQhm05qIANgCIywndwB2/4EICSGhIza70PblhTWzo0gEiFjABYRpyP3IBA4IiMEiwm2A51gOaQMIilTybXWIVjrcB9VlhEnNO1UABOEDLQBqx0EFxgaXk+NQuZx7huShoRFRoDtewBgVjDQSMQIGKRAQwsHqq89bsCJtu7e5xR9OzQxUTNzdzn4LUH/QanxQPicRDtqurNtKzOagxxAmo5/E6Ctot08sfrKni4hnJ6b7q7+8Ldr3I6D4jRrHYdJw7TmREgOkSQ0FjWH/zryvGNhMB1OAwJEYESWgOwOI4wYtx4RIwDGAflMoKid3gEAAMs0EiECWAbAAXg7qgnA0HJCIEACg6CBGURLbe1CgNRO0ABrR3wRidCi1EYqmyIowMARwEU2thkEbsgCWkAbxS1LqR94TtYzxlhtIe1ypGMsIpPKaGAIBIAGwLS/H5kCKwm5wbbZ1r91RPz0l5vf8U9HbSuvdHtbc+dmVq56rjX6UJDvA7HIYZLQAtMEgOC88jP3v4DnfSpC0hADMMlSpPGND/x2Vr6SzfXf8Mfh310fMm+/ZtIVpU6Qz4TRZOBbSAitAOQExjLDDOBLUoeIGBEjRCBmkLUtMAAwQACEgJIhg3ZCdzplS9M5PIB2bo4YgJ2JrE5ngxCA/jTli2BhWiW14/QWUc2k3jUAIXEAbkGAcAARQBOlCrQ2zLRtRAQLDAB5psgZKFQpacsUcvTdTgXcWKUUcemTVYC2vbp2jhbAADhEghAMAsO8hUxM/je+c8PZp3U5fNsiW1u6qGP1pgeUu6h/l8VgEBkBjy0g7LTCAWgspAQgWAImVlODPFcD3Xnf/Y8qOj5WHegUpS/qjVqQQZi2CtuZOaD2iX5JjUVtxUvtnYK3OQEWLYAlJEbWYpMDIWJbjIAQmURgQIwQ0KJFB4CQCMkAGiSDqBHBMjatgNAAEKIAYkjOtApFgxgjixAMswwQCDkAJ/CI+YDSWNFeDAfNMQYERCQUQI4FaQ0zlhNLmUAuuVEMLDhBkCZRolIhEQAYIE5zT8yMjuQWrWUEJOtNlS+WJHZtGRncbV4SR1P5XAZtPZ4aVn2Rk22rVPM3PMn/Xcxc60hAQCAseGCLYPtyvSsslLRO/u2j5+22XDp8ilQ16zMyKQIopdoZ+ul3w8vaU0iEM5oDyQASEGmrYkZp4CLYBmcVwDGACcErglURGp5MBcRkQrSJZACaI7mu4xutJQPJU52WBW+SHvecRpJsE2KKYdl3FSPtCdfE1mGCg+KsiTDuezXJamk4HHghYM1i09rIkrGkgWnuplqXPVN1zaRQYzwZd0xFppGbskB7gco4iccSsNQy2IxVhVjEHT2Tf0YgAeSAdYFcIgkAAIZBCtgIMnEUbVq+rGPffQakE+U750yOt4Jsz8AuuzqZPAC8gN2yc+H5jQCBcfARPDIumL5Z+58/XOmqhGnfQPXt/zxQ8tdl+GhS29bXmdOpYdyx7YQqWARg9IpMKQTANv2BLKko7zOPKROXua1mvNgTDc9p+m6LzFQu0EZNFbKUJpOBY3o7vDScAmMDxx/ZNlQqZLRqxOFkMY9gysU8xa3h2f2eoErWTeL6CCQ11ZzKudbGU8I26pMbc17kYJVRvb/HnRhb4zlRqcT9AJK4KoXNZalR3VrKxRRvtOHajswEV+sW9KcBG/NgyoGmS6FHkQMxYsxYjBgjJogpoAZsU384kGxvKICEYDlYQWlGhkxvXDw/2X/voL8QL1o4v1wVIcwtzT7QK+4CTAIDQAYg8UXoYf+HeEFWFsBwUoDMgNSAaQX0/VtW/7wy+sDsWQsfX93zncvXtGiX8ZoIuvsj1eQI3PhAgtBaHuEMAebFvqjtCiG1bQdCShzHRmE1XxCHHLx3rT5RzLpz5swqFEojo+Pd3QNjYxMbNmyZNWveddffWCp1NFspiX5jmOSGTJ1htGy3+X29JcYo1ckBBx40OjLieQ5p2rJ1iKOLxO974H5kNG9uf39/p4FUJYnnZC1a4cn1g0MbtpQ562OYRzLaTCxf3lUIIGMczhPLEsd1twxOOGLWxg0tS3kLjFhqmVJtXxhmUv3AgRhCm4rACdAyzcgysAwUYuiwybndjbNPnE+1pw/c3a0Nb66puaX5r+ra/WQDc5F1MC4BLaCxAAz/tjbHf9dbsQAMGBiBqAVPOSArOWbf+fuI5PohUWu8asXCrYMD1/xxYk7vbqMtZYWDqJApZoEBouGWvfS3ThM8GBACMVCuYxHCjKuOOnTFHXddfcB+K151yLEMpHRkT0d/sVCY3d9z5BEHf/uyy9777nMHZs/65je+3UjCJCGjo0JWnHjC8ZXyyH333Pbtyy5zXM91gmRXLYiDVd4x7Be//MENN1393ve988tf/vLCQxdef901l//kl2mqtU41S0cnx6vN2tD2KUtaxVEucCarU6Vsz0P33fmZiy4VrhkaW9vT37n6x7+cO3/Wuk0brOEWRdtxQssZEKEBNNOkjh1HELFtYhNTaDUDI63hpn7gXr3h5KMHLC44jWpgimzOIV3LX5skfW6m1yBYNGgRyUHY6TaWGVFKARgAb1hspsA0ZFXqlISEcLC+8ebaM39wuuIWX/Thz9xTt0safE5IDEXCLTIrERihmmGRTX/sjA3y/IN2fAKBGGgOMYOwkGNnve7UTRuePuGEwzkjq7u1FgSGCbA2RWE1ad8X99x7jzZpkqg77llFlnd2FPfec/dmbeqYIw7be+89GTLGhLVAVgYiR5QaqDFZb4Yjv/rtT+bNne/Kjm994+eX/+hKR2a0aVabZT8f/PQ3v3z0yfUq7XB4p0lbvltZsc+sY445Km11C1drmmSOuvHmWwuFxf+2d/bRarFqe25x6+L21sbXnnbaGVdceSUAdHV2nT4zNDW35vUX9nR322azVCoODQ2dODl8/rnnn3/e+a1WI52OO443ODQ6Pj7heV6j2dzc3fva175ucnL68SefPXfOXN+XlmVZsTjnnHPOuWGYYRzD2M5t55x1VqvZeu655/bu268153xxLptfvnL161/7+pe/+MXNm9f6vl+tVubn5i3L6uzsHB4ePjMzWyrVXNfZtGnTVVdd1dfXNxqN9fX1bdu2tbOz84orrrjhxivf+Y53nD49dOrUqYsXLzYMc2ZmplQsPfnkU+9+97s/9rGPbd++IxqNbNiwIZlMOo7z3HPPlcvlvr6+d7/7PTfeeOPg4ODu3buHh8c6OjqWLl163nnnPfnkk4899uhHP/rRjRs3XnnllXNzcy0tLVrrvr6+06dPz8zMXH311TfffPN73/veK6+8MhaLzc/P79u3773vfW8ul/vd3/3d733ve7t379ZaT09Pz87OVqvV8fHxrq6ueDz+4IMPzMzMPPPMM5TSnp6e66+/fvPmzeF4jIyMPHDo4K233n7uueeffPLJ+fl5x3GOHTs2MjJ66aWX/umf/vkVV1xx/vnnt7e3u6578ODBmZmZdevWLVq0KBqNBoH/wAMP+L7/ute97p3vfOe3v/3tcrm8aNGiQCCbzcbj8RtvvPGGG2744Ac/+O53v/vBBx98+umnH3zwwZGRkaampnA2h2V6Z8+eDYKgWCwODQ01Nze/8Y1v7O7u/sY3vvGVr3zlwQcfHBkZWbdu3fbt2w0Dn3zyyR07dl577bXXX3+9aZqxWKzZbDabzUaj0Uql8tRTT+3cuZNS+vDDD3/605++4oorrrvuuiAIpqamtm/fvnnz5ttuu+2aa65Zt27dv//7v3/5y1/eunWr53lxHO/du/ezn/3s+vXr9/3iF7/wla985dZbb/3IRz7y5S9/eXZ2dn5+vlarDQ8Pt7S0zM3N7d69e/v27YODg2vXrn3DG97wrne96/zzz/c8b3R0tFAoLCwsDA4OPvDAAz/60Y/Cgf1/2+0zAj8A3HTTzTfeeMPDDz+8c+fOmZmZarW6YMGCxYsXX3PNNQsWLFi6dGlfX5+UcmJiYnBwMJvNdnd3W5YVi8WklJlMpqWlZWpqKp/PO45z7rnniih67rnnTp8+PTo6Go1Gm5ubu7q6pqam+vv75+fn6+rqent7k8mkEOL06dOxWMxyrGKxWCgUisUi5zx8zTAMwzDC9QMAWltb0+l0uVz2fb9Wq/m+XygUAoFQxRhjvu+HwqCxsbG9vX316tVh5k4o83zfD2vZw3QNIQRjTLtWK+VcLheLxQzDuOyyy5YtW7Z8+fK2trblS5f09vbG4/FoNBpGKYMgKBaLhUJheHg4m81OTU1ls1nOuRDi7rvvfvGLX3zyySfvuuuum2++ua2trVqt5vN5x3FyuVwul7MsK5FIhC3lGGOmaV5//fVXX331okWLFi5cuGDBgt7e3ubm5kQiYRiG53nxRNwwjGg0Go1GPc/zfd913WazGQRBtVrVWhNCgsAP94/rur7vh6sR5zwUC0KI0B7SWiPCeT31/yP8ADA2NvbRj370q1/96vr161taWlpbW+PxuOM4QRAUi8VCoVCtVkNVHQa9hBBRFAkhwj8jIkIIIVJKwzDC/q0lS5b09fXFYjEhRCg5fN9XSpVKJdd1o9GoaZqRSCRs5/x/3/7/+p7/P46f6a3/T8Pf2dm5Y8eOpUuXBoFfqVQYY4ZhKKUcxwmCIBw1x3HCo2E79Hg8Hq4K/39ZllVXVxduB8MwQqsx/Ctd13Vdp1wuV6vVMAwRMWx2GIvFQu8Z5/z87d4/4H+d/w/8P721/i/DPz8/Pzw8vGLFilwuZxiG53mxWCxs+VMsFkulUqVSCUV6q9Xyfd/zvEgkYmZ0pVKp1+uRSCSRSITd8mFRTvh2/3/f/n/H/7+G/wI677zzPvCBD7zxjW/s6uoK25eEc73ZbPr1erFYDFe7sKVLtVqNokhKKYQIbYlw+oQ+6XA8wj9mGIbW2vO8aDSaTCbD9yL024U+5fB1eD4hl53zfwX/B+L/7/BfYPfdd9+11177/ve/f/Xq1aFQD8uKXNdtNBq1Wi0IgvA9CoIg3FqmaYZK+f+V1v/7q3/Bf/4F/H+D7Xj9v3b9C/7zLuD/G2zH6/8b9n/B/flt/vemf8F/3gX8f4PteP2/dv0L/vMu4P8bbMfr/7XrX/CfdwH/32A7Xv+vXf+C/7wL+P8G2/H6f+36F/znXcD/N9iO1/9r17/gP+8C/r/Bdrz+X7v+Bf95F/D/Dbbj9f/a9S/4z7uA/2+wHa//165/wX/eBfx/g+14/b92/Qv+8y7g/xtsx+v/tetf8J93Af/fYDte/69d/4L/vAv4/wbb8fp/7foX/OddwP832I7X/2vXv+A/7wL+v8F2vP5fu/4F/3kX8P8NtuP1/9r1L/jPu4D/b7Adr//Xrn/Bf94F/H+D7Xj9v3b9C/7zLuD/G2zH6/8b/n+e83+l9+7L9AAAAABJRU5ErkJggg==" alt="GCM - Guarda Civil Metropolitana">
+        </div>
+      </div>
+
+      <table class="info-table">
+        <tr>
+          <td class="label" style="width:45%">NOME DO SERVIDOR</td>
+          <td class="label" style="width:25%">TELEFONE</td>
+          <td class="label" style="width:30%">CADASTRO/VÍNCULO</td>
+        </tr>
+        <tr>
+          <td class="value" id="out_nome"></td>
+          <td class="value" id="out_telefone"></td>
+          <td class="value" id="out_cadastro"></td>
+        </tr>
+      </table>
+
+      <table class="info-table">
+        <tr>
+          <td class="label" style="width:28%">CARGO</td>
+          <td class="label" style="width:28%">GERÊNCIA OPERACIONAL</td>
+          <td class="label" style="width:22%">ESCALA DO POSTO</td>
+          <td class="label" style="width:22%">MÊS/ANO</td>
+        </tr>
+        <tr>
+          <td class="cargo" id="out_cargo">GUARDA CIVIL METROPOLITANA</td>
+          <td class="value" id="out_gerencia"></td>
+          <td class="value" style="text-align:center" id="out_escala_posto"></td>
+          <td class="value" style="text-align:center" id="out_mes_ano">DEZEMBRO/2026</td>
+        </tr>
+      </table>
+
+      <table class="lotacao-table">
+        <tr>
+          <td class="label" style="width:18%">SIGLA DA SECRETARIA DE LOTAÇÃO</td>
+          <td class="label" style="width:28%">UNIDADE DE LOTAÇÃO</td>
+          <td class="label" style="width:54%">DESCRIÇÃO DA UNIDADE DE LOTAÇÃO</td>
+        </tr>
+        <tr>
+          <td class="value" id="out_sigla_lotacao">SESDES</td>
+          <td class="value digits" id="out_lotacao">0 4 6 0 1 0 0 0 0 0</td>
+          <td class="value" style="text-align:left; padding-left:6px;" id="out_desc_lotacao">SECRETARIA ESPECIAL DE SEGURANÇA E DEFESA SOCIAL</td>
+        </tr>
+      </table>
+
+      <table class="exercicio-table">
+        <tr>
+          <td class="label" style="width:18%">SIGLA DA SECRETARIA DE EXERCÍCIO</td>
+          <td class="label" style="width:28%">UNIDADE DE SERVIÇO</td>
+          <td class="label" style="width:54%">DESCRIÇÃO DA UNIDADE DE EXERCÍCIO</td>
+        </tr>
+        <tr>
+          <td class="value" id="out_sigla_exercicio">SESDES</td>
+          <td class="value" id="out_unidade_servico"></td>
+          <td class="value" style="text-align:left; padding-left:6px;" id="out_desc_exercicio"></td>
+        </tr>
+      </table>
+
+      <table class="freq-table">
+        <thead>
+          <tr>
+            <th rowspan="2" class="dia-header">DIA<br>MÊS</th>
+            <th rowspan="2" class="semana-header">SE<br>MA<br>NA</th>
+            <th colspan="2">ESCALA DE TRABALHO</th>
+            <th rowspan="2" class="horas-header">HORAS<br>NOTURNAS<br>19h às 07h</th>
+            <th rowspan="2" class="rubrica-header">RUBRICA DO SERVIDOR</th>
+          </tr>
+          <tr>
+            <th class="entrada">ENTRADA</th>
+            <th class="saida">SAÍDA</th>
+          </tr>
+        </thead>
+        <tbody id="tbody_dias"></tbody>
+      </table>
+
+      <div class="footer-note">
+        ASSUMIMOS INTEIRA RESPONSABILIDADE SOBRE A VERACIDADE DAS INFORMAÇÕES AQUI EXPRESSAS, SOB AS PENAS DA LEI.
+      </div>
+      <div class="footer-date" id="out_data_rodape">
+        CAMPO GRANDE, 31 DE DEZEMBRO DE 2026.
+      </div>
+
+      <div class="signatures">
+        <div class="sig-box"><div class="sig-line">ASSINATURA DO SERVIDOR</div></div>
+        <div class="sig-box"><div class="sig-line">CHEFIA IMEDIATA/CARIMBO</div></div>
       </div>
     </div>
   </div>
+</div>
+
+<script src="../config.js"></script>
+<script src="../auth.js"></script>
+<script>
+  if (typeof exigirLogin === 'function') exigirLogin('../login/');
+
+  const STORAGE_KEY = 'auxiliar_folha_frequencia_html_v1';
+  const MESES = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+  const DIAS_SEMANA = ['DOM','SEG','TER','QUA','QUI','SEX','SAB'];
+  const CAMPOS = ['nome','telefone','cadastro','cargo','gerencia','escala_posto','sigla_lotacao','lotacao','desc_lotacao','sigla_exercicio','unidade_servico','desc_exercicio'];
+
+  function formatarDigitosLotacao(val) {
+    const limpo = (val || '').replace(/\s+/g, '');
+    return limpo.split('').join(' ');
+  }
+
+  function carregarSalvos() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      CAMPOS.forEach((c) => {
+        const el = document.getElementById(`in_${c}`);
+        if (el && s[c] !== undefined) el.value = s[c];
+      });
+      ['escala_tipo','primeiro_plantao','hora_ent','hora_sai'].forEach((k) => {
+        const el = document.getElementById(`in_${k}`);
+        if (el && s[k] !== undefined) el.value = s[k];
+      });
+    } catch {}
+  }
+
+  function salvarLocal() {
+    const obj = {
+      escala_tipo: document.getElementById('in_escala_tipo').value,
+      primeiro_plantao: document.getElementById('in_primeiro_plantao').value,
+      hora_ent: document.getElementById('in_hora_ent').value,
+      hora_sai: document.getElementById('in_hora_sai').value
+    };
+    CAMPOS.forEach((c) => { obj[c] = document.getElementById(`in_${c}`).value; });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+  }
+
+  function sincronizarCampos() {
+    CAMPOS.forEach((c) => {
+      const raw = document.getElementById(`in_${c}`).value.trim().toUpperCase();
+      const out = document.getElementById(`out_${c}`);
+      if (!out) return;
+      out.textContent = c === 'lotacao' ? formatarDigitosLotacao(raw) : raw;
+    });
+    salvarLocal();
+  }
+
+  function ehPlantao(dt, ref, tipo) {
+    if (!ref || tipo === 'manual') return false;
+    const diff = Math.round((dt.getTime() - ref.getTime()) / 86400000);
+    if (diff < 0) return false;
+    const ciclos = { '24x72': 4, '12x60': 3, '24x96': 5, '12x36': 2 };
+    return ciclos[tipo] ? (diff % ciclos[tipo] === 0) : false;
+  }
+
+  function atualizarFolha() {
+    const mes = parseInt(document.getElementById('in_mes').value, 10);
+    const ano = parseInt(document.getElementById('in_ano').value, 10) || new Date().getFullYear();
+    const tipo = document.getElementById('in_escala_tipo').value;
+    const refStr = document.getElementById('in_primeiro_plantao').value;
+    const ent = document.getElementById('in_hora_ent').value.trim();
+    const sai = document.getElementById('in_hora_sai').value.trim();
+
+    let ref = null;
+    if (refStr) {
+      const [y, m, d] = refStr.split('-').map(Number);
+      ref = new Date(y, m - 1, d);
+    }
+
+    const totalDias = new Date(ano, mes + 1, 0).getDate();
+    document.getElementById('out_mes_ano').textContent = `${MESES[mes]}/${ano}`;
+    document.getElementById('out_data_rodape').textContent = `CAMPO GRANDE, ${String(totalDias).padStart(2,'0')} DE ${MESES[mes]} DE ${ano}.`;
+
+    const entradas = new Map();
+    const saidas = new Map();
+
+    for (let dia = 1; dia <= totalDias; dia++) {
+      const dt = new Date(ano, mes, dia);
+      if (!ehPlantao(dt, ref, tipo)) continue;
+      entradas.set(dia, ent);
+      if (tipo === '24x72' || tipo === '24x96') {
+        if (dia + 1 <= totalDias) saidas.set(dia + 1, sai);
+      } else {
+        saidas.set(dia, sai);
+      }
+    }
+
+    const linhas = [];
+    for (let dia = 1; dia <= totalDias; dia++) {
+      const dt = new Date(ano, mes, dia);
+      const sem = DIAS_SEMANA[dt.getDay()];
+      const valEnt = entradas.get(dia) || '';
+      const valSai = saidas.get(dia) || '';
+      linhas.push(`
+        <tr>
+          <td class="dia">${String(dia).padStart(2,'0')}</td>
+          <td class="semana">${sem}</td>
+          <td><input class="cel-edit" value="${valEnt}"></td>
+          <td><input class="cel-edit" value="${valSai}"></td>
+          <td><input class="cel-edit" value=""></td>
+          <td></td>
+        </tr>
+      `);
+    }
+
+    document.getElementById('tbody_dias').innerHTML = linhas.join('');
+    sincronizarCampos();
+  }
+
+  function emitirPDF() {
+    sincronizarCampos();
+    window.print();
+  }
+
+  function limparDados() {
+    if (!confirm('Limpar os campos da folha?')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    CAMPOS.forEach((c) => { document.getElementById(`in_${c}`).value = ''; });
+    atualizarFolha();
+  }
+
+  const hoje = new Date();
+  document.getElementById('in_mes').value = String(hoje.getMonth());
+  document.getElementById('in_ano').value = String(hoje.getFullYear());
+  carregarSalvos();
+  atualizarFolha();
+</script>
 </body>
 </html>

@@ -30,108 +30,131 @@
     border-radius: 10px;
   }
 
-  /* Layout base da folha (1 página A4 exata) */
+  /* Folha A4 padronizada (210mm x 297mm) */
   .page {
     width: 210mm;
     height: 297mm;
     margin: 0 auto;
-    padding: 6mm 8mm;
+    padding: 8mm 10mm 10mm 10mm;
     border: 1px solid #000;
     position: relative;
     background: #fff;
     color: #000;
     font-family: Arial, Helvetica, sans-serif;
-    font-size: 9.5px;
+    font-size: 10px;
     line-height: 1.15;
     box-sizing: border-box;
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
   }
+
   .header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     border-bottom: 2px solid #000;
-    padding-bottom: 3px;
-    margin-bottom: 3px;
+    padding-bottom: 5px;
+    margin-bottom: 5px;
+    flex-shrink: 0;
   }
   .header-left img, .header-right img {
-    width: 58px;
-    height: 58px;
+    width: 68px;
+    height: 68px;
     object-fit: contain;
     display: block;
   }
   .header-center {
     flex: 1;
     text-align: center;
-    padding: 0 6px;
+    padding: 0 10px;
   }
-  .header-center h1 { font-size: 12px; font-weight: bold; letter-spacing: 0.4px; margin: 0 0 1px; }
-  .header-center h2 { font-size: 10px; font-weight: bold; margin: 0 0 1px; }
-  .header-center h3 { font-size: 12.5px; font-weight: bold; text-transform: uppercase; margin: 2px 0 0; }
+  .header-center h1 { font-size: 13.5px; font-weight: bold; letter-spacing: 0.5px; margin: 0 0 2px; }
+  .header-center h2 { font-size: 11px; font-weight: bold; margin: 0 0 3px; }
+  .header-center h3 { font-size: 14px; font-weight: bold; text-transform: uppercase; margin: 2px 0 0; }
 
   .info-table, .lotacao-table, .exercicio-table, .freq-table {
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
   }
-  .info-table, .lotacao-table, .exercicio-table { margin-bottom: 2px; }
+  .info-table, .lotacao-table, .exercicio-table {
+    margin-bottom: 3px;
+    flex-shrink: 0;
+  }
   .info-table td, .lotacao-table td, .exercicio-table td, .freq-table th, .freq-table td {
     border: 1px solid #000;
-    padding: 2px 3px;
+    padding: 2px 4px;
     vertical-align: middle;
   }
   .info-table .label, .lotacao-table .label, .exercicio-table .label {
-    font-size: 7px;
+    font-size: 7.5px;
     font-weight: bold;
-    background: #f5f5f5;
+    background: #f2f2f2;
     text-align: center;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    height: 14px;
   }
   .info-table .value {
-    font-size: 9px;
+    font-size: 9.8px;
     font-weight: bold;
     text-align: left;
-    height: 17px;
+    height: 20px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    padding-left: 6px;
   }
-  .info-table .cargo { font-size: 9px; font-weight: bold; text-align: center; }
-  .lotacao-table .value, .exercicio-table .value {
-    font-size: 8.2px;
-    text-align: center;
+  .info-table .cargo {
+    font-size: 9.5px;
     font-weight: bold;
-    height: 16px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .lotacao-table .digits { letter-spacing: 1.5px; font-family: monospace; font-size: 9.5px; }
-
-  .freq-table { margin-top: 3px; margin-bottom: 5px; }
-  .freq-table thead th {
-    font-size: 7.2px;
-    font-weight: bold;
-    background: #e8e8e8;
     text-align: center;
     height: 20px;
-    line-height: 1.05;
   }
-  .freq-table .dia-header { width: 34px; }
-  .freq-table .semana-header { width: 38px; }
-  .freq-table .entrada, .freq-table .saida { width: 58px; }
-  .freq-table .horas-header { width: 82px; }
+  .lotacao-table .value, .exercicio-table .value {
+    font-size: 8.8px;
+    text-align: center;
+    font-weight: bold;
+    height: 19px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lotacao-table .digits {
+    letter-spacing: 2.2px;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 10.5px;
+  }
+
+  .freq-table {
+    margin-top: 4px;
+    margin-bottom: 6px;
+    flex: 1 1 auto;
+  }
+  .freq-table thead th {
+    font-size: 8px;
+    font-weight: bold;
+    background: #e6e6e6;
+    text-align: center;
+    height: 26px;
+    line-height: 1.1;
+  }
+  .freq-table .dia-header { width: 38px; }
+  .freq-table .semana-header { width: 44px; }
+  .freq-table .entrada, .freq-table .saida { width: 68px; }
+  .freq-table .horas-header { width: 92px; }
   .freq-table .rubrica-header { width: auto; }
+
   .freq-table tbody td {
-    height: 15.2px;
-    font-size: 8.3px;
+    height: 19px;
+    font-size: 9.5px;
     text-align: center;
     padding: 0 2px;
   }
-  .freq-table .dia { font-weight: bold; background: #f9f9f9; }
-  .freq-table .semana { font-size: 7.6px; }
+  .freq-table .dia { font-weight: bold; background: #f8f8f8; font-size: 9.2px; }
+  .freq-table .semana { font-size: 8.5px; font-weight: bold; }
   .cel-edit {
     width: 100%;
     height: 100%;
@@ -139,44 +162,54 @@
     background: transparent;
     text-align: center;
     font-family: Arial, Helvetica, sans-serif;
-    font-size: 8.2px;
+    font-size: 9.5px;
     font-weight: bold;
     color: #000;
     outline: none;
     padding: 0;
   }
 
+  .footer-area {
+    margin-top: auto;
+    padding-top: 4px;
+    flex-shrink: 0;
+  }
   .footer-note {
     text-align: center;
-    font-size: 7.5px;
+    font-size: 8.2px;
     font-weight: bold;
-    margin: 5px 0 3px;
+    margin: 4px 0 4px;
     text-transform: uppercase;
   }
   .footer-date {
     text-align: center;
-    font-size: 9.8px;
+    font-size: 10.5px;
     font-weight: bold;
-    margin-bottom: 8px;
+    margin-bottom: 12px;
   }
   .signatures {
     display: flex;
     justify-content: space-between;
-    margin-top: 12px;
-    padding: 0 18px;
+    padding: 0 18px 2px;
   }
   .sig-box { width: 45%; text-align: center; }
   .sig-line {
     border-top: 1px solid #000;
-    margin-top: 26px;
-    padding-top: 3px;
-    font-size: 8.2px;
+    margin-top: 34px;
+    padding-top: 4px;
+    font-size: 8.8px;
     font-weight: bold;
   }
 
   @page { size: A4 portrait; margin: 0; }
   @media print {
-    body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+    html, body {
+      width: 210mm !important;
+      height: 297mm !important;
+      background: #fff !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
     .container { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
     header, .no-print { display: none !important; }
     .preview-wrap { margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: visible !important; }
@@ -184,7 +217,8 @@
       border: none !important;
       width: 210mm !important;
       height: 297mm !important;
-      padding: 6mm 8mm !important;
+      padding: 8mm 10mm 10mm 10mm !important;
+      margin: 0 !important;
       page-break-before: avoid;
       page-break-after: avoid;
       break-inside: avoid;
@@ -329,8 +363,8 @@
         </tr>
         <tr>
           <td class="value" id="out_nome"></td>
-          <td class="value" id="out_telefone"></td>
-          <td class="value" id="out_cadastro"></td>
+          <td class="value" id="out_telefone" style="text-align:center; padding-left:0;"></td>
+          <td class="value" id="out_cadastro" style="text-align:center; padding-left:0;"></td>
         </tr>
       </table>
 
@@ -343,9 +377,9 @@
         </tr>
         <tr>
           <td class="cargo" id="out_cargo">GUARDA CIVIL METROPOLITANA</td>
-          <td class="value" id="out_gerencia"></td>
-          <td class="value" style="text-align:center" id="out_escala_posto"></td>
-          <td class="value" style="text-align:center" id="out_mes_ano">DEZEMBRO/2026</td>
+          <td class="value" id="out_gerencia" style="text-align:center; padding-left:0;"></td>
+          <td class="value" style="text-align:center; padding-left:0;" id="out_escala_posto"></td>
+          <td class="value" style="text-align:center; padding-left:0;" id="out_mes_ano">DEZEMBRO/2026</td>
         </tr>
       </table>
 
@@ -392,16 +426,18 @@
         <tbody id="tbody_dias"></tbody>
       </table>
 
-      <div class="footer-note">
-        ASSUMIMOS INTEIRA RESPONSABILIDADE SOBRE A VERACIDADE DAS INFORMAÇÕES AQUI EXPRESSAS, SOB AS PENAS DA LEI.
-      </div>
-      <div class="footer-date" id="out_data_rodape">
-        CAMPO GRANDE, 31 DE DEZEMBRO DE 2026.
-      </div>
+      <div class="footer-area">
+        <div class="footer-note">
+          ASSUMIMOS INTEIRA RESPONSABILIDADE SOBRE A VERACIDADE DAS INFORMAÇÕES AQUI EXPRESSAS, SOB AS PENAS DA LEI.
+        </div>
+        <div class="footer-date" id="out_data_rodape">
+          CAMPO GRANDE, 31 DE DEZEMBRO DE 2026.
+        </div>
 
-      <div class="signatures">
-        <div class="sig-box"><div class="sig-line">ASSINATURA DO SERVIDOR</div></div>
-        <div class="sig-box"><div class="sig-line">CHEFIA IMEDIATA/CARIMBO</div></div>
+        <div class="signatures">
+          <div class="sig-box"><div class="sig-line">ASSINATURA DO SERVIDOR</div></div>
+          <div class="sig-box"><div class="sig-line">CHEFIA IMEDIATA/CARIMBO</div></div>
+        </div>
       </div>
     </div>
   </div>

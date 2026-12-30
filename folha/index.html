@@ -1,401 +1,371 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0b0e14">
-    <title>Folha de Frequência — Auxiliar Operacional</title>
-    <link rel="stylesheet" href="../style.css">
-    <style>
-        body { background: #0b0e14; color: #f3f4f6; }
-        .form-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 10px;
-        }
-        .calib-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 10px;
-            margin-top: 10px;
-        }
-        @media (max-width: 640px) {
-            .form-grid, .calib-grid { grid-template-columns: 1fr; }
-        }
-        .actions-bar {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-            margin-top: 12px;
-        }
-        .preview-wrap {
-            margin-top: 16px;
-            background: #1f2937;
-            padding: 12px;
-            border-radius: 10px;
-            text-align: center;
-        }
-        #canvas_folha {
-            width: 100%;
-            max-width: 794px;
-            height: auto;
-            background: #fff;
-            border-radius: 4px;
-            box-shadow: 0 8px 28px rgba(0,0,0,0.55);
-        }
-
-        @page { size: A4 portrait; margin: 0; }
-        @media print {
-            body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
-            .container { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
-            header, .no-print { display: none !important; }
-            .preview-wrap { margin: 0 !important; padding: 0 !important; background: #fff !important; }
-            #canvas_folha {
-                width: 210mm !important;
-                height: 297mm !important;
-                max-width: none !important;
-                box-shadow: none !important;
-                border-radius: 0 !important;
-                page-break-before: avoid;
-                page-break-after: avoid;
-                break-inside: avoid;
-            }
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Folha de Frequência Mensal - Dezembro/2026</title>
+<style>
+  @page {
+    size: A4;
+    margin: 8mm;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 9.5px;
+    background: #fff;
+    color: #000;
+    line-height: 1.15;
+  }
+  .page {
+    width: 210mm;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 6mm 8mm;
+    border: 1px solid #000;
+    position: relative;
+  }
+  /* Header */
+  .header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    border-bottom: 2px solid #000;
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+  }
+  .header-left img,
+  .header-right img {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+  }
+  .header-center {
+    flex: 1;
+    text-align: center;
+    padding: 0 8px;
+  }
+  .header-center h1 {
+    font-size: 12.5px;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    margin-bottom: 2px;
+  }
+  .header-center h2 {
+    font-size: 10.5px;
+    font-weight: bold;
+    margin-bottom: 2px;
+  }
+  .header-center h3 {
+    font-size: 13.5px;
+    font-weight: bold;
+    text-transform: uppercase;
+    margin-top: 3px;
+  }
+  /* Top info table */
+  .info-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 2px;
+  }
+  .info-table td, .info-table th {
+    border: 1px solid #000;
+    padding: 2.5px 4px;
+    vertical-align: middle;
+  }
+  .info-table .label {
+    font-size: 7.5px;
+    font-weight: bold;
+    background: #f5f5f5;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .info-table .value {
+    font-size: 9.5px;
+    font-weight: bold;
+    text-align: left;
+    min-height: 16px;
+  }
+  .info-table .cargo {
+    font-size: 10px;
+    font-weight: bold;
+    text-align: center;
+  }
+  /* Lotacao row */
+  .lotacao-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 2px;
+  }
+  .lotacao-table td {
+    border: 1px solid #000;
+    padding: 2px 3px;
+    vertical-align: middle;
+  }
+  .lotacao-table .label {
+    font-size: 7px;
+    font-weight: bold;
+    background: #f5f5f5;
+    text-align: center;
+  }
+  .lotacao-table .value {
+    font-size: 8.5px;
+    text-align: center;
+    font-weight: bold;
+  }
+  .lotacao-table .digits {
+    letter-spacing: 2px;
+    font-family: monospace;
+    font-size: 10.5px;
+  }
+  /* Exercicio row */
+  .exercicio-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 4px;
+  }
+  .exercicio-table td {
+    border: 1px solid #000;
+    padding: 2px 3px;
+    height: 16px;
+    font-size: 8.5px;
+    font-weight: bold;
+  }
+  .exercicio-table .label {
+    font-size: 7px;
+    font-weight: bold;
+    background: #f5f5f5;
+    text-align: center;
+  }
+  /* Main frequency table */
+  .freq-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 5px;
+  }
+  .freq-table th, .freq-table td {
+    border: 1px solid #000;
+    padding: 1px 2px;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .freq-table thead th {
+    font-size: 7.5px;
+    font-weight: bold;
+    background: #e8e8e8;
+    height: 20px;
+  }
+  .freq-table .dia-header {
+    width: 28px;
+  }
+  .freq-table .semana-header {
+    width: 34px;
+  }
+  .freq-table .escala-header {
+    width: auto;
+  }
+  .freq-table .horas-header {
+    width: 90px;
+  }
+  .freq-table .rubrica-header {
+    width: 140px;
+  }
+  .freq-table tbody td {
+    height: 14.5px;
+    font-size: 8.5px;
+  }
+  .freq-table .dia {
+    font-weight: bold;
+    background: #f9f9f9;
+  }
+  .freq-table .semana {
+    font-size: 7.5px;
+  }
+  .freq-table .entrada, .freq-table .saida {
+    width: 55px;
+  }
+  /* Footer note */
+  .footer-note {
+    text-align: center;
+    font-size: 7.5px;
+    font-weight: bold;
+    margin: 6px 0 3px;
+    text-transform: uppercase;
+  }
+  .footer-date {
+    text-align: center;
+    font-size: 10.5px;
+    font-weight: bold;
+    margin-bottom: 12px;
+  }
+  /* Signature area */
+  .signatures {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 14px;
+    padding: 0 20px;
+  }
+  .sig-box {
+    width: 45%;
+    text-align: center;
+  }
+  .sig-line {
+    border-top: 1px solid #000;
+    margin-top: 28px;
+    padding-top: 3px;
+    font-size: 8.5px;
+    font-weight: bold;
+  }
+  /* Print styles */
+  @media print {
+    body { margin: 0; }
+    .page {
+      border: none;
+      width: 100%;
+      min-height: auto;
+      padding: 4mm;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+  }
+</style>
 </head>
 <body>
-<div class="container">
-    <header>
-        <h1>📄 Folha de Frequência</h1>
-        <a href="../" class="btn-voltar">⬅ Voltar</a>
-    </header>
-
-    <div class="card no-print">
-        <h3 style="margin-top:0; color:#60a5fa;">Preenchimento e Escala</h3>
-
-        <div class="form-grid">
-            <div class="form-group">
-                <label for="in_mes">Mês de Referência</label>
-                <select id="in_mes" onchange="renderizarTudo()">
-                    <option value="0">JANEIRO</option><option value="1">FEVEREIRO</option>
-                    <option value="2">MARÇO</option><option value="3">ABRIL</option>
-                    <option value="4">MAIO</option><option value="5">JUNHO</option>
-                    <option value="6">JULHO</option><option value="7">AGOSTO</option>
-                    <option value="8">SETEMBRO</option><option value="9">OUTUBRO</option>
-                    <option value="10">NOVEMBRO</option><option value="11" selected>DEZEMBRO</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="in_ano">Ano</label>
-                <input type="number" id="in_ano" min="2020" max="2040" value="2026" onchange="renderizarTudo()">
-            </div>
-            <div class="form-group">
-                <label for="in_escala_tipo">Escala Salva / Padrão</label>
-                <select id="in_escala_tipo" onchange="renderizarTudo()">
-                    <option value="24x72">24x72 (24h trabalho / 72h folga)</option>
-                    <option value="12x60">12x60 (12h trabalho / 60h folga)</option>
-                    <option value="24x96">24x96 (24h trabalho / 96h folga)</option>
-                    <option value="12x36">12x36 (12h trabalho / 36h folga)</option>
-                    <option value="manual">Manual</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="in_primeiro_plantao">1º Plantão de Referência</label>
-                <input type="date" id="in_primeiro_plantao" value="2026-12-02" onchange="renderizarTudo()">
-            </div>
-            <div class="form-group">
-                <label for="in_hora_ent">Entrada</label>
-                <input type="text" id="in_hora_ent" value="07:00" onchange="renderizarTudo()">
-            </div>
-            <div class="form-group">
-                <label for="in_hora_sai">Saída (dia seguinte)</label>
-                <input type="text" id="in_hora_sai" value="07:00" onchange="renderizarTudo()">
-            </div>
-        </div>
-
-        <hr style="border-color:rgba(255,255,255,0.08); margin:12px 0;">
-
-        <div class="form-grid">
-            <div class="form-group">
-                <label for="in_nome">Nome do Servidor</label>
-                <input type="text" id="in_nome" oninput="renderizarTudo()">
-            </div>
-            <div class="form-group">
-                <label for="in_telefone">Telefone</label>
-                <input type="text" id="in_telefone" oninput="renderizarTudo()">
-            </div>
-            <div class="form-group">
-                <label for="in_cadastro">Cadastro / Vínculo</label>
-                <input type="text" id="in_cadastro" oninput="renderizarTudo()">
-            </div>
-            <div class="form-group">
-                <label for="in_gerencia">Gerência Operacional</label>
-                <input type="text" id="in_gerencia" value="ANHANDUIZINHO" oninput="renderizarTudo()">
-            </div>
-            <div class="form-group">
-                <label for="in_lotacao">Unidade de Lotação</label>
-                <input type="text" id="in_lotacao" value="0460100000" oninput="renderizarTudo()">
-            </div>
-            <div class="form-group">
-                <label for="in_escala_posto">Escala do Posto</label>
-                <input type="text" id="in_escala_posto" value="24X72" oninput="renderizarTudo()">
-            </div>
-            <div class="form-group">
-                <label for="in_desc_lotacao">Descrição da Unidade de Lotação</label>
-                <input type="text" id="in_desc_lotacao" value="0460100000 SECRETARIA ESPECIAL DE SEGURANÇA E DEFESA SOCIAL" oninput="renderizarTudo()">
-            </div>
-            <div class="form-group">
-                <label for="in_unidade_servico">Unidade de Serviço</label>
-                <input type="text" id="in_unidade_servico" oninput="renderizarTudo()">
-            </div>
-            <div class="form-group">
-                <label for="in_cargo">Cargo</label>
-                <input type="text" id="in_cargo" value="GUARDA CIVIL METROPOLITANA" oninput="renderizarTudo()">
-            </div>
-            <div class="form-group">
-                <label for="in_desc_exercicio">Descrição da Unidade de Exercício</label>
-                <input type="text" id="in_desc_exercicio" value="GUARDA CIVIL METROPOLITANA" oninput="renderizarTudo()">
-            </div>
-        </div>
-
-        <details open style="margin-top:10px;">
-            <summary style="cursor:pointer; color:#93c5fd; font-size:0.85rem;">Calibração da grade (ajuste fino se necessário)</summary>
-            <div class="calib-grid">
-                <div class="form-group">
-                    <label for="cal_top">Topo da grade (%)</label>
-                    <input type="number" step="0.1" id="cal_top" value="34.4" oninput="renderizarTudo()">
-                </div>
-                <div class="form-group">
-                    <label for="cal_height">Altura total da grade (%)</label>
-                    <input type="number" step="0.1" id="cal_height" value="48.0" oninput="renderizarTudo()">
-                </div>
-                <div class="form-group">
-                    <label for="cal_font">Tamanho fonte (px)</label>
-                    <input type="number" step="0.5" id="cal_font" value="10" oninput="renderizarTudo()">
-                </div>
-            </div>
-        </details>
-
-        <div class="actions-bar">
-            <button type="button" class="btn btn-primary" onclick="emitirPDF()">🖨️ Emitir PDF</button>
-            <button type="button" class="btn btn-secondary" onclick="baixarPNG()">⬇️ Baixar PNG</button>
-            <button type="button" class="btn btn-danger" onclick="limparDados()">🗑️ Limpar</button>
-        </div>
-        <small id="status_base" style="display:block; margin-top:8px; color:#9ca3af;"></small>
+  <div class="page">
+    <!-- Header with logos -->
+    <div class="header">
+      <div class="header-left">
+        <img src="data:image/png;base64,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" alt="GCM - Guarda Civil Metropolitana">
+      </div>
     </div>
 
-    <div class="preview-wrap">
-        <canvas id="canvas_folha" width="1240" height="1754"></canvas>
+    <!-- Nome / Telefone / Cadastro -->
+    <table class="info-table">
+      <tr>
+        <td class="label" style="width:45%">NOME DO SERVIDOR</td>
+        <td class="label" style="width:25%">TELEFONE</td>
+        <td class="label" style="width:30%">CADASTRO/VÍNCULO</td>
+      </tr>
+      <tr>
+        <td class="value" style="height:20px;">MARLLON CARMO COSTA EVANGELISTA</td>
+        <td class="value"></td>
+        <td class="value"></td>
+      </tr>
+    </table>
+
+    <!-- Cargo / Gerência / Escala / Mês -->
+    <table class="info-table">
+      <tr>
+        <td class="label" style="width:28%">CARGO</td>
+        <td class="label" style="width:28%">GERÊNCIA OPERACIONAL</td>
+        <td class="label" style="width:22%">ESCALA DO POSTO</td>
+        <td class="label" style="width:22%">MÊS/ANO</td>
+      </tr>
+      <tr>
+        <td class="cargo">GUARDA CIVIL METROPOLITANA</td>
+        <td class="value" style="text-align:center;">ANHANDUIZINHO / EQUIPE ECO</td>
+        <td class="value" style="text-align:center;">24/72</td>
+        <td class="value" style="text-align:center; font-size:11px;">DEZEMBRO/2026</td>
+      </tr>
+    </table>
+
+    <!-- Lotação -->
+    <table class="lotacao-table">
+      <tr>
+        <td class="label" style="width:18%">SIGLA DA SECRETARIA DE LOTAÇÃO</td>
+        <td class="label" style="width:28%">UNIDADE DE LOTAÇÃO</td>
+        <td class="label" style="width:54%">DESCRIÇÃO DA UNIDADE DE LOTAÇÃO</td>
+      </tr>
+      <tr>
+        <td class="value">SESDES</td>
+        <td class="value digits">0 4 6 0 1 0 0 0 0 0</td>
+        <td class="value" style="text-align:left; padding-left:6px;">SECRETARIA ESPECIAL DE SEGURANÇA E DEFESA SOCIAL</td>
+      </tr>
+    </table>
+
+    <!-- Exercício -->
+    <table class="exercicio-table">
+      <tr>
+        <td class="label" style="width:22%">SIGLA DA SECRETARIA DE EXERCÍCIO</td>
+        <td class="label" style="width:28%">UNIDADE DE SERVIÇO</td>
+        <td class="label" style="width:50%">DESCRIÇÃO DA UNIDADE DE EXERCÍCIO</td>
+      </tr>
+      <tr>
+        <td style="text-align:center;">SESDES</td>
+        <td style="text-align:center;">GCM - ANHANDUIZINHO</td>
+        <td style="padding-left:6px;">REGIÃO ANHANDUIZINHO - EQUIPE ECO</td>
+      </tr>
+    </table>
+
+    <!-- Main frequency table -->
+    <table class="freq-table">
+      <thead>
+        <tr>
+          <th rowspan="2" class="dia-header">DIA<br>MÊS</th>
+          <th rowspan="2" class="semana-header">SE<br>MA<br>NA</th>
+          <th colspan="2" class="escala-header">ESCALA DE TRABALHO</th>
+          <th rowspan="2" class="horas-header">HORAS<br>NOTURNAS<br>19h às 07h</th>
+          <th rowspan="2" class="rubrica-header">RUBRICA DO SERVIDOR</th>
+        </tr>
+        <tr>
+          <th class="entrada">ENTRADA</th>
+          <th class="saida">SAÍDA</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class="dia">01</td><td class="semana">TER</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">02</td><td class="semana">QUA</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">03</td><td class="semana">QUI</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">04</td><td class="semana">SEX</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">05</td><td class="semana">SÁB</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">06</td><td class="semana">DOM</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">07</td><td class="semana">SEG</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">08</td><td class="semana">TER</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">09</td><td class="semana">QUA</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">10</td><td class="semana">QUI</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">11</td><td class="semana">SEX</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">12</td><td class="semana">SÁB</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">13</td><td class="semana">DOM</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">14</td><td class="semana">SEG</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">15</td><td class="semana">TER</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">16</td><td class="semana">QUA</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">17</td><td class="semana">QUI</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">18</td><td class="semana">SEX</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">19</td><td class="semana">SÁB</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">20</td><td class="semana">DOM</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">21</td><td class="semana">SEG</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">22</td><td class="semana">TER</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">23</td><td class="semana">QUA</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">24</td><td class="semana">QUI</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">25</td><td class="semana">SEX</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">26</td><td class="semana">SÁB</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">27</td><td class="semana">DOM</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">28</td><td class="semana">SEG</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">29</td><td class="semana">TER</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">30</td><td class="semana">QUA</td><td></td><td></td><td></td><td></td></tr>
+        <tr><td class="dia">31</td><td class="semana">QUI</td><td></td><td></td><td></td><td></td></tr>
+      </tbody>
+    </table>
+
+    <div class="footer-note">
+      ASSUMO INTEIRA RESPONSABILIDADE SOBRE A VERACIDADE DAS INFORMAÇÕES AQUI EXPRESSAS, SOB AS PENAS DA LEI.
     </div>
-</div>
+    <div class="footer-date">
+      CAMPO GRANDE, 31 DE DEZEMBRO DE 2026.
+    </div>
 
-<script src="../config.js"></script>
-<script src="../auth.js"></script>
-<script>
-    if (typeof exigirLogin === 'function') exigirLogin('../login/');
-
-    const STORAGE_KEY = 'auxiliar_folha_frequencia_v6';
-    const MESES = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
-    const CAMPOS = ['nome','telefone','cadastro','gerencia','lotacao','escala_posto','desc_lotacao','unidade_servico','cargo','desc_exercicio'];
-
-    // Coordenadas percentuais calibradas para a linha de resposta (sem cobrir rótulos)
-    const COORDS = {
-        nome:            { x: 0.145, y: 0.125, w: 0.395, h: 0.012 },
-        telefone:        { x: 0.565, y: 0.125, w: 0.175, h: 0.012 },
-        cadastro:        { x: 0.762, y: 0.125, w: 0.155, h: 0.012 },
-        gerencia:        { x: 0.145, y: 0.154, w: 0.245, h: 0.012 },
-        lotacao:         { x: 0.415, y: 0.154, w: 0.155, h: 0.012 },
-        escala_posto:    { x: 0.595, y: 0.154, w: 0.145, h: 0.012 },
-        mes_ano:         { x: 0.762, y: 0.183, w: 0.155, h: 0.012 },
-        desc_lotacao:    { x: 0.145, y: 0.183, w: 0.595, h: 0.012 },
-        cargo:           { x: 0.145, y: 0.212, w: 0.245, h: 0.012 },
-        unidade_servico: { x: 0.145, y: 0.241, w: 0.770, h: 0.012 },
-        desc_exercicio:  { x: 0.145, y: 0.858, w: 0.770, h: 0.012 },
-        data_rodape:     { x: 0.550, y: 0.903, w: 0.370, h: 0.014, align: 'right' },
-
-        col_entrada:     { x: 0.246, w: 0.086 },
-        col_saida:       { x: 0.335, w: 0.086 }
-    };
-
-    const canvas = document.getElementById('canvas_folha');
-    const ctx = canvas.getContext('2d');
-    const imgBase = new Image();
-    let baseCarregada = false;
-
-    imgBase.onload = () => {
-        baseCarregada = true;
-        document.getElementById('status_base').textContent = 'Modelo PNG original carregado (assinaturas preservadas em branco).';
-        renderizarTudo();
-    };
-    imgBase.onerror = () => {
-        baseCarregada = false;
-        document.getElementById('status_base').textContent = 'Aviso: modelo-base.png não encontrado na pasta folha/.';
-        renderizarTudo();
-    };
-    imgBase.src = 'modelo-base.png';
-
-    function carregarSalvos() {
-        try {
-            const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-            CAMPOS.forEach((c) => { if (s[c] !== undefined) document.getElementById(`in_${c}`).value = s[c]; });
-            ['escala_tipo','primeiro_plantao','hora_ent','hora_sai','cal_top','cal_height','cal_font'].forEach((k) => {
-                if (s[k] !== undefined) document.getElementById(k).value = s[k];
-            });
-        } catch {}
-    }
-
-    function salvarLocal() {
-        const obj = {
-            escala_tipo: document.getElementById('in_escala_tipo').value,
-            primeiro_plantao: document.getElementById('in_primeiro_plantao').value,
-            hora_ent: document.getElementById('in_hora_ent').value,
-            hora_sai: document.getElementById('in_hora_sai').value,
-            cal_top: document.getElementById('cal_top').value,
-            cal_height: document.getElementById('cal_height').value,
-            cal_font: document.getElementById('cal_font').value
-        };
-        CAMPOS.forEach((c) => { obj[c] = document.getElementById(`in_${c}`).value; });
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
-    }
-
-    function ehPlantao(dt, ref, tipo) {
-        if (!ref || tipo === 'manual') return false;
-        const diff = Math.round((dt.getTime() - ref.getTime()) / 86400000);
-        if (diff < 0) return false;
-        const ciclos = { '24x72': 4, '12x60': 3, '24x96': 5, '12x36': 2 };
-        return ciclos[tipo] ? (diff % ciclos[tipo] === 0) : false;
-    }
-
-    function desenharCampo(cfg, texto, fontPx) {
-        if (!cfg || !texto) return;
-        const x = cfg.x * canvas.width;
-        const y = cfg.y * canvas.height;
-        const w = cfg.w * canvas.width;
-        const h = cfg.h * canvas.height;
-
-        ctx.save();
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x, y, w, h);
-        ctx.beginPath();
-        ctx.rect(x + 1, y, w - 2, h);
-        ctx.clip();
-
-        ctx.fillStyle = '#000000';
-        ctx.font = `700 ${fontPx}px Arial, Helvetica, sans-serif`;
-        ctx.textBaseline = 'middle';
-        if (cfg.align === 'right') {
-            ctx.textAlign = 'right';
-            ctx.fillText(texto, x + w - 2, y + h / 2);
-        } else {
-            ctx.textAlign = 'left';
-            ctx.fillText(texto, x + 2, y + h / 2);
-        }
-        ctx.restore();
-    }
-
-    function desenharCelula(xFrac, wFrac, yPx, hPx, texto, fontPx) {
-        if (!texto) return;
-        const x = xFrac * canvas.width;
-        const w = wFrac * canvas.width;
-
-        ctx.save();
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x + 2, yPx + 2, w - 4, hPx - 4);
-        ctx.fillStyle = '#000000';
-        ctx.font = `700 ${fontPx}px Arial, Helvetica, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(texto, x + w / 2, yPx + hPx / 2);
-        ctx.restore();
-    }
-
-    function renderizarTudo() {
-        salvarLocal();
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        if (baseCarregada) {
-            ctx.drawImage(imgBase, 0, 0, canvas.width, canvas.height);
-        }
-
-        const mes = parseInt(document.getElementById('in_mes').value, 10);
-        const ano = parseInt(document.getElementById('in_ano').value, 10) || new Date().getFullYear();
-        const tipo = document.getElementById('in_escala_tipo').value;
-        const refStr = document.getElementById('in_primeiro_plantao').value;
-        const ent = document.getElementById('in_hora_ent').value.trim();
-        const sai = document.getElementById('in_hora_sai').value.trim();
-        const fontPx = parseFloat(document.getElementById('cal_font').value) || 10;
-
-        let ref = null;
-        if (refStr) {
-            const [y, m, d] = refStr.split('-').map(Number);
-            ref = new Date(y, m - 1, d);
-        }
-
-        const totalDias = new Date(ano, mes + 1, 0).getDate();
-
-        CAMPOS.forEach((c) => {
-            const val = document.getElementById(`in_${c}`).value.trim().toUpperCase();
-            desenharCampo(COORDS[c], val, fontPx);
-        });
-        desenharCampo(COORDS.mes_ano, `${MESES[mes]}/${ano}`, fontPx);
-        desenharCampo(COORDS.data_rodape, `CAMPO GRANDE, ${String(totalDias).padStart(2,'0')} DE ${MESES[mes]} DE ${ano}.`, fontPx);
-
-        const entradas = new Map();
-        const saidas = new Map();
-
-        for (let dia = 1; dia <= totalDias; dia++) {
-            const dt = new Date(ano, mes, dia);
-            if (!ehPlantao(dt, ref, tipo)) continue;
-            entradas.set(dia, ent);
-            if (tipo === '24x72' || tipo === '24x96') {
-                if (dia + 1 <= totalDias) saidas.set(dia + 1, sai);
-            } else {
-                saidas.set(dia, sai);
-            }
-        }
-
-        const topPx = (parseFloat(document.getElementById('cal_top').value) || 34.4) / 100 * canvas.height;
-        const altTotalPx = (parseFloat(document.getElementById('cal_height').value) || 48.0) / 100 * canvas.height;
-        const altLinha = altTotalPx / 31;
-
-        for (let dia = 1; dia <= totalDias; dia++) {
-            const yPx = topPx + (dia - 1) * altLinha;
-            if (entradas.has(dia)) {
-                desenharCelula(COORDS.col_entrada.x, COORDS.col_entrada.w, yPx, altLinha, entradas.get(dia), fontPx - 1);
-            }
-            if (saidas.has(dia)) {
-                desenharCelula(COORDS.col_saida.x, COORDS.col_saida.w, yPx, altLinha, saidas.get(dia), fontPx - 1);
-            }
-        }
-    }
-
-    function emitirPDF() {
-        renderizarTudo();
-        window.print();
-    }
-
-    function baixarPNG() {
-        renderizarTudo();
-        const link = document.createElement('a');
-        link.download = `folha-frequencia-${document.getElementById('in_ano').value}-${Number(document.getElementById('in_mes').value)+1}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-    }
-
-    function limparDados() {
-        if (!confirm('Limpar os campos da folha?')) return;
-        localStorage.removeItem(STORAGE_KEY);
-        CAMPOS.forEach((c) => { document.getElementById(`in_${c}`).value = ''; });
-        renderizarTudo();
-    }
-
-    const hoje = new Date();
-    document.getElementById('in_mes').value = String(hoje.getMonth());
-    document.getElementById('in_ano').value = String(hoje.getFullYear());
-    carregarSalvos();
-    renderizarTudo();
-</script>
+    <div class="signatures">
+      <div class="sig-box">
+        <div class="sig-line">ASSINATURA DO SERVIDOR</div>
+      </div>
+      <div class="sig-box">
+        <div class="sig-line">CHEFIA IMEDIATA/CARIMBO</div>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
